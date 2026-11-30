@@ -281,6 +281,20 @@ const configSchema = defineConfig({
     default: true,
   }),
   vacuumMapCamera: field.entity("camera", { title: "Vacuum map (camera entity)", description: "Optional, for integrations that publish the map as a camera." }),
+  routePlaces: field.stringList({
+    title: "Route places",
+    description:
+      "For the map in the Routes overlay: a route's destination as Name=latitude,longitude " +
+      "(e.g. Wiesloch=49.294,8.698), where Home Assistant has no zone of that name. Home is " +
+      "zone.home.",
+  }),
+  routeRoads: field.toggle({
+    title: "Draw the road on route maps",
+    default: false,
+    description:
+      "Asks the public OSRM router (router.project-osrm.org) for the road between a route's two " +
+      "places, which sends both places to that server. Off: a dashed line between them.",
+  }),
   vacuumRooms: field.stringList({
     title: "Vacuum rooms",
     description:
@@ -2152,7 +2166,12 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "routes" && routes().length}>
-                        <RoutesPanel routes={routes()} />
+                        <RoutesPanel
+                          routes={routes()}
+                          zones={zones()}
+                          places={props.config.routePlaces ?? []}
+                          roads={props.config.routeRoads === true}
+                        />
                       </Show>
 
                       <Show when={panel() === "calendar" && calendarIds().length}>
