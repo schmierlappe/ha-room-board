@@ -16995,3 +16995,4 @@
 
 /* No back chip: the close button alone at the top, the page beside it. */
 .rb-px-content:has(> .rb-px-close) > .rb-px-top { padding-top: clamp(2.8rem, 6cqh, 4rem); }
+.rb-px-weblink { align-self: center; font-size: 0.82rem; font-weight: 600; color: rgb(255 255 255 / 0.7); text-decoration: underline; text-underline-offset: 3px; }

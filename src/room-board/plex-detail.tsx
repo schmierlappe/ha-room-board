@@ -196,19 +196,6 @@ function openInPlex(item: Media): { href: string; app?: string } | undefined {
   }
 }
 
-/** Tries the app; if the page is still in front a moment later, there is none: the web. */
-function openApp(app: string, web: string) {
-  let left = false;
-  const away = () => (left = true);
-  document.addEventListener("visibilitychange", away, { once: true });
-  window.addEventListener("pagehide", away, { once: true });
-  window.location.href = app;
-  setTimeout(() => {
-    document.removeEventListener("visibilitychange", away);
-    window.removeEventListener("pagehide", away);
-    if (!left && document.visibilityState === "visible") window.open(web, "_blank", "noopener");
-  }, 1600);
-}
 
 /** The link Plex's apps open an item's page on: plex://preplay, the item on its
  *  server. (plex://server://… opened the app but not the item.) */
@@ -518,21 +505,21 @@ export function PlexDetail(props: {
               </Show>
               <Show when={openInPlex(item())}>
                 {(link) => (
-                  <a
-                    class="rb-px-btn"
-                    href={link().href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(event) => {
-                      const app = link().app;
-                      if (!app) return;
-                      event.preventDefault();
-                      openApp(app, link().href);
-                    }}
-                  >
-                    <Icon icon="mdi:plex" width="18" />
-                    Open in Plex
-                  </a>
+                  <>
+                    {/* On iOS the app's own link, opened as a new window: the
+                        Home Assistant app hands those to iOS, which opens
+                        Plex; a page jumping to plex:// in place was dropped.
+                        Plex Web beside it, for a phone without the app. */}
+                    <a class="rb-px-btn" href={link().app ?? link().href} target="_blank" rel="noopener noreferrer">
+                      <Icon icon="mdi:plex" width="18" />
+                      Open in Plex
+                    </a>
+                    <Show when={link().app}>
+                      <a class="rb-px-weblink" href={link().href} target="_blank" rel="noopener noreferrer">
+                        Plex Web
+                      </a>
+                    </Show>
+                  </>
                 )}
               </Show>
             </div>
