@@ -41,6 +41,7 @@ import {
 import { ActivityBar, ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, appliancesOf } from "./appliance";
 import { RouteCard, RoutesPanel, routesFor } from "./route";
+import { BasketballPanel, isBasketball } from "./basketball";
 import { CalendarCard, CalendarPanel } from "./calendar";
 import { CameraCard, CameraPanel } from "./camera";
 /* Shutters, blinds, curtains, awnings and the garage — one domain, drawn by
@@ -799,6 +800,16 @@ function RoomBoard(props: { config: Config }) {
   /* Which team's overlay is open. */
   const [matchTeam, setMatchTeam] = createSignal("");
   const openTeam = () => allTeams().find((team) => team.id === matchTeam());
+  /* A team's overlay: football's matchday, or basketball's game, scores,
+     tables and leaders (basketball.tsx). Other sports have none. */
+  const openFor = (team: EntityView) => {
+    const kind = isFootball(team) ? "match" : isBasketball(team) ? "basketball" : undefined;
+    if (!kind) return undefined;
+    return () => {
+      setMatchTeam(team.id);
+      openPanel(kind);
+    };
+  };
 
   /* Likewise the calendars: the ones assigned to this area, in the order the
      area lists them, which is what gives each its colour. */
@@ -870,6 +881,7 @@ function RoomBoard(props: { config: Config }) {
     | "synology"
     | "activity"
     | "match"
+    | "basketball"
     | "updates"
     | "setup";
   const [panel, setPanel] = createSignal<Panel | undefined>();
@@ -898,6 +910,7 @@ function RoomBoard(props: { config: Config }) {
     synology: "Synology",
     activity: "Activity",
     match: "Matchday",
+    basketball: "Basketball",
     updates: "Updates",
     setup: "Shown in this room",
   };
@@ -1838,14 +1851,7 @@ function RoomBoard(props: { config: Config }) {
                           entity={team}
                           proxy={NO_ADDRESS}
                           haBase={NO_ADDRESS}
-                          onOpen={
-                            isFootball(team)
-                              ? () => {
-                                  setMatchTeam(team.id);
-                                  openPanel("match");
-                                }
-                              : undefined
-                          }
+                          onOpen={openFor(team)}
                         />
                       </Guard>
                     )}
@@ -1962,14 +1968,7 @@ function RoomBoard(props: { config: Config }) {
                                   entity={team()}
                                   proxy={NO_ADDRESS}
                                   haBase={NO_ADDRESS}
-                                  onOpen={
-                                    isFootball(team())
-                                      ? () => {
-                                          setMatchTeam(team().id);
-                                          openPanel("match");
-                                        }
-                                      : undefined
-                                  }
+                                  onOpen={openFor(team())}
                                 />
                               </Guard>
                             )}
@@ -2098,6 +2097,10 @@ function RoomBoard(props: { config: Config }) {
 
                       <Show when={panel() === "covers" && covers().length}>
                         <CoverPanel covers={covers()} />
+                      </Show>
+
+                      <Show when={panel() === "basketball" && openTeam()}>
+                        {(team) => <BasketballPanel entity={team()} />}
                       </Show>
 
                       <Show when={panel() === "match" && openTeam()}>
