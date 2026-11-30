@@ -389,7 +389,6 @@ export function PlexPanel(props: {
           tmdbApiKey={props.tmdbApiKey}
           language={props.language ?? "en"}
           plex={link()}
-          backLabel={section()?.title ?? "Recently added"}
           onBack={() => setOpened(undefined)}
           more={view() === "home" ? props.items.filter((other) => other.id !== item().id).slice(0, 12) : undefined}
           onPick={setOpened}

@@ -16992,3 +16992,6 @@
 .rb-trip-credit { position: absolute; right: 0.35rem; bottom: 0.25rem; font-size: 0.58rem; color: rgb(255 255 255 / 0.55); text-shadow: 0 1px 2px #000; }
 .rb-trip-map-note { position: absolute; left: 0.5rem; top: 0.45rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.66rem; font-weight: 650; color: rgb(255 255 255 / 0.75); background: rgb(10 12 18 / 0.7); }
 .rb-trip-map-missing { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.78rem; color: var(--rb-dim); }
+
+/* No back chip: the close button alone at the top, the page beside it. */
+.rb-px-content:has(> .rb-px-close) > .rb-px-top { padding-top: clamp(2.8rem, 6cqh, 4rem); }

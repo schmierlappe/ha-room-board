@@ -177,8 +177,6 @@ export function PlexDetail(props: {
   tmdbApiKey?: string;
   language: string;
   onBack: () => void;
-  /** The way back: "Recently added", or the library it was opened from. */
-  backLabel?: string;
   /** The rest of the shelf, for the row at the foot. */
   more?: Media[];
   onPick?: (item: Media) => void;
@@ -373,10 +371,6 @@ export function PlexDetail(props: {
       <PlexBackdrop art={item().fanart} fallback={item().poster} />
 
       <div class="rb-px-content">
-        <button class="rb-px-back" aria-label="Back" onClick={() => props.onBack()}>
-          <Icon icon="mdi:arrow-left" width="18" />
-          <span>{props.backLabel ?? "Recently added"}</span>
-        </button>
         {/* Closes the page, back to where it was opened from. */}
         <button class="rb-px-close" aria-label="Close" title="Close" onClick={() => props.onBack()}>
           <Icon icon="mdi:close" width="22" />
