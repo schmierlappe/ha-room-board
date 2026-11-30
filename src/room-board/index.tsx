@@ -62,7 +62,7 @@ import type { Screen } from "./plex-detail";
 import { OpeningsCard, OpeningsPanel, openingsOf } from "./openings";
 import { MiniPlayer, artworkOf, isPlaying, pickPlayer } from "./media";
 import { MediaTile } from "./media-tile";
-import { usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
+import { plexClientFor, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
 import { PeoplePanel, PersonRow, usePeople, useZones } from "./people";
 /* The vacuum widget's own guesser rather than a second table that would drift
    from it: both are answering "what does a room called this look like". */
@@ -234,6 +234,18 @@ const configSchema = defineConfig({
     default: true,
     description: "Browse, Search and Discover in the media popup.",
   }),
+  plexToken: field.text({
+    title: "Plex token",
+    description:
+      "Optional. Browse the whole Plex library in Recently added — every film, show, season and " +
+      "episode, with watched marks and Play on a TV. The X-Plex-Token of a Plex account; anyone " +
+      "who can read this dashboard's settings can read it. The Plex server must allow this " +
+      "dashboard's address (CORS), see the README.",
+  }),
+  plexUrl: field.text({
+    title: "Plex server address",
+    description: "Optional. Found by itself from the Recently added sensor; e.g. https://plex.example.com.",
+  }),
   tmdbApiKey: field.text({
     title: "TMDB API key",
     description:
@@ -269,6 +281,20 @@ const configSchema = defineConfig({
     default: true,
   }),
   vacuumMapCamera: field.entity("camera", { title: "Vacuum map (camera entity)", description: "Optional, for integrations that publish the map as a camera." }),
+  routePlaces: field.stringList({
+    title: "Route places",
+    description:
+      "For the map in the Routes overlay: a route's destination as Name=latitude,longitude " +
+      "(e.g. Wiesloch=49.294,8.698), where Home Assistant has no zone of that name. Home is " +
+      "zone.home.",
+  }),
+  routeRoads: field.toggle({
+    title: "Draw the road on route maps",
+    default: false,
+    description:
+      "Asks the public OSRM router (router.project-osrm.org) for the road between a route's two " +
+      "places, which sends both places to that server. Off: a dashed line between them.",
+  }),
   vacuumRooms: field.stringList({
     title: "Vacuum rooms",
     description:
@@ -764,22 +790,57 @@ function RoomBoard(props: { config: Config }) {
   /* The televisions a film can be started on: the remote tab's Android
      devices — adb players, and Android TV Remote entities (an Apple TV's
      remote opens no links). */
-  const plexScreens = createMemo(() =>
-    (props.config.remoteProfiles ?? []).flatMap((profile: any): Screen[] => {
-      if (profile?.kind === "adb" && profile.player?.[0])
-        return [{ label: profile.label || profile.player[0], entity: profile.player[0], via: "adb" as const }];
+  const plexScreens = createMemo(() => {
+    const clients = plexPlayers();
+    const used = new Set<string>();
+    const pair = (label: string, entity: string) => {
+      const client = plexClientFor(`${label} ${entity}`, clients.filter((c) => !used.has(c.id)));
+      if (client) used.add(client.id);
+      return client?.id;
+    };
+    const screens = (props.config.remoteProfiles ?? []).flatMap((profile: any): Screen[] => {
+      if (profile?.kind === "adb" && profile.player?.[0]) {
+        const label = profile.label || profile.player[0];
+        return [{ label, entity: profile.player[0], via: "adb" as const, plexClient: pair(label, profile.player[0]) }];
+      }
       const remote = profile?.kind === "remote" ? profile.entity?.[0] : undefined;
-      if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote")
-        return [{ label: profile.label || remote, entity: remote, via: "remote" as const }];
+      if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote") {
+        const label = profile.label || remote;
+        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(label, remote) }];
+      }
       return [];
-    }),
-  );
+    });
+    /* Plex clients on no TV of the remote tab — Plezy on a phone, a TV with
+       no remote profile — are screens of their own. */
+    for (const client of clients) {
+      if (used.has(client.id)) continue;
+      const label = (client.friendlyName ?? client.id).replace(/^\s*plex\s*(\(|-)?\s*/i, "").replace(/^plezy\s*(\(|-)?\s*/i, "").replace(/\)$/, "").trim() || client.id;
+      screens.push({ label, entity: client.id, via: "plex", plexClient: client.id });
+    }
+    return screens;
+  });
   const plexItems = createMemo(() =>
     mediaOf(plex(), {
       proxy: NO_ADDRESS,
       haBase: NO_ADDRESS,
     }),
   );
+  /* The Plex server for the whole library: the token from the settings, the
+     address from the settings or from the sensor's own Plex links. */
+  const plexConn = createMemo(() => {
+    const token = String(props.config.plexToken ?? "").trim();
+    if (!token) return undefined;
+    let base = String(props.config.plexUrl ?? "").trim();
+    if (!base) {
+      const link = plexItems().find((item) => item.deepLink)?.deepLink;
+      try {
+        base = link ? new URL(link).origin : "";
+      } catch {
+        base = "";
+      }
+    }
+    return base ? { base, token } : undefined;
+  });
 
   /* People are not furniture: they belong to the house rather than to a room,
      so the row is the same whichever board is showing. */
@@ -2105,7 +2166,12 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "routes" && routes().length}>
-                        <RoutesPanel routes={routes()} />
+                        <RoutesPanel
+                          routes={routes()}
+                          zones={zones()}
+                          places={props.config.routePlaces ?? []}
+                          roads={props.config.routeRoads === true}
+                        />
                       </Show>
 
                       <Show when={panel() === "calendar" && calendarIds().length}>
@@ -2152,6 +2218,8 @@ function RoomBoard(props: { config: Config }) {
                           entity={plex()!}
                           items={plexItems()}
                           screens={plexScreens()}
+                          plex={plexConn()}
+                          nowPlaying={plexPlayers().filter((player) => player.state === "playing" || player.state === "paused")}
                           tmdbApiKey={props.config.tmdbApiKey}
                           language={hass().locale?.language ?? hass().language ?? "en"}
                         />

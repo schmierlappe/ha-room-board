@@ -1,4 +1,5 @@
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { RouteMap, roadBetween, type Place } from "./route-map";
 import { Icon, useEntity, type EntityView } from "@glasshome/widget-sdk";
 import { state as haStore } from "../ha/store";
 import { Spark } from "./spark";
@@ -194,8 +195,51 @@ export function RouteCard(props: { route: Route; onOpen: () => void }) {
   );
 }
 
-function RouteRow(props: { route: Route }) {
+/* ---------- where a route runs, for its map ---------- */
+
+const placeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/**
+ * The two ends of a route, from Home Assistant's zones: home, and the zone
+ * named like the route ("Work" ends at zone.work). The way back runs the
+ * other way. A place with no zone can be given in the card's settings
+ * (`routePlaces`: "Wiesloch=49.29,8.70"). Nothing is looked up outside the
+ * house — no address leaves it for a geocoder.
+ */
+export function endsOf(route: Route, zones: EntityView[], extra: string[] = []): { from: Place; to: Place } | undefined {
+  const places = new Map<string, Place>();
+  for (const zone of zones) {
+    const lat = Number(zone.attributes?.["latitude"]);
+    const lon = Number(zone.attributes?.["longitude"]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const label = zone.friendlyName ?? zone.id.replace(/^zone\./, "");
+    places.set(placeName(label), { lat, lon, label });
+    places.set(placeName(zone.id.replace(/^zone\./, "")), { lat, lon, label });
+  }
+  for (const line of extra) {
+    const m = String(line).match(/^\s*(.+?)\s*=\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (m) places.set(placeName(m[1]!), { label: m[1]!, lat: Number(m[2]), lon: Number(m[3]) });
+  }
+  const home = places.get("home");
+  const there = places.get(placeName(route.name));
+  if (!home || !there) return undefined;
+  return route.back ? { from: there, to: home } : { from: home, to: there };
+}
+
+function RouteRow(props: { route: Route; zones: EntityView[]; places?: string[]; roads?: boolean }) {
   const r = useRoute(() => props.route);
+  const ends = createMemo(() => endsOf(props.route, props.zones, props.places));
+  const [road, setRoad] = createSignal<[number, number][] | undefined>();
+  createEffect(
+    on(
+      () => (props.roads && ends() ? JSON.stringify(ends()) : ""),
+      (key) => {
+        setRoad(undefined);
+        const e = ends();
+        if (key && e) void roadBetween(e.from, e.to).then((line) => setRoad(line));
+      },
+    ),
+  );
   return (
     <section class="rb-trip-row" data-level={r().level} data-down={r().down}>
       <header class="rb-trip-row-head">
@@ -222,6 +266,19 @@ function RouteRow(props: { route: Route }) {
         <div><b>{r().down ? "–" : r().arrive}</b><span>arrival</span></div>
       </div>
 
+      <Show
+        when={ends()}
+        fallback={
+          <p class="rb-trip-map-missing">
+            <Icon icon="mdi:map-marker-question-outline" width="16" />
+            No map: add a zone named “{props.route.name}” in Home Assistant, or the place in the card's
+            routePlaces setting.
+          </p>
+        }
+      >
+        {(e) => <RouteMap from={e().from} to={e().to} line={road()} />}
+      </Show>
+
       <Show when={r().reports || r().cameras}>
         <div class="rb-trip-alerts">
           <Show when={r().reports}>
@@ -242,10 +299,12 @@ function RouteRow(props: { route: Route }) {
   );
 }
 
-export function RoutesPanel(props: { routes: Route[] }) {
+export function RoutesPanel(props: { routes: Route[]; zones?: EntityView[]; places?: string[]; roads?: boolean }) {
   return (
     <div class="rb-trip-panel">
-      <For each={props.routes}>{(route) => <RouteRow route={route} />}</For>
+      <For each={props.routes}>
+        {(route) => <RouteRow route={route} zones={props.zones ?? []} places={props.places} roads={props.roads} />}
+      </For>
     </div>
   );
 }

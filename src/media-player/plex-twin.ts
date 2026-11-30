@@ -5,7 +5,7 @@ import { attr, isActiveState } from "./util";
 
 /* Words that say nothing about which device a player is: every Plex client's
    name carries some of them. */
-const NOISE = new Set(["plex", "for", "android", "tv", "media", "player", "the", "and", "app"]);
+const NOISE = new Set(["plex", "plezy", "for", "android", "tv", "media", "player", "the", "and", "app"]);
 
 /* One word per device family, whatever each side calls it: Home Assistant
    names a Fire TV "Fire TV …", Plex names the same box by its model code
@@ -31,10 +31,11 @@ const words = (value: string) =>
       .map(family),
   );
 
-/** Is this player showing Plex — its app, its source — without being Plex's own entity? */
+/** Is this player showing Plex — its app, its source — without being Plex's own entity?
+ *  Plezy, the third-party Plex client, counts: it reports to the same server. */
 const runningPlex = (player: EntityView) =>
   !isPlex(player) &&
-  /plex/i.test(
+  /plex|plezy/i.test(
     `${attr(player, "app_name", "")} ${attr(player, "app_id", "")} ${attr(player, "source", "")}`,
   );
 
@@ -156,4 +157,28 @@ export function withPlexTwin(
   });
   standIns.set(player, { twin, view });
   return view;
+}
+
+
+/**
+ * The Plex client that lives on a device, whatever it is doing: a Plex app's
+ * or Plezy's player for the Shield, the Fire TV, the office TV. By the words
+ * their names share (deviceWords), the best match wins; none when nothing is
+ * shared. For "Play on" a TV, where the device is not playing anything yet.
+ */
+export function plexClientFor(name: string, plexPlayers: EntityView[]): EntityView | undefined {
+  const mine = words(name);
+  let best: EntityView | undefined;
+  let bestScore = 0;
+  for (const entity of plexPlayers) {
+    if (!isPlex(entity)) continue;
+    const theirs = words(`${entity.friendlyName ?? ""} ${entity.id}`);
+    let score = 0;
+    for (const word of theirs) if (mine.has(word)) score++;
+    if (score > bestScore) {
+      best = entity;
+      bestScore = score;
+    }
+  }
+  return best;
 }

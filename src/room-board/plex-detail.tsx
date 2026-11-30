@@ -1,8 +1,9 @@
 import { For, Show, createEffect, createSignal, on } from "solid-js";
-import { Icon, useService } from "@glasshome/widget-sdk";
+import { Icon, useEntities, useService } from "@glasshome/widget-sdk";
 import { artSrc } from "../artwork";
 import { errorMessage } from "../errors";
-import type { Media } from "./plex";
+import { mediaFromPlex, type Media } from "./plex";
+import { plexChildren, plexImage, plexMetadata, type PlexConn } from "./plex-api";
 
 /**
  * One item off the shelf, as a page: its backdrop and poster, what it is, the
@@ -17,13 +18,52 @@ import type { Media } from "./plex";
 /** A television the card can hand a link to. */
 export type Screen = {
   label: string;
-  /** androidtv (adb) media player, or an Android TV Remote remote entity. */
+  /** androidtv (adb) media player, an Android TV Remote remote entity, or —
+   *  via "plex" — only a Plex client (Plezy on an iPhone). */
   entity: string;
-  via: "adb" | "remote";
+  via: "adb" | "remote" | "plex";
+  /** The Plex app's or Plezy's player on the same device (Plex integration):
+   *  Play goes through it while it is there, which is Plex's own way in. */
+  plexClient?: string;
 };
 
 type Person = { name: string; role: string; photo?: string };
-type Credits = { cast: Person[]; director?: string; tagline?: string; trailer?: string };
+type SeasonInfo = {
+  number: number;
+  name: string;
+  episodes: number;
+  year?: string;
+  poster?: string;
+  /** Plex's key for the season, to list its episodes. */
+  key?: string;
+  /** Episodes of it the household has seen (Plex). */
+  watched?: number;
+};
+/** A show's own facts, from TMDB, for an episode's page. */
+type ShowInfo = {
+  name: string;
+  overview: string;
+  status?: string;
+  network?: string;
+  firstYear?: string;
+  lastYear?: string;
+  seasons: SeasonInfo[];
+};
+type Credits = { cast: Person[]; director?: string; tagline?: string; trailer?: string; show?: ShowInfo };
+
+export type Episode = {
+  number: number;
+  name: string;
+  overview: string;
+  still?: string;
+  airDate?: string;
+  runtime?: number;
+  rating?: number;
+  /** The episode as an item of its own (Plex): its page, Play. */
+  item?: Media;
+  watched?: boolean;
+  progress?: number;
+};
 
 const TMDB = "https://api.themoviedb.org/3";
 const creditsCache = new Map<string, Promise<Credits>>();
@@ -55,15 +95,69 @@ function tmdbCredits(item: Media, key: string, language: string): Promise<Credit
           ? (credits?.crew ?? []).filter((c: any) => c?.job === "Director").map((c: any) => c.name).join(", ")
           : (data?.created_by ?? []).map((c: any) => c?.name).filter(Boolean).join(", ");
       const video = (data?.videos?.results ?? []).find((v: any) => v?.site === "YouTube" && v?.type === "Trailer");
+      const year = (date?: string) => date?.match(/^\d{4}/)?.[0];
       return {
         cast,
         director: director || undefined,
         tagline: data?.tagline || undefined,
         trailer: video?.key ? `https://www.youtube.com/watch?v=${video.key}` : undefined,
+        show:
+          kind === "tv"
+            ? {
+                name: data?.name ?? "",
+                overview: data?.overview ?? "",
+                status: data?.status,
+                network: data?.networks?.[0]?.name,
+                firstYear: year(data?.first_air_date),
+                lastYear: year(data?.last_air_date),
+                /* Specials (season 0) last, as Plex lists them. */
+                seasons: (data?.seasons ?? [])
+                  .filter((x: any) => Number(x?.episode_count) > 0)
+                  .map((x: any) => ({
+                    number: Number(x.season_number) || 0,
+                    name: x?.name ?? `Season ${x.season_number}`,
+                    episodes: Number(x.episode_count) || 0,
+                    year: year(x?.air_date),
+                    poster: x?.poster_path ? `https://image.tmdb.org/t/p/w342${x.poster_path}` : undefined,
+                  }))
+                  .sort((a: SeasonInfo, b: SeasonInfo) => (a.number || 999) - (b.number || 999)),
+              }
+            : undefined,
       };
     })();
     found.catch(() => creditsCache.delete(cacheKey));
     creditsCache.set(cacheKey, found);
+  }
+  return found;
+}
+
+const seasonCache = new Map<string, Promise<Episode[]>>();
+
+/** A season's episodes, from TMDB: names, plots, stills and air dates. */
+export function tmdbSeason(showId: number, season: number, key: string, language: string): Promise<Episode[]> {
+  const cacheKey = `${showId}/${season}/${language}`;
+  let found = seasonCache.get(cacheKey);
+  if (!found) {
+    found = (async () => {
+      const bearer = key.length > 40;
+      const url = new URL(`${TMDB}/tv/${showId}/season/${season}`);
+      url.searchParams.set("language", language);
+      if (!bearer) url.searchParams.set("api_key", key);
+      const response = await fetch(url, bearer ? { headers: { Authorization: `Bearer ${key}` } } : undefined);
+      if (!response.ok) throw new Error(`TMDB answered ${response.status}`);
+      const data = await response.json();
+      return (data?.episodes ?? []).map((e: any) => ({
+        number: Number(e?.episode_number) || 0,
+        name: e?.name ?? "",
+        overview: e?.overview ?? "",
+        still: e?.still_path ? `https://image.tmdb.org/t/p/w300${e.still_path}` : undefined,
+        airDate: e?.air_date || undefined,
+        runtime: Number(e?.runtime) || undefined,
+        rating: Number(e?.vote_average) || undefined,
+      }));
+    })();
+    found.catch(() => seasonCache.delete(cacheKey));
+    seasonCache.set(cacheKey, found);
   }
   return found;
 }
@@ -83,28 +177,61 @@ export function PlexDetail(props: {
   tmdbApiKey?: string;
   language: string;
   onBack: () => void;
+  /** The way back: "Recently added", or the library it was opened from. */
+  backLabel?: string;
   /** The rest of the shelf, for the row at the foot. */
   more?: Media[];
   onPick?: (item: Media) => void;
+  /** The Plex server, when the card has a token (plex-api.ts). */
+  plex?: PlexLink;
 }) {
   const { callService } = useService();
   const [credits, setCredits] = createSignal<Credits | undefined>();
   const [creditsNote, setCreditsNote] = createSignal("");
   const [playing, setPlaying] = createSignal(false);
   const [status, setStatus] = createSignal<{ text: string; error?: boolean } | undefined>();
+  /* The same item as Plex knows it — cast, director, watched — and its show. */
+  const [fromPlex, setFromPlex] = createSignal<Media | undefined>();
+  const [show, setShow] = createSignal<Media | undefined>();
+  const [plexNote, setPlexNote] = createSignal("");
+
+  /** The page's item: the sensor's (or library's), filled in from Plex. */
+  const item = (): Media => {
+    const own = props.item;
+    const full = fromPlex();
+    if (!full) return own;
+    /* The sensor's pictures load already; Plex's need the token in them. */
+    return { ...full, id: own.id, flag: own.flag, added: own.added ?? full.added, trailer: own.trailer, poster: own.poster ?? full.poster, fanart: own.fanart ?? full.fanart };
+  };
 
   createEffect(
     on(
       () => props.item.id,
       () => {
         setCredits(undefined);
+        setFromPlex(undefined);
+        setShow(undefined);
+        setPlexNote("");
         setPlaying(false);
         setStatus(undefined);
+        const plex = props.plex;
+        const own = props.item;
+        if (plex && own.ratingKey) {
+          plexMetadata(plex.conn, own.ratingKey)
+            .then((meta) => {
+              if (!meta || props.item.id !== own.id) return;
+              const full = mediaFromPlex(meta, plex.conn, plex.server);
+              setFromPlex(full);
+              if (full.kind === "episode" && full.showKey)
+                plexMetadata(plex.conn, full.showKey).then((m) => m && props.item.id === own.id && setShow(mediaFromPlex(m, plex.conn, plex.server)));
+            })
+            .catch((error) => setPlexNote(errorMessage(error, "Plex could not be asked.")));
+        }
         const key = props.tmdbApiKey?.trim();
-        if (!props.item.tmdbId) return setCreditsNote("");
-        if (!key) return setCreditsNote("Add a TMDB API key in the card's settings to see the cast.");
+        if (!own.tmdbId) return setCreditsNote("");
+        if (!key) return setCreditsNote(plex ? "" : "Add a TMDB API key in the card's settings to see the cast.");
         setCreditsNote("Loading the cast…");
-        tmdbCredits(props.item, key, props.language)
+        tmdbCredits(own, key, props.language)
           .then((c) => {
             setCredits(c);
             setCreditsNote(c.cast.length ? "" : "TMDB lists no cast for this.");
@@ -114,16 +241,103 @@ export function PlexDetail(props: {
     ),
   );
 
-  const trailer = () => props.item.trailer ?? credits()?.trailer;
+  const trailer = () => item().trailer ?? credits()?.trailer;
   const trailerId = () => youtubeId(trailer());
-  const poster = () => artSrc(props.item.poster, 480);
+  const poster = () => artSrc(item().poster, 480);
+  /** Plex's own cast where it has one, TMDB's otherwise. */
+  const cast = () => (item().cast?.length ? item().cast! : credits()?.cast ?? []);
+  const director = () => item().director ?? credits()?.director;
+  const tagline = () => item().tagline ?? credits()?.tagline;
+  const series = () => item().kind === "episode" || item().kind === "show";
 
-  const facts = () =>
-    [
-      props.item.year,
-      props.item.runtime ? `${Math.floor(props.item.runtime / 60) ? `${Math.floor(props.item.runtime / 60)} h ` : ""}${props.item.runtime % 60} min` : "",
-      props.item.studio,
+  const facts = () => {
+    const own = item();
+    /* A series' page says what the series is: its years, studio, seasons. */
+    const s = own.kind === "show" ? own : show();
+    if (series() && s) {
+      return [s.year, s.contentRating ?? "", s.studio, s.seasons ? `${s.seasons} season${s.seasons === 1 ? "" : "s"}` : ""].filter(Boolean);
+    }
+    const tv = credits()?.show;
+    if (own.kind === "episode" && tv) {
+      const years = tv.firstYear ? (tv.lastYear && tv.lastYear !== tv.firstYear ? `${tv.firstYear}–${tv.lastYear}` : tv.firstYear) : "";
+      return [years, tv.network ?? "", tv.seasons.filter((x) => x.number > 0).length ? `${tv.seasons.filter((x) => x.number > 0).length} seasons` : ""].filter(Boolean);
+    }
+    return [
+      own.year,
+      own.contentRating ?? "",
+      own.runtime ? `${Math.floor(own.runtime / 60) ? `${Math.floor(own.runtime / 60)} h ` : ""}${own.runtime % 60} min` : "",
+      own.studio,
     ].filter(Boolean);
+  };
+  const plot = () => item().summary || show()?.summary || credits()?.show?.overview || "";
+
+  /* The show's episodes on the shelf: marked New in the season list. */
+  const onShelf = () =>
+    [props.item, ...(props.more ?? [])].filter(
+      (other) => other.kind === "episode" && other.tmdbId === props.item.tmdbId && other.seasonNum !== undefined,
+    );
+
+  /** Where the seasons come from: Plex (the library itself), else TMDB. */
+  const seasonSource = (): SeasonSource | undefined => {
+    const plex = props.plex;
+    const showKey = item().showKey;
+    if (plex && showKey) return plexSeasonSource(plex, showKey);
+    const key = props.tmdbApiKey?.trim();
+    const id = item().tmdbId;
+    if (key && id && item().kind === "episode") {
+      const list = credits()?.show?.seasons;
+      if (!list) return undefined;
+      return {
+        library: false,
+        seasons: async () => list,
+        episodes: (season) => tmdbSeason(id, season.number, key, props.language),
+      };
+    }
+    return undefined;
+  };
+
+  /* The Plex clients of the screens, live: Play goes through one while it is there. */
+  const clients = useEntities(() => props.screens.map((x) => x.plexClient).filter((id): id is string => !!id));
+  const clientReady = (screen: Screen) => {
+    const client = clients().find((c) => c.id === screen.plexClient);
+    return !!client && client.state !== "unavailable" && client.state !== "unknown";
+  };
+
+  /**
+   * Play on a screen. Through its Plex client when Plex (or Plezy) is open
+   * there — media_player.play_media with the item's plex:// address, resumed
+   * where it was left (a show at its next episode). Otherwise the Plex app's
+   * link, by adb or Android TV Remote; a screen that is only a Plex client
+   * says to open the app first.
+   */
+  const playOn = async (screen: Screen) => {
+    const it = item();
+    if (screen.plexClient && clientReady(screen) && it.server && it.ratingKey) {
+      const resume = it.kind === "show" || !!it.progress;
+      setStatus({ text: `Starting ${it.title} on ${screen.label}…` });
+      try {
+        await callService(
+          "media_player",
+          "play_media",
+          {
+            media_content_type: it.kind === "movie" ? "movie" : it.kind === "show" ? "show" : "episode",
+            media_content_id: `plex://${it.server}/${it.ratingKey}${resume ? "?resume=1" : ""}`,
+          },
+          { entity_id: screen.plexClient },
+        );
+        setStatus({ text: `${it.title} is playing on ${screen.label} (Plex).` });
+      } catch (error) {
+        setStatus({ text: errorMessage(error, `${screen.label} did not take it.`), error: true });
+      }
+      return;
+    }
+    if (screen.via === "plex") {
+      setStatus({ text: `Open Plex or Plezy on ${screen.label} first, then press Play again.`, error: true });
+      return;
+    }
+    const app = plexAppLink(it);
+    if (app) await openOn(screen, app, `${it.title} in Plex`, screen.via === "adb" ? "com.plexapp.android" : undefined);
+  };
 
   /** Hands a link to a television: adb's VIEW intent, or Android TV Remote's activity. */
   const openOn = async (screen: Screen, link: string, what: string, app?: string) => {
@@ -138,8 +352,10 @@ export function PlexDetail(props: {
           { command: `am start -a android.intent.action.VIEW -d '${link.replaceAll("'", "")}'${app ? ` ${app}` : ""}` },
           { entity_id: screen.entity },
         );
-      } else {
+      } else if (screen.via === "remote") {
         await callService("remote", "turn_on", { activity: link }, { entity_id: screen.entity });
+      } else {
+        throw new Error(`${screen.label} can only be reached through Plex.`);
       }
       setStatus({ text: `${what[0]!.toUpperCase()}${what.slice(1)} sent to ${screen.label}.` });
     } catch (error) {
@@ -154,33 +370,46 @@ export function PlexDetail(props: {
 
   return (
     <div class="rb-px" ref={root}>
-      <PlexBackdrop art={props.item.fanart} fallback={props.item.poster} />
+      <PlexBackdrop art={item().fanart} fallback={item().poster} />
 
       <div class="rb-px-content">
-        <button class="rb-px-back" aria-label="Back to the shelf" onClick={() => props.onBack()}>
+        <button class="rb-px-back" aria-label="Back" onClick={() => props.onBack()}>
           <Icon icon="mdi:arrow-left" width="18" />
-          <span>Recently added</span>
+          <span>{props.backLabel ?? "Recently added"}</span>
+        </button>
+        {/* Closes the page, back to where it was opened from. */}
+        <button class="rb-px-close" aria-label="Close" title="Close" onClick={() => props.onBack()}>
+          <Icon icon="mdi:close" width="22" />
         </button>
 
         <section class="rb-px-top">
           <Show when={poster()}>
-            <img class="rb-px-poster" src={poster()} alt="" />
+            <div class="rb-px-poster-wrap">
+              <img class="rb-px-poster" src={poster()} alt="" />
+              <Show when={item().progress}>
+                <span class="rb-px-progress"><i style={{ width: `${Math.round(item().progress! * 100)}%` }} /></span>
+              </Show>
+            </div>
           </Show>
           <div class="rb-px-info">
-            <Show when={props.item.flag}><span class="rb-plex-new">New</span></Show>
-            <h2 class="rb-px-title">{props.item.title}</h2>
-            <Show when={props.item.kind === "episode"}>
-              <span class="rb-px-episode">{[props.item.number, props.item.episodeName].filter(Boolean).join(" · ")}</span>
+            <div class="rb-px-badges">
+              <Show when={item().flag}><span class="rb-plex-new">New</span></Show>
+              <Show when={item().watched}><span class="rb-px-watched"><Icon icon="mdi:check" width="13" />Watched</span></Show>
+              <Show when={!item().watched && item().progress}><span class="rb-px-watched" data-partly="true">{Math.round(item().progress! * 100)}% watched</span></Show>
+            </div>
+            <h2 class="rb-px-title">{item().title}</h2>
+            <Show when={item().kind === "episode"}>
+              <span class="rb-px-episode">{[item().number, item().episodeName].filter(Boolean).join(" · ")}</span>
             </Show>
             <div class="rb-px-facts">
               <For each={facts()}>{(fact) => <span>{fact}</span>}</For>
-              <Show when={props.item.rating}>
-                <span class="rb-px-rating"><Icon icon="mdi:star" width="14" />{props.item.rating}</span>
+              <Show when={item().rating}>
+                <span class="rb-px-rating"><Icon icon="mdi:star" width="14" />{item().rating}</span>
               </Show>
             </div>
-            <Show when={props.item.genres}>
+            <Show when={item().genres || show()?.genres}>
               <div class="rb-px-genres">
-                <For each={props.item.genres.split(/\s*,\s*/).filter(Boolean)}>{(g) => <span>{g}</span>}</For>
+                <For each={(item().genres || show()?.genres || "").split(/\s*,\s*/).filter(Boolean)}>{(g) => <span>{g}</span>}</For>
               </div>
             </Show>
 
@@ -191,23 +420,24 @@ export function PlexDetail(props: {
                   {playing() ? "Close trailer" : "Trailer"}
                 </button>
               </Show>
-              <Show when={props.item.deepLink}>
-                <a class="rb-px-btn" href={props.item.deepLink} target="_blank" rel="noopener noreferrer">
+              <Show when={item().deepLink}>
+                <a class="rb-px-btn" href={item().deepLink} target="_blank" rel="noopener noreferrer">
                   <Icon icon="mdi:plex" width="18" />
                   Open in Plex
                 </a>
               </Show>
             </div>
 
-            <Show when={credits()?.tagline}><em class="rb-px-tagline">{credits()!.tagline}</em></Show>
-            <Show when={props.item.summary}>
-              <p class="rb-px-summary">{props.item.summary}</p>
+            <Show when={tagline()}><em class="rb-px-tagline">{tagline()}</em></Show>
+            <Show when={plot()}>
+              <p class="rb-px-summary">{plot()}</p>
             </Show>
-            <Show when={credits()?.director}>
+            <Show when={director()}>
               <p class="rb-px-credit">
-                <span>{props.item.kind === "movie" ? "Director" : "Created by"}</span> {credits()!.director}
+                <span>{item().kind === "movie" ? "Director" : "Created by"}</span> {director()}
               </p>
             </Show>
+            <Show when={plexNote()}><p class="rb-px-note">{plexNote()}</p></Show>
           </div>
         </section>
 
@@ -215,27 +445,33 @@ export function PlexDetail(props: {
           <div class="rb-px-video">
             <iframe
               src={`https://www.youtube-nocookie.com/embed/${trailerId()}?autoplay=1&rel=0`}
-              title={`${props.item.title} trailer`}
+              title={`${item().title} trailer`}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowfullscreen
             />
           </div>
         </Show>
 
-        <Show when={props.screens.length && (plexAppLink(props.item) || trailer())}>
+        <Show when={props.screens.length && (plexAppLink(item()) || trailer())}>
           <section class="rb-px-section">
             <h4>Watch on a TV</h4>
             <div class="rb-px-screens">
               <For each={props.screens}>
                 {(screen) => (
                   <div class="rb-px-screen">
-                    <span class="rb-px-screen-name"><Icon icon="mdi:television-play" width="18" />{screen.label}</span>
-                    <Show when={plexAppLink(props.item)}>
-                      <button class="rb-px-chip" onClick={() => void openOn(screen, plexAppLink(props.item)!, `${props.item.title} in Plex`, screen.via === "adb" ? "com.plexapp.android" : undefined)}>
-                        <Icon icon="mdi:play" width="16" />Play
+                    <span class="rb-px-screen-name">
+                      <Icon icon={screen.via === "plex" ? "mdi:cellphone-play" : "mdi:television-play"} width="18" />
+                      {screen.label}
+                      <Show when={screen.plexClient}>
+                        <small class="rb-px-client" data-ready={clientReady(screen)}>{clientReady(screen) ? "Plex ready" : "Plex closed"}</small>
+                      </Show>
+                    </span>
+                    <Show when={plexAppLink(item()) && (item().kind !== "show" || clientReady(screen))}>
+                      <button class="rb-px-chip" onClick={() => void playOn(screen)}>
+                        <Icon icon="mdi:play" width="16" />{item().progress || item().kind === "show" ? "Resume" : "Play"}
                       </button>
                     </Show>
-                    <Show when={trailer()}>
+                    <Show when={trailer() && screen.via !== "plex"}>
                       <button class="rb-px-chip" onClick={() => void openOn(screen, trailer()!, "the trailer")}>
                         <Icon icon="mdi:youtube" width="16" />Trailer
                       </button>
@@ -250,12 +486,38 @@ export function PlexDetail(props: {
           </section>
         </Show>
 
-        <Show when={props.item.tmdbId}>
+        <Show when={series()}>
+          <Show
+            when={seasonSource()}
+            keyed
+            fallback={
+              <section class="rb-px-row rb-px-seasons">
+                <h4>Seasons</h4>
+                <p class="rb-px-note">
+                  {props.plex || props.tmdbApiKey?.trim()
+                    ? creditsNote() || plexNote() || "Loading the seasons…"
+                    : "Add a Plex token (or a TMDB key) in the card's settings to see every season and episode."}
+                </p>
+              </section>
+            }
+          >
+            {(source) => (
+              <Seasons
+                source={source}
+                current={item()}
+                onShelf={onShelf()}
+                onPick={(other) => props.onPick?.(other)}
+              />
+            )}
+          </Show>
+        </Show>
+
+        <Show when={cast().length || creditsNote()}>
           <section class="rb-px-row">
             <h4>Cast</h4>
-            <Show when={credits()?.cast.length} fallback={<p class="rb-px-note">{creditsNote()}</p>}>
+            <Show when={cast().length} fallback={<p class="rb-px-note">{creditsNote()}</p>}>
               <div class="rb-px-cast">
-                <For each={credits()!.cast}>
+                <For each={cast()}>
                   {(person) => (
                     <div class="rb-px-person">
                       <Show when={person.photo} fallback={<span class="rb-px-face rb-px-face--none"><Icon icon="mdi:account" width="30" /></span>}>
@@ -309,5 +571,186 @@ export function PlexBackdrop(props: { art?: string; fallback?: string; dim?: boo
       </Show>
       <div class="rb-px-shade" />
     </div>
+  );
+}
+
+/** The Plex server and its id, for the library and for TV app links. */
+export type PlexLink = { conn: PlexConn; server: string };
+
+/** Where a show's seasons and episodes come from. */
+type SeasonSource = {
+  /** Plex's own library: every episode playable, watched marks. */
+  library: boolean;
+  seasons: () => Promise<SeasonInfo[]>;
+  episodes: (season: SeasonInfo) => Promise<Episode[]>;
+};
+
+function plexSeasonSource(plex: PlexLink, showKey: string): SeasonSource {
+  return {
+    library: true,
+    seasons: async () =>
+      (await plexChildren(plex.conn, showKey))
+        .map((x: any) => ({
+          number: Number(x?.index) || 0,
+          name: String(x?.title ?? ""),
+          episodes: Number(x?.leafCount) || 0,
+          year: x?.year ? String(x.year) : undefined,
+          poster: plexImage(plex.conn, x?.thumb, 300, 450),
+          key: String(x?.ratingKey ?? ""),
+          watched: Number(x?.viewedLeafCount) || 0,
+        }))
+        .sort((a: SeasonInfo, b: SeasonInfo) => (a.number || 999) - (b.number || 999)),
+    episodes: async (season) =>
+      (await plexChildren(plex.conn, season.key!)).map((e: any) => {
+        const item = mediaFromPlex(e, plex.conn, plex.server);
+        return {
+          number: Number(e?.index) || 0,
+          name: String(e?.title ?? ""),
+          overview: String(e?.summary ?? ""),
+          still: plexImage(plex.conn, e?.thumb, 480, 270),
+          airDate: e?.originallyAvailableAt || undefined,
+          runtime: item.runtime,
+          rating: Number(e?.audienceRating ?? e?.rating) || undefined,
+          item,
+          watched: item.watched,
+          progress: item.progress,
+        };
+      }),
+  };
+}
+
+/**
+ * A show's seasons and their episodes, as Plex lays them out: the seasons as
+ * a row of tabs, the episodes as stills with their number, name, air date
+ * and plot. The season of the episode the page is about opens first, with
+ * that episode marked. From Plex, every episode is the library's own —
+ * watched ticks, progress, and a tap opens its page with Play; from TMDB,
+ * the episodes on the shelf are marked New and open theirs.
+ */
+function Seasons(props: {
+  source: SeasonSource;
+  current: Media;
+  onShelf: Media[];
+  onPick: (item: Media) => void;
+}) {
+  const [seasons, setSeasons] = createSignal<SeasonInfo[] | undefined>();
+  const [season, setSeason] = createSignal<SeasonInfo | undefined>();
+  const [episodes, setEpisodes] = createSignal<Episode[] | undefined>();
+  const [error, setError] = createSignal("");
+  const [open, setOpen] = createSignal<number | undefined>();
+
+  createEffect(
+    on(
+      () => props.source,
+      async (source) => {
+        setSeasons(undefined);
+        try {
+          const list = await source.seasons();
+          setSeasons(list);
+          const own = props.current.seasonNum;
+          setSeason(list.find((x) => x.number === own) ?? list.find((x) => x.number > 0) ?? list[0]);
+        } catch (e) {
+          setError(errorMessage(e, "The seasons could not be loaded."));
+        }
+      },
+    ),
+  );
+
+  createEffect(
+    on(season, async (x) => {
+      setEpisodes(undefined);
+      setOpen(undefined);
+      if (!x) return;
+      try {
+        const list = await props.source.episodes(x);
+        if (season() !== x) return;
+        setEpisodes(list);
+        setError("");
+        if (props.current.seasonNum === x.number) setOpen(props.current.episodeNum);
+      } catch (e) {
+        setError(errorMessage(e, "The episodes could not be loaded."));
+      }
+    }),
+  );
+
+  const showArt = () => artSrc(props.current.fanart, 320) || artSrc(props.current.poster, 320);
+  const shelfItem = (n: number) =>
+    props.onShelf.find((item) => item.seasonNum === season()?.number && item.episodeNum === n);
+  const isCurrent = (n: number) =>
+    props.current.kind === "episode" && props.current.seasonNum === season()?.number && props.current.episodeNum === n;
+  const fmtDate = (date?: string) =>
+    date ? new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "";
+
+  return (
+    <section class="rb-px-row rb-px-seasons">
+      <h4>
+        Seasons
+        <Show when={props.source.library}><small>from your Plex library</small></Show>
+      </h4>
+      <Show when={seasons()?.length} fallback={<p class="rb-px-note">{error() || (seasons() ? "No seasons." : "Loading the seasons…")}</p>}>
+        <div class="rb-px-season-tabs">
+          <For each={seasons()}>
+            {(x) => (
+              <button data-active={season() === x} data-done={!!x.watched && x.watched >= x.episodes} onClick={() => setSeason(x)}>
+                <span>{x.number === 0 ? "Specials" : x.name}</span>
+                <small>
+                  {[x.year, x.watched !== undefined && props.source.library ? `${x.watched}/${x.episodes} seen` : `${x.episodes} ep.`].filter(Boolean).join(" · ")}
+                </small>
+              </button>
+            )}
+          </For>
+        </div>
+        <Show when={episodes()} fallback={<p class="rb-px-note">{error() || "Loading the episodes…"}</p>}>
+          <div class="rb-px-episodes">
+            <For each={episodes()}>
+              {(e) => {
+                const target = () => e.item ?? shelfItem(e.number);
+                const isNew = () => !!shelfItem(e.number);
+                return (
+                  <div class="rb-px-ep" data-current={isCurrent(e.number)} data-open={open() === e.number} data-watched={!!e.watched}>
+                    <button
+                      class="rb-px-ep-main"
+                      onClick={() =>
+                        target() && !isCurrent(e.number) ? props.onPick(target()!) : setOpen(open() === e.number ? undefined : e.number)
+                      }
+                    >
+                      <span class="rb-px-ep-still">
+                        {/* Without a still of its own, the show's artwork, dimmed. */}
+                        <Show
+                          when={e.still}
+                          fallback={
+                            <Show when={showArt()} fallback={<Icon icon="mdi:television-classic" width="26" />}>
+                              <img class="rb-px-ep-art" src={showArt()} alt="" loading="lazy" />
+                            </Show>
+                          }
+                        >
+                          <img src={e.still} alt="" loading="lazy" />
+                        </Show>
+                        <Show when={isCurrent(e.number) || isNew()}>
+                          <span class="rb-plex-new">{isCurrent(e.number) ? "This one" : "New"}</span>
+                        </Show>
+                        <Show when={e.watched}><span class="rb-px-ep-tick"><Icon icon="mdi:check" width="14" /></span></Show>
+                        <Show when={!e.watched && e.progress}>
+                          <span class="rb-px-progress rb-px-progress--ep"><i style={{ width: `${Math.round(e.progress! * 100)}%` }} /></span>
+                        </Show>
+                      </span>
+                      <span class="rb-px-ep-text">
+                        <span class="rb-px-ep-title">
+                          <b>{e.number}.</b> {e.name || `Episode ${e.number}`}
+                        </span>
+                        <small>{[fmtDate(e.airDate), e.runtime ? `${e.runtime} min` : "", e.rating ? `★ ${e.rating.toFixed(1)}` : ""].filter(Boolean).join(" · ")}</small>
+                        <Show when={e.overview}>
+                          <span class="rb-px-ep-plot">{e.overview}</span>
+                        </Show>
+                      </span>
+                    </button>
+                  </div>
+                );
+              }}
+            </For>
+          </div>
+        </Show>
+      </Show>
+    </section>
   );
 }
