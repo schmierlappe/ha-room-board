@@ -328,6 +328,10 @@ export function PlexDetail(props: {
           <Icon icon="mdi:arrow-left" width="18" />
           <span>{props.backLabel ?? "Recently added"}</span>
         </button>
+        {/* Closes the page, back to where it was opened from. */}
+        <button class="rb-px-close" aria-label="Close" title="Close" onClick={() => props.onBack()}>
+          <Icon icon="mdi:close" width="22" />
+        </button>
 
         <section class="rb-px-top">
           <Show when={poster()}>

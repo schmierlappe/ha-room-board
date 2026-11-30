@@ -16890,3 +16890,24 @@
 }
 .rb-px-ep[data-watched="true"] .rb-px-ep-title { color: rgb(255 255 255 / 0.7); }
 .rb-px-season-tabs > button[data-done="true"]:not([data-active="true"]) span::after { content: " ✓"; color: var(--px-accent); }
+
+/* The page's close, top right, over the artwork. */
+.rb-px-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(0 0 0 / 0.45);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 4px 14px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.rb-px-close:hover { background: rgb(0 0 0 / 0.65); }
+.rb-px-close:active { transform: scale(0.94); }
