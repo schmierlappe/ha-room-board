@@ -41,6 +41,7 @@ import {
 import { ActivityBar, ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, appliancesOf } from "./appliance";
 import { RouteCard, RoutesPanel, routesFor } from "./route";
+import { setActivityIcons } from "../media-player/app-icons";
 import { BasketballPanel, isBasketball } from "./basketball";
 import { TennisPanel, isTennisPlayer } from "./tennis";
 import { CalendarCard, CalendarPanel } from "./calendar";
@@ -281,6 +282,14 @@ const configSchema = defineConfig({
     default: true,
   }),
   vacuumMapCamera: field.entity("camera", { title: "Vacuum map (camera entity)", description: "Optional, for integrations that publish the map as a camera." }),
+  activityIcons: field.stringList({
+    title: "Activity icons",
+    description:
+      "Icons for Harmony activities, as Name=icon (e.g. Fernsehen=mdi:television-guide, " +
+      "Kino=cbi:netflix, Fernsehen Polnisch=flag:pl), optionally =#colour for the tile. Without " +
+      "one, the icon is guessed from the name: brands (Sky, Fire TV, Shield, Netflix…), a " +
+      "country flag for a language (Deutsch, Polnisch…), else the kind of thing.",
+  }),
   routePlaces: field.stringList({
     title: "Route places",
     description:
@@ -825,6 +834,9 @@ function RoomBoard(props: { config: Config }) {
       haBase: NO_ADDRESS,
     }),
   );
+  /* The user's own icons for their Harmony activities (media-player/app-icons.ts). */
+  createEffect(() => setActivityIcons(props.config.activityIcons));
+
   /* The Plex server for the whole library: the token from the settings, the
      address from the settings or from the sensor's own Plex links. */
   const plexConn = createMemo(() => {

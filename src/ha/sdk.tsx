@@ -19,6 +19,7 @@ import {
   createRoot,
   createSignal,
   onCleanup,
+  For,
   Show,
   splitProps,
   untrack,
@@ -790,6 +791,81 @@ function shapeOf(name: string): Shape | undefined {
   return found();
 }
 
+/**
+ * Flags, drawn here rather than loaded: an icon set's glyphs are one colour
+ * (currentColor), and a flag is its colours. Stripes top to bottom ("h") or
+ * left to right ("v"), with weights where they differ (Spain's wide middle);
+ * Switzerland and the UK are drawn by hand below. `flag:de`, `flag:pl`, …
+ */
+const FLAGS: Record<string, { dir: "h" | "v"; colors: string[]; weights?: number[] }> = {
+  de: { dir: "h", colors: ["#000000", "#dd0000", "#ffce00"] },
+  pl: { dir: "h", colors: ["#ffffff", "#dc143c"] },
+  at: { dir: "h", colors: ["#ed2939", "#ffffff", "#ed2939"] },
+  fr: { dir: "v", colors: ["#002395", "#ffffff", "#ed2939"] },
+  it: { dir: "v", colors: ["#009246", "#ffffff", "#ce2b37"] },
+  nl: { dir: "h", colors: ["#ae1c28", "#ffffff", "#21468b"] },
+  es: { dir: "h", colors: ["#aa151b", "#f1bf00", "#aa151b"], weights: [1, 2, 1] },
+  ru: { dir: "h", colors: ["#ffffff", "#0039a6", "#d52b1e"] },
+  ua: { dir: "h", colors: ["#0057b7", "#ffd700"] },
+};
+
+function Flag(props: { code: string }): JSX.Element {
+  /* 20 × 14 in the 24 × 24 box, rounded, with a hairline so white reads. */
+  const [x, y, w, h] = [2, 5, 20, 14];
+  const flag = () => FLAGS[props.code];
+  const stripes = () => {
+    const f = flag();
+    if (!f) return [];
+    const weights = f.weights ?? f.colors.map(() => 1);
+    const total = weights.reduce((a, b) => a + b, 0);
+    let at = 0;
+    return f.colors.map((color, i) => {
+      const share = weights[i]! / total;
+      const part =
+        f.dir === "h"
+          ? { x, y: y + at * h, width: w, height: share * h + 0.05 }
+          : { x: x + at * w, y, width: share * w + 0.05, height: h };
+      at += share;
+      return { ...part, color };
+    });
+  };
+  const clip = `flag-${props.code}`;
+  return (
+    <>
+      <defs>
+        <clipPath id={clip}>
+          <rect x={x} y={y} width={w} height={h} rx="2" />
+        </clipPath>
+      </defs>
+      <g clip-path={`url(#${clip})`}>
+        <Show
+          when={flag()}
+          fallback={
+            <Show
+              when={props.code === "ch"}
+              fallback={
+                /* The UK, simplified: blue field, white and red crosses. */
+                <>
+                  <rect x={x} y={y} width={w} height={h} fill="#012169" />
+                  <path d={`M${x},${y}L${x + w},${y + h}M${x + w},${y}L${x},${y + h}`} stroke="#ffffff" stroke-width="2.6" />
+                  <path d={`M${x + w / 2},${y}V${y + h}M${x},${y + h / 2}H${x + w}`} stroke="#ffffff" stroke-width="4" />
+                  <path d={`M${x + w / 2},${y}V${y + h}M${x},${y + h / 2}H${x + w}`} stroke="#c8102e" stroke-width="2.2" />
+                </>
+              }
+            >
+              <rect x={x} y={y} width={w} height={h} fill="#da291c" />
+              <path d="M10.6,8.5h2.8v2.1h2.1v2.8h-2.1v2.1h-2.8v-2.1H8.5v-2.8h2.1z" fill="#ffffff" />
+            </Show>
+          }
+        >
+          <For each={stripes()}>{(s: { x: number; y: number; width: number; height: number; color: string }) => <rect x={s.x} y={s.y} width={s.width} height={s.height} fill={s.color} />}</For>
+        </Show>
+      </g>
+      <rect x={x + 0.25} y={y + 0.25} width={w - 0.5} height={h - 0.5} rx="1.8" fill="none" stroke="rgb(0 0 0 / 0.25)" stroke-width="0.5" />
+    </>
+  );
+}
+
 const length = (value: string | number | undefined) => (value === undefined || value === null ? undefined : String(value));
 
 /** An icon by its name ("mdi:lightbulb"). */
@@ -811,14 +887,21 @@ export function Icon(props: {
       aria-hidden="true"
       fill="currentColor"
       data-icon={own.icon}
-      viewBox={shape()?.viewBox ?? "0 0 24 24"}
+      viewBox={own.icon.startsWith("flag:") ? "1.6 4.6 20.8 14.8" : shape()?.viewBox ?? "0 0 24 24"}
       width={width()}
       height={height()}
       {...rest}
     >
       <Show
         when={own.icon.startsWith("wordmark:")}
-        fallback={<Show when={shape()}>{(found) => <path d={found().path} />}</Show>}
+        fallback={
+          <Show
+            when={own.icon.startsWith("flag:")}
+            fallback={<Show when={shape()}>{(found) => <path d={found().path} />}</Show>}
+          >
+            <Flag code={own.icon.slice("flag:".length).toLowerCase()} />
+          </Show>
+        }
       >
         {/* An app with no logo here: its name, set as a wordmark. */}
         <text

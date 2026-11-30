@@ -16,6 +16,8 @@ const APPS: [RegExp, AppLook][] = [
   [/spotify/i, { icon: "mdi:spotify", color: "#1db954" }],
   [/apple\s*(tv|music)/i, { icon: "mdi:apple", color: "#b8b8bd" }],
   [/plex/i, { icon: "mdi:plex", color: "#e5a00d" }],
+  /* Plezy, the third-party Plex client (com.edde746.plezy). */
+  [/plezy/i, { icon: "mdi:plex", color: "#e5a00d" }],
   [/dazn/i, { icon: "mdi:soccer", color: "#f5f5f5" }],
   [/sky|wow/i, { icon: "mdi:satellite-variant", color: "#0072c9" }],
   [/twitch/i, { icon: "mdi:twitch", color: "#9146ff" }],
@@ -44,7 +46,7 @@ const ACTIVITIES: [RegExp, AppLook][] = [
   [/chromecast/i, { icon: "cbi:chromecast", color: "#4285f4" }],
   [/android\s*tv/i, { icon: "cbi:androidtv", color: "#3ddc84" }],
   [/kodi/i, { icon: "cbi:kodi", color: "#22b1e6" }],
-  [/plex/i, { icon: "cbi:plex", color: "#e5a00d" }],
+  [/plex|plezy/i, { icon: "cbi:plex", color: "#e5a00d" }],
   /* The streaming services a Shield or Fire TV activity is often named after.
      Simple Icons has no Prime Video or Disney+ logo, so those two are their
      names set in their colours, as the channels without a logo are. */
@@ -70,6 +72,20 @@ const ACTIVITIES: [RegExp, AppLook][] = [
   [/vu\+|vuplus|enigma|receiver|sat\b/i,
     { icon: "mdi:satellite-variant", color: "#60a5fa" }],
 
+  /* Television in a language: the country's flag, which tells "Fernsehen
+     Deutsch" from "Fernsehen Polnisch" at a glance, as a TV glyph cannot.
+     On a slate tile: the flag carries its own colours. */
+  [/polnisch|polski|polska|\bpolen\b|polish/i, { icon: "flag:pl", color: "#475569" }],
+  [/deutsch|german|\bger\b/i, { icon: "flag:de", color: "#475569" }],
+  [/österreich|oesterreich|austria|\borf\b/i, { icon: "flag:at", color: "#475569" }],
+  [/schweiz|swiss|\bsrf\b/i, { icon: "flag:ch", color: "#475569" }],
+  [/französisch|franzoesisch|français|francais|french/i, { icon: "flag:fr", color: "#475569" }],
+  [/italienisch|italiano|italian|\brai\b/i, { icon: "flag:it", color: "#475569" }],
+  [/niederländisch|holländisch|dutch|nederlands/i, { icon: "flag:nl", color: "#475569" }],
+  [/spanisch|español|espanol|spanish/i, { icon: "flag:es", color: "#475569" }],
+  [/englisch|english|\bbbc\b/i, { icon: "flag:gb", color: "#475569" }],
+  [/russisch|russian/i, { icon: "flag:ru", color: "#475569" }],
+  [/ukrainisch|ukrainian/i, { icon: "flag:ua", color: "#475569" }],
   /* Genre, for an activity named after what it is for rather than what it
      switches on. */
   [/tv|fernseh/i, { icon: "mdi:television", color: "#5eb0ef" }],
@@ -189,8 +205,21 @@ function fallback(name: string, icon: string): AppLook {
 export const appLook = (name: string): AppLook =>
   APPS.find(([p]) => p.test(name))?.[1] ?? fallback(name, "mdi:application");
 
+/* Icons the user chose for their own activities (the card's activityIcons
+   setting, "Name=icon"), ahead of any guess from the name. */
+const chosen = new Map<string, AppLook>();
+export function setActivityIcons(lines: readonly string[] | undefined) {
+  chosen.clear();
+  for (const line of lines ?? []) {
+    const m = String(line).match(/^\s*(.+?)\s*=\s*([\w-]+:[\w.+ -]+?)\s*(?:=\s*(#[0-9a-f]{3,8}))?\s*$/i);
+    if (m) chosen.set(m[1]!.toLowerCase(), { icon: m[2]!, color: m[3] ?? (m[2]!.startsWith("flag:") ? "#475569" : "#5eb0ef") });
+  }
+}
+
 export const activityLook = (name: string): AppLook =>
-  ACTIVITIES.find(([p]) => p.test(name))?.[1] ?? fallback(name, "mdi:play-circle-outline");
+  chosen.get(name.trim().toLowerCase()) ??
+  ACTIVITIES.find(([p]) => p.test(name))?.[1] ??
+  fallback(name, "mdi:play-circle-outline");
 
 export const channelLook = (name: string): AppLook =>
   CHANNELS.find(([p]) => p.test(name))?.[1] ?? fallback(name, "mdi:television-classic");
