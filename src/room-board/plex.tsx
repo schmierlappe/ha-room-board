@@ -1,5 +1,6 @@
 import { artSrc, entityPicture } from "../artwork";
-import { Show, createMemo } from "solid-js";
+import { Show, createMemo, createSignal } from "solid-js";
+import { PlexDetail, type Screen } from "./plex-detail";
 import { Icon } from "@glasshome/widget-sdk";
 import type { EntityView } from "@glasshome/widget-sdk";
 /* The media player's own artwork resolver: a poster is a cover by another
@@ -31,6 +32,23 @@ export type Media = {
   added?: Date;
   /** The integration's own "new" marker. */
   flag: boolean;
+  /* What the detail page shows; all of it from the same sensor. */
+  kind: "movie" | "episode";
+  summary: string;
+  rating: string;
+  genres: string;
+  runtime?: number;
+  studio: string;
+  year: string;
+  episodeName: string;
+  number: string;
+  tmdbId?: number;
+  trailer?: string;
+  /** Plex Web's page for it, on the user's own server. */
+  deepLink?: string;
+  /** The server and the item, read from the link: what a TV app is given. */
+  server?: string;
+  ratingKey?: string;
 };
 
 const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -88,6 +106,20 @@ export function mediaOf(
           (str(raw.fanart) ? entityPicture(entity?.id, index + 1, "fanart") : undefined),
         added: added && Number.isFinite(added.getTime()) ? added : undefined,
         flag: raw.flag === true,
+        kind: number ? "episode" : "movie",
+        summary: str(raw.summary),
+        rating: str(raw.rating).replace(/^★\s*/, ""),
+        genres: str(raw.genres),
+        runtime: typeof raw.runtime === "number" && raw.runtime > 0 ? raw.runtime : undefined,
+        studio: str(raw.studio),
+        year: (str(raw.aired).match(/^\d{4}/) ?? [""])[0]!,
+        episodeName: episode,
+        number,
+        tmdbId: typeof raw.tmdb_id === "number" ? raw.tmdb_id : Number(raw.tmdb_id) || undefined,
+        trailer: /^https?:\/\//.test(str(raw.trailer)) ? str(raw.trailer) : undefined,
+        deepLink: /^https?:\/\//.test(str(raw.deep_link)) ? str(raw.deep_link) : undefined,
+        server: str(raw.deep_link).match(/\/server\/([0-9a-f]+)\//)?.[1],
+        ratingKey: decodeURIComponent(str(raw.deep_link)).match(/\/library\/metadata\/(\d+)/)?.[1],
       };
     })
     .filter(Boolean) as Media[];
@@ -162,8 +194,36 @@ export function PlexCard(props: { entity: EntityView; items: Media[]; onOpen: ()
   );
 }
 
-/** The overlay: the whole shelf, with what each thing is. */
-export function PlexPanel(props: { entity: EntityView; items: Media[] }) {
+/** The overlay: the whole shelf, and each thing on it as a page of its own. */
+export function PlexPanel(props: {
+  entity: EntityView;
+  items: Media[];
+  screens?: Screen[];
+  tmdbApiKey?: string;
+  language?: string;
+}) {
+  const [openId, setOpenId] = createSignal<string | undefined>();
+  /* By id, so the page stays on its item while the sensor updates. */
+  const open = () => props.items.find((item) => item.id === openId());
+  return (
+    <Show
+      when={open()}
+      fallback={<Shelf items={props.items} onPick={(item) => setOpenId(item.id)} />}
+    >
+      {(item) => (
+        <PlexDetail
+          item={item()}
+          screens={props.screens ?? []}
+          tmdbApiKey={props.tmdbApiKey}
+          language={props.language ?? "en"}
+          onBack={() => setOpenId(undefined)}
+        />
+      )}
+    </Show>
+  );
+}
+
+function Shelf(props: { items: Media[]; onPick: (item: Media) => void }) {
   return (
     <div class="rb-plex-panel">
       <Show
@@ -176,7 +236,7 @@ export function PlexPanel(props: { entity: EntityView; items: Media[] }) {
               rebuilt every card — every poster reloading — each time. */}
           <Keyed each={props.items}>
             {(item) => (
-              <div class="rb-plex-card">
+              <div class="rb-plex-card" {...openable(() => props.onPick(item), item.title)}>
                 <div class="rb-plex-art">
                   <Show
                     when={artSrc(item.poster)}
