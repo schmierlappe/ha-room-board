@@ -132,6 +132,8 @@ They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/inte
 | `maxCards` | `5` | How many readings the board shows before it folds the rest. |
 | `musicAssistant` | `true` | Music Assistant's search, queue and library in the media popup. |
 | `tmdbApiKey` | | Optional. A free [TMDB](https://www.themoviedb.org/settings/api) API key (v3 key or read access token): a film's page in Recently added then shows its cast, director and tagline. Everything else on the page — plot, rating, genres, trailer, Open in Plex, Play on a TV — works without it. |
+| `plexToken` | | Optional. An X-Plex-Token: Recently added becomes a Plex browser for the whole library — every library as a tab, search, every film and show with its seasons and episodes, cast and director from Plex, watched ticks and progress, and Play / Resume on a TV for every item. Anyone who can read this dashboard's settings can read the token; consider the token of a Plex Home user that sees only the libraries it should. The server must allow the dashboard's address — see [Plex from the browser](#plex-from-the-browser). |
+| `plexUrl` | from the sensor | The Plex server's address, e.g. `https://plex.example.com`. Found by itself from the Recently added sensor's links. |
 | `vacuumMapImage` / `vacuumMapCamera` | | The vacuum's map, where it is not found by itself. |
 | `vacuumRooms` | `[]` | The vacuum's rooms, for cleaning one. |
 | `vacuumSensors` | `[]` | Consumable sensors (filter, brushes) for the vacuum card. |
@@ -162,3 +164,32 @@ The board is SolidJS. It imports the GlassHome widget SDK's API, which `vite.con
 MIT, see [LICENSE](LICENSE). The card contains SolidJS, zod, Tailwind CSS's base styles and parts of @glasshome/widget-sdk (all MIT), and the Geist font (SIL Open Font License 1.1): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Room Board is an independent project, not affiliated with or endorsed by GlassHome, Home Assistant, ESPN, Plex or any other service it shows. The football card's details come from ESPN's public website data, for personal use.
+
+## Plex from the browser
+
+With `plexToken` the card asks the Plex server directly from the browser. Plex itself only
+allows its own sites, `localhost` and local network addresses to read its answers (CORS); a
+dashboard opened under any other address — `https://home-assistant.example.com` — is refused,
+and the card says so on the library tab.
+
+Behind a reverse proxy, let the proxy allow the dashboard's address. For Traefik:
+
+```yaml
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: plex-cors
+  namespace: media
+spec:
+  headers:
+    accessControlAllowOriginList:
+      - https://home-assistant.example.com
+    accessControlAllowMethods: ["GET", "OPTIONS"]
+    accessControlAllowHeaders: ["Accept", "X-Plex-Token"]
+    accessControlMaxAge: 86400
+    addVaryHeader: true
+```
+
+and on the Plex ingress `traefik.ingress.kubernetes.io/router.middlewares: media-plex-cors@kubernetescrd`.
+For nginx, `add_header Access-Control-Allow-Origin https://home-assistant.example.com always;`
+(with `proxy_hide_header Access-Control-Allow-Origin;`) does the same.

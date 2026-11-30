@@ -234,6 +234,18 @@ const configSchema = defineConfig({
     default: true,
     description: "Browse, Search and Discover in the media popup.",
   }),
+  plexToken: field.text({
+    title: "Plex token",
+    description:
+      "Optional. Browse the whole Plex library in Recently added — every film, show, season and " +
+      "episode, with watched marks and Play on a TV. The X-Plex-Token of a Plex account; anyone " +
+      "who can read this dashboard's settings can read it. The Plex server must allow this " +
+      "dashboard's address (CORS), see the README.",
+  }),
+  plexUrl: field.text({
+    title: "Plex server address",
+    description: "Optional. Found by itself from the Recently added sensor; e.g. https://plex.example.com.",
+  }),
   tmdbApiKey: field.text({
     title: "TMDB API key",
     description:
@@ -780,6 +792,22 @@ function RoomBoard(props: { config: Config }) {
       haBase: NO_ADDRESS,
     }),
   );
+  /* The Plex server for the whole library: the token from the settings, the
+     address from the settings or from the sensor's own Plex links. */
+  const plexConn = createMemo(() => {
+    const token = String(props.config.plexToken ?? "").trim();
+    if (!token) return undefined;
+    let base = String(props.config.plexUrl ?? "").trim();
+    if (!base) {
+      const link = plexItems().find((item) => item.deepLink)?.deepLink;
+      try {
+        base = link ? new URL(link).origin : "";
+      } catch {
+        base = "";
+      }
+    }
+    return base ? { base, token } : undefined;
+  });
 
   /* People are not furniture: they belong to the house rather than to a room,
      so the row is the same whichever board is showing. */
@@ -2152,6 +2180,7 @@ function RoomBoard(props: { config: Config }) {
                           entity={plex()!}
                           items={plexItems()}
                           screens={plexScreens()}
+                          plex={plexConn()}
                           tmdbApiKey={props.config.tmdbApiKey}
                           language={hass().locale?.language ?? hass().language ?? "en"}
                         />
