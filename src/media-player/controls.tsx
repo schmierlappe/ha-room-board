@@ -1,3 +1,4 @@
+import { appName as appNameOf } from "./app-icons";
 import { artSrc } from "../artwork";
 import { useDomains } from "../domains";
 import { Show, batch, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
@@ -120,7 +121,7 @@ export function NowPlaying(props: {
     return d && p !== undefined && d > 0 ? Math.min(100, (p / d) * 100) : 0;
   };
 
-  const source = () => attr<string>(props.player(), "source", "");
+  const source = () => appNameOf(attr<string>(props.player(), "source", ""));
 
   /* What the hero says, in the order the thing itself is named.
    *
@@ -135,7 +136,8 @@ export function NowPlaying(props: {
   const mediaTitle = () => attr<string>(props.player(), "media_title", "");
   const artist = () => attr<string>(props.player(), "media_artist", "");
   const album = () => attr<string>(props.player(), "media_album_name", "");
-  const appName = () => attr<string>(props.player(), "app_name", "");
+  /* "com.edde746.plezy" said as "Plezy" (app-icons.ts). */
+  const appName = () => appNameOf(attr<string>(props.player(), "app_name", ""));
 
   const heroTitle = () =>
     series() || mediaTitle() || props.player()?.friendlyName || props.player()?.state || "Idle";

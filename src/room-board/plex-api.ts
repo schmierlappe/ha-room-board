@@ -109,3 +109,9 @@ export function tmdbIdOf(meta: any): number | undefined {
   const guid = (meta?.Guid ?? []).map((g: any) => String(g?.id ?? "")).find((id: string) => id.startsWith("tmdb://"));
   return guid ? Number(guid.slice(7)) || undefined : undefined;
 }
+
+/** What the server is playing right now, on every client (fresh, never cached). */
+export async function plexSessions(conn: PlexConn): Promise<any[]> {
+  const data = await get(conn, "/status/sessions", {}, true);
+  return data?.Metadata ?? [];
+}

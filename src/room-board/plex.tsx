@@ -504,6 +504,9 @@ function NowPlaying(props: { players: EntityView[]; onOpen: (player: EntityView)
   const [now, setNow] = createSignal(Date.now());
   const tick = setInterval(() => setNow(Date.now()), 5000);
   onCleanup(() => clearInterval(tick));
+  const control = (player: EntityView): string | undefined =>
+    String(attr(player, "control_entity", "") || "") ||
+    (player.id.startsWith("media_player.plex_session_") ? undefined : player.id);
   const device = (player: EntityView) =>
     (player.friendlyName ?? player.id)
       .replace(/^\s*plex\s*/i, "")
@@ -546,14 +549,20 @@ function NowPlaying(props: { players: EntityView[]; onOpen: (player: EntityView)
                     <span class="rb-px-progress"><i style={{ width: `${Math.round(progress(player) * 100)}%` }} /></span>
                   </span>
                 </button>
-                <div class="rb-px-now-keys">
-                  <button aria-label={player.state === "playing" ? "Pause" : "Play"} onClick={() => void callService("media_player", "media_play_pause", {}, { entity_id: player.id })}>
-                    <Icon icon={player.state === "playing" ? "mdi:pause" : "mdi:play"} width="22" />
-                  </button>
-                  <button aria-label="Stop" onClick={() => void callService("media_player", "media_stop", {}, { entity_id: player.id })}>
-                    <Icon icon="mdi:stop" width="20" />
-                  </button>
-                </div>
+                {/* A session from the server itself has no player of its own in
+                    Home Assistant: the TV it plays on takes the keys. */}
+                <Show when={control(player)}>
+                  {(target) => (
+                    <div class="rb-px-now-keys">
+                      <button aria-label={player.state === "playing" ? "Pause" : "Play"} onClick={() => void callService("media_player", "media_play_pause", {}, { entity_id: target() })}>
+                        <Icon icon={player.state === "playing" ? "mdi:pause" : "mdi:play"} width="22" />
+                      </button>
+                      <button aria-label="Stop" onClick={() => void callService("media_player", "media_stop", {}, { entity_id: target() })}>
+                        <Icon icon="mdi:stop" width="20" />
+                      </button>
+                    </div>
+                  )}
+                </Show>
               </div>
             );
           }}

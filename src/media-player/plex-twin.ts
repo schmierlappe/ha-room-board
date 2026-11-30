@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { useDomains } from "../domains";
 import { useEntities, type EntityView } from "@glasshome/widget-sdk";
 import { isPlex } from "./library";
@@ -101,8 +102,44 @@ export function pictureOf(
  */
 export function usePlexPlayers(): () => EntityView[] {
   const domains = useDomains();
-  return useEntities(() => (domains().media_player ?? []).filter((id) => /plex/i.test(id)));
+  const fromHa = useEntities(() => (domains().media_player ?? []).filter((id) => /plex/i.test(id)));
+  return () => {
+    const sessions = sessionPlayers();
+    if (!sessions.length) return fromHa();
+    /* A session Home Assistant reports already, playing the same title, is
+       not added twice: its own player has the controls. */
+    const live = fromHa().filter((e) => isActiveState(e));
+    return [
+      ...fromHa(),
+      ...sessions.filter((x) => !live.some((e) => attr(e, "media_title", "") === attr(x, "media_title", ""))),
+    ];
+  };
 }
+
+/* The Plex server's own sessions, as stand-in players (plex-sessions.ts),
+   set by the board while it has a Plex token. */
+const [sessionPlayers, setSessionPlayers] = createSignal<EntityView[]>([]);
+export const setPlexSessions = (list: EntityView[]) => setSessionPlayers(list);
+
+/** The player whose name shares most words with `name` ("Marco's 2nd Fire TV" → the Fire TV). */
+export function playerByName(name: string, players: EntityView[]): EntityView | undefined {
+  const mine = words(name);
+  let best: EntityView | undefined;
+  let bestScore = 0;
+  for (const entity of players) {
+    const theirs = words(`${entity.friendlyName ?? ""} ${entity.id}`);
+    let score = 0;
+    for (const word of theirs) if (mine.has(word)) score++;
+    if (score > bestScore) {
+      best = entity;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** Is this player running Plex or Plezy (and not Plex's own entity)? */
+export const runsPlex = (player: EntityView) => runningPlex(player);
 
 /* What a Plex player knows about what is playing, and a device running Plex
    often does not: the title, the show, the episode, the cover, the timing. */
