@@ -1,6 +1,6 @@
 import { artSrc, entityPicture } from "../artwork";
-import { Show, createMemo, createSignal } from "solid-js";
-import { PlexDetail, type Screen } from "./plex-detail";
+import { For, Show, createMemo, createSignal } from "solid-js";
+import { PlexBackdrop, PlexDetail, type Screen } from "./plex-detail";
 import { Icon } from "@glasshome/widget-sdk";
 import type { EntityView } from "@glasshome/widget-sdk";
 /* The media player's own artwork resolver: a poster is a cover by another
@@ -208,7 +208,38 @@ export function PlexPanel(props: {
   return (
     <Show
       when={open()}
-      fallback={<Shelf items={props.items} onPick={(item) => setOpenId(item.id)} />}
+      fallback={
+        <div class="rb-px rb-px--shelf">
+          <PlexBackdrop art={props.items[0]?.fanart} fallback={props.items[0]?.poster} dim />
+          <div class="rb-px-content">
+            <Show when={props.items[0]}>
+              {(lead) => (
+                <section class="rb-px-feature">
+                  <Show when={lead().flag}><span class="rb-plex-new">New</span></Show>
+                  <h2 class="rb-px-title">{lead().title}</h2>
+                  <div class="rb-px-facts">
+                    <For each={[lead().kind === "episode" ? lead().number : lead().year, lead().runtime ? `${lead().runtime} min` : "", lead().genres.split(/\s*,\s*/)[0] ?? ""].filter(Boolean)}>
+                      {(fact) => <span>{fact}</span>}
+                    </For>
+                    <Show when={lead().rating}><span class="rb-px-rating">★ {lead().rating}</span></Show>
+                  </div>
+                  <Show when={lead().summary}><p class="rb-px-feature-plot">{lead().summary}</p></Show>
+                  <div class="rb-px-actions">
+                    <button class="rb-px-btn rb-px-btn--primary" onClick={() => setOpenId(lead().id)}>
+                      <Icon icon="mdi:information-outline" width="18" />
+                      More info
+                    </button>
+                  </div>
+                </section>
+              )}
+            </Show>
+            <section class="rb-px-row">
+              <h4>Recently added</h4>
+              <Shelf items={props.items} onPick={(item) => setOpenId(item.id)} />
+            </section>
+          </div>
+        </div>
+      }
     >
       {(item) => (
         <PlexDetail
@@ -217,6 +248,8 @@ export function PlexPanel(props: {
           tmdbApiKey={props.tmdbApiKey}
           language={props.language ?? "en"}
           onBack={() => setOpenId(undefined)}
+          more={props.items.filter((other) => other.id !== item().id).slice(0, 12)}
+          onPick={(other) => setOpenId(other.id)}
         />
       )}
     </Show>

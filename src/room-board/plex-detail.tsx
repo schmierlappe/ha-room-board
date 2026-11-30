@@ -83,6 +83,9 @@ export function PlexDetail(props: {
   tmdbApiKey?: string;
   language: string;
   onBack: () => void;
+  /** The rest of the shelf, for the row at the foot. */
+  more?: Media[];
+  onPick?: (item: Media) => void;
 }) {
   const { callService } = useService();
   const [credits, setCredits] = createSignal<Credits | undefined>();
@@ -113,8 +116,7 @@ export function PlexDetail(props: {
 
   const trailer = () => props.item.trailer ?? credits()?.trailer;
   const trailerId = () => youtubeId(trailer());
-  const backdrop = () => artSrc(props.item.fanart, 960) || artSrc(props.item.poster, 640);
-  const poster = () => artSrc(props.item.poster, 320);
+  const poster = () => artSrc(props.item.poster, 480);
 
   const facts = () =>
     [
@@ -145,125 +147,167 @@ export function PlexDetail(props: {
     }
   };
 
+  let root: HTMLDivElement | undefined;
+  /* Opened from further down the shelf, or another item from the row at the
+     foot: the page starts at its top. */
+  createEffect(on(() => props.item.id, () => queueMicrotask(() => root?.closest(".rb-sheet-body")?.scrollTo({ top: 0 }))));
+
   return (
-    <div class="rb-px">
-      <section class="rb-px-hero" style={backdrop() ? { "background-image": `url("${backdrop()}")` } : undefined}>
-        <div class="rb-px-scrim" />
+    <div class="rb-px" ref={root}>
+      <PlexBackdrop art={props.item.fanart} fallback={props.item.poster} />
+
+      <div class="rb-px-content">
         <button class="rb-px-back" aria-label="Back to the shelf" onClick={() => props.onBack()}>
-          <Icon icon="mdi:arrow-left" width="20" />
+          <Icon icon="mdi:arrow-left" width="18" />
+          <span>Recently added</span>
         </button>
-        <div class="rb-px-head">
+
+        <section class="rb-px-top">
           <Show when={poster()}>
             <img class="rb-px-poster" src={poster()} alt="" />
           </Show>
-          <div class="rb-px-titles">
+          <div class="rb-px-info">
             <Show when={props.item.flag}><span class="rb-plex-new">New</span></Show>
-            <h2>{props.item.title}</h2>
+            <h2 class="rb-px-title">{props.item.title}</h2>
             <Show when={props.item.kind === "episode"}>
               <span class="rb-px-episode">{[props.item.number, props.item.episodeName].filter(Boolean).join(" · ")}</span>
             </Show>
-            <Show when={credits()?.tagline}><em class="rb-px-tagline">{credits()!.tagline}</em></Show>
             <div class="rb-px-facts">
+              <For each={facts()}>{(fact) => <span>{fact}</span>}</For>
               <Show when={props.item.rating}>
                 <span class="rb-px-rating"><Icon icon="mdi:star" width="14" />{props.item.rating}</span>
               </Show>
-              <For each={facts()}>{(fact) => <span>{fact}</span>}</For>
             </div>
             <Show when={props.item.genres}>
               <div class="rb-px-genres">
                 <For each={props.item.genres.split(/\s*,\s*/).filter(Boolean)}>{(g) => <span>{g}</span>}</For>
               </div>
             </Show>
-          </div>
-        </div>
-      </section>
 
-      <div class="rb-px-actions">
-        <Show when={trailerId()}>
-          <button class="rb-px-btn rb-px-btn--primary" onClick={() => setPlaying(!playing())}>
-            <Icon icon={playing() ? "mdi:close" : "mdi:play"} width="18" />
-            {playing() ? "Close trailer" : "Trailer"}
-          </button>
-        </Show>
-        <Show when={props.item.deepLink}>
-          <a class="rb-px-btn" href={props.item.deepLink} target="_blank" rel="noopener noreferrer">
-            <Icon icon="mdi:plex" width="18" />
-            Open in Plex
-          </a>
-        </Show>
-      </div>
+            <div class="rb-px-actions">
+              <Show when={trailerId()}>
+                <button class="rb-px-btn rb-px-btn--primary" onClick={() => setPlaying(!playing())}>
+                  <Icon icon={playing() ? "mdi:close" : "mdi:play"} width="20" />
+                  {playing() ? "Close trailer" : "Trailer"}
+                </button>
+              </Show>
+              <Show when={props.item.deepLink}>
+                <a class="rb-px-btn" href={props.item.deepLink} target="_blank" rel="noopener noreferrer">
+                  <Icon icon="mdi:plex" width="18" />
+                  Open in Plex
+                </a>
+              </Show>
+            </div>
 
-      <Show when={playing() && trailerId()}>
-        <div class="rb-px-video">
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${trailerId()}?autoplay=1&rel=0`}
-            title={`${props.item.title} trailer`}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowfullscreen
-          />
-        </div>
-      </Show>
-
-      <Show when={props.screens.length && (plexAppLink(props.item) || trailer())}>
-        <section class="rb-px-section">
-          <h4>Watch on a TV</h4>
-          <div class="rb-px-screens">
-            <For each={props.screens}>
-              {(screen) => (
-                <div class="rb-px-screen">
-                  <span class="rb-px-screen-name"><Icon icon="mdi:television" width="18" />{screen.label}</span>
-                  <Show when={plexAppLink(props.item)}>
-                    <button class="rb-px-chip" onClick={() => void openOn(screen, plexAppLink(props.item)!, `${props.item.title} in Plex`, screen.via === "adb" ? "com.plexapp.android" : undefined)}>
-                      <Icon icon="mdi:plex" width="15" />Play
-                    </button>
-                  </Show>
-                  <Show when={trailer()}>
-                    <button class="rb-px-chip" onClick={() => void openOn(screen, trailer()!, "the trailer")}>
-                      <Icon icon="mdi:youtube" width="15" />Trailer
-                    </button>
-                  </Show>
-                </div>
-              )}
-            </For>
-          </div>
-          <Show when={status()}>
-            <p class="rb-px-status" data-error={!!status()!.error}>{status()!.text}</p>
-          </Show>
-        </section>
-      </Show>
-
-      <Show when={props.item.summary}>
-        <section class="rb-px-section">
-          <h4>Plot</h4>
-          <p class="rb-px-summary">{props.item.summary}</p>
-        </section>
-      </Show>
-
-      <Show when={props.item.tmdbId}>
-        <section class="rb-px-section">
-          <h4>
-            Cast
-            <Show when={credits()?.director}>
-              <small>{props.item.kind === "movie" ? "Directed by" : "Created by"} {credits()!.director}</small>
+            <Show when={credits()?.tagline}><em class="rb-px-tagline">{credits()!.tagline}</em></Show>
+            <Show when={props.item.summary}>
+              <p class="rb-px-summary">{props.item.summary}</p>
             </Show>
-          </h4>
-          <Show when={credits()?.cast.length} fallback={<p class="rb-px-note">{creditsNote()}</p>}>
-            <div class="rb-px-cast">
-              <For each={credits()!.cast}>
-                {(person) => (
-                  <div class="rb-px-person">
-                    <Show when={person.photo} fallback={<span class="rb-px-face rb-px-face--none"><Icon icon="mdi:account" width="26" /></span>}>
-                      <img class="rb-px-face" src={person.photo} alt="" loading="lazy" />
+            <Show when={credits()?.director}>
+              <p class="rb-px-credit">
+                <span>{props.item.kind === "movie" ? "Director" : "Created by"}</span> {credits()!.director}
+              </p>
+            </Show>
+          </div>
+        </section>
+
+        <Show when={playing() && trailerId()}>
+          <div class="rb-px-video">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${trailerId()}?autoplay=1&rel=0`}
+              title={`${props.item.title} trailer`}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowfullscreen
+            />
+          </div>
+        </Show>
+
+        <Show when={props.screens.length && (plexAppLink(props.item) || trailer())}>
+          <section class="rb-px-section">
+            <h4>Watch on a TV</h4>
+            <div class="rb-px-screens">
+              <For each={props.screens}>
+                {(screen) => (
+                  <div class="rb-px-screen">
+                    <span class="rb-px-screen-name"><Icon icon="mdi:television-play" width="18" />{screen.label}</span>
+                    <Show when={plexAppLink(props.item)}>
+                      <button class="rb-px-chip" onClick={() => void openOn(screen, plexAppLink(props.item)!, `${props.item.title} in Plex`, screen.via === "adb" ? "com.plexapp.android" : undefined)}>
+                        <Icon icon="mdi:play" width="16" />Play
+                      </button>
                     </Show>
-                    <span class="rb-px-person-name">{person.name}</span>
-                    <small>{person.role}</small>
+                    <Show when={trailer()}>
+                      <button class="rb-px-chip" onClick={() => void openOn(screen, trailer()!, "the trailer")}>
+                        <Icon icon="mdi:youtube" width="16" />Trailer
+                      </button>
+                    </Show>
                   </div>
                 )}
               </For>
             </div>
-          </Show>
-        </section>
+            <Show when={status()}>
+              <p class="rb-px-status" data-error={!!status()!.error}>{status()!.text}</p>
+            </Show>
+          </section>
+        </Show>
+
+        <Show when={props.item.tmdbId}>
+          <section class="rb-px-row">
+            <h4>Cast</h4>
+            <Show when={credits()?.cast.length} fallback={<p class="rb-px-note">{creditsNote()}</p>}>
+              <div class="rb-px-cast">
+                <For each={credits()!.cast}>
+                  {(person) => (
+                    <div class="rb-px-person">
+                      <Show when={person.photo} fallback={<span class="rb-px-face rb-px-face--none"><Icon icon="mdi:account" width="30" /></span>}>
+                        <img class="rb-px-face" src={person.photo} alt="" loading="lazy" />
+                      </Show>
+                      <span class="rb-px-person-name">{person.name}</span>
+                      <small>{person.role}</small>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </section>
+        </Show>
+
+        <Show when={props.more?.length}>
+          <section class="rb-px-row">
+            <h4>More recently added</h4>
+            <div class="rb-px-more">
+              <For each={props.more}>
+                {(other) => (
+                  <button class="rb-px-more-item" onClick={() => props.onPick?.(other)}>
+                    <Show when={artSrc(other.poster, 320)} fallback={<span class="rb-px-more-blank"><Icon icon="mdi:movie-open-outline" width="22" /></span>}>
+                      <img src={artSrc(other.poster, 320)} alt="" loading="lazy" />
+                    </Show>
+                    <span class="rb-truncate">{other.title}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </section>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The artwork behind a page, Plex's way: the still itself, sharp, across the
+ * top and fading into the page, over a blurred and saturated copy that tints
+ * the whole sheet in its colours. Absolutely placed against the sheet — the
+ * body scrolls, the picture stays.
+ */
+export function PlexBackdrop(props: { art?: string; fallback?: string; dim?: boolean }) {
+  const src = () => artSrc(props.art, 960) || artSrc(props.fallback, 640);
+  return (
+    <div class="rb-px-backdrop" data-dim={props.dim} aria-hidden="true">
+      <Show when={src()}>
+        <div class="rb-px-ambient" style={{ "background-image": `url("${src()}")` }} />
+        <div class="rb-px-still" style={{ "background-image": `url("${src()}")` }} />
       </Show>
+      <div class="rb-px-shade" />
     </div>
   );
 }
