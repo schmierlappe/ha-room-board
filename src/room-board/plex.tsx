@@ -271,6 +271,8 @@ export function PlexPanel(props: {
   plex?: PlexConn;
   /** Plex (and Plezy) clients playing or paused right now. */
   nowPlaying?: EntityView[];
+  /** Why what is playing cannot be shown, when it cannot. */
+  nowPlayingNote?: string;
 }) {
   /* What is open, as the item itself: a library item is not on the shelf.
      A shelf item is looked up again by id, so its page follows the sensor. */
@@ -341,6 +343,12 @@ export function PlexPanel(props: {
               when={view() === "home" || !section() || !link()}
               fallback={<Library link={link()!} section={section()!} onPick={setOpened} />}
             >
+              <Show when={!props.nowPlaying?.length && props.nowPlayingNote}>
+                <section class="rb-px-row rb-px-now">
+                  <h4>Now playing</h4>
+                  <p class="rb-px-note rb-px-error">{props.nowPlayingNote}</p>
+                </section>
+              </Show>
               <Show when={props.nowPlaying?.length}>
                 <NowPlaying
                   players={props.nowPlaying!}

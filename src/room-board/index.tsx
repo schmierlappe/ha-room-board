@@ -63,7 +63,7 @@ import type { Screen } from "./plex-detail";
 import { OpeningsCard, OpeningsPanel, openingsOf } from "./openings";
 import { MiniPlayer, artworkOf, isPlaying, pickPlayer } from "./media";
 import { MediaTile } from "./media-tile";
-import { playerByName, plexClientFor, runsPlex, setPlexSessions, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
+import { playerByName, plexClientFor, plexSessionNote, runsPlex, setPlexSessionNote, setPlexSessions, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
 import { sessionPlayer } from "../media-player/plex-sessions";
 import { plexSessions } from "./plex-api";
 import { PeoplePanel, PersonRow, usePeople, useZones } from "./people";
@@ -873,7 +873,12 @@ function RoomBoard(props: { config: Config }) {
           const sessions = await plexSessions(conn);
           if (stopped) return;
           const tvs = untrack(tvPlayers);
-          const playingPlex = tvs.filter((tv) => runsPlex(tv));
+          const playingPlex = tvs.filter((tv) => runsPlex(tv) && (tv.state === "playing" || tv.state === "paused"));
+          setPlexSessionNote(
+            !sessions.length && playingPlex.length
+              ? `${playingPlex[0]!.friendlyName} is in Plex/Plezy, but the Plex server lists nothing playing — Plezy may not report its playback, or the token's user does not see it.`
+              : "",
+          );
           setPlexSessions(
             sessions.map((meta) => {
               const client = String(meta?.Player?.title ?? meta?.Player?.device ?? "");
@@ -883,10 +888,21 @@ function RoomBoard(props: { config: Config }) {
               return sessionPlayer(meta, conn, tv?.id);
             }),
           );
-        } catch {
+        } catch (error) {
           /* The server refused or could not be reached (CORS, token): no
              sessions, and Home Assistant's own Plex players stand. */
-          if (!stopped) setPlexSessions([]);
+          if (!stopped) {
+            setPlexSessions([]);
+            const kind = (error as { kind?: string })?.kind;
+            const text = error instanceof Error ? error.message : "";
+            setPlexSessionNote(
+              kind === "auth" || /\b40[13]\b/.test(text)
+                ? "The Plex token cannot see what is playing: the server shows it only to its owner's token (a Plex Home user's token gets 401)."
+                : kind === "blocked"
+                  ? "The browser may not read the Plex server from this address (CORS)."
+                  : `The Plex server could not be asked what is playing (${text || "no answer"}).`,
+            );
+          }
         }
         if (!stopped) timer = setTimeout(poll, document.visibilityState === "visible" ? 8000 : 30000);
       };
@@ -2278,6 +2294,7 @@ function RoomBoard(props: { config: Config }) {
                           screens={plexScreens()}
                           plex={plexConn()}
                           nowPlaying={plexPlayers().filter((player) => player.state === "playing" || player.state === "paused")}
+                          nowPlayingNote={plexSessionNote()}
                           tmdbApiKey={props.config.tmdbApiKey}
                           language={hass().locale?.language ?? hass().language ?? "en"}
                         />
