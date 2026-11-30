@@ -124,6 +124,24 @@ function Crest(props: { side: Side; proxy: string; haBase: string }) {
 }
 
 /** Football only: the overlay's matchday, table and news are ESPN's soccer feeds. */
+/** The sport's ball, for the card and the match bar. */
+export function sportIcon(entity: EntityView): string {
+  const sport = attr<string>(entity, "sport_path", attr<string>(entity, "sport", ""));
+  const icons: Record<string, string> = {
+    basketball: "mdi:basketball",
+    tennis: "mdi:tennis",
+    football: "mdi:football",
+    hockey: "mdi:hockey-puck",
+    baseball: "mdi:baseball",
+    volleyball: "mdi:volleyball",
+  };
+  return icons[sport] ?? "mdi:soccer";
+}
+
+/** What a finished game is called: "Full time" in football, "Final" elsewhere. */
+export const finalWord = (entity: EntityView) =>
+  attr<string>(entity, "sport_path", attr<string>(entity, "sport", "soccer")) === "soccer" ? "Full time" : "Final";
+
 export const isFootball = (entity: EntityView) =>
   attr<string>(entity, "sport_path", attr<string>(entity, "sport", "")) === "soccer";
 
@@ -157,7 +175,7 @@ export function SportCard(props: {
     if (done()) {
       if (us().winner) return "Won";
       if (them().winner) return "Lost";
-      return "Full time";
+      return finalWord(props.entity);
     }
     /* How far off, in TeamTracker's own words ("in a week", "tomorrow") —
        the day and time are written large already. */
@@ -215,7 +233,7 @@ export function SportCard(props: {
         when={hasMatch()}
         fallback={
           <p class="rb-sport-none">
-            <Icon icon="mdi:soccer" width="18" />
+            <Icon icon={sportIcon(props.entity)} width="18" />
             {state() === "BYE" ? "Nothing scheduled this round." : "No upcoming match found."}
           </p>
         }
@@ -270,7 +288,7 @@ export function SportCard(props: {
           </span>
         </Show>
       </Show>
-      <Half art={<Crest side={them()} proxy={props.proxy} haBase={props.haBase} />} icon="mdi:soccer" name={us().name || props.entity.friendlyName} status={live() ? `Live · ${clock()}${sets().length ? ` · ${setsText(sets(), weAreHome())}` : ""}` : pre() ? `${when().day} ${when().time}` : done() ? "Full time" : chip()} tone={live() ? "#ef4444" : "#22c55e"} lit={live()} value={pre() ? undefined : `${left().score ?? 0}:${right().score ?? 0}`} />
+      <Half art={<Crest side={them()} proxy={props.proxy} haBase={props.haBase} />} icon={sportIcon(props.entity)} name={us().name || props.entity.friendlyName} status={live() ? `Live · ${clock()}${sets().length ? ` · ${setsText(sets(), weAreHome())}` : ""}` : pre() ? `${when().day} ${when().time}` : done() ? finalWord(props.entity) : chip()} tone={live() ? "#ef4444" : "#22c55e"} lit={live()} value={pre() ? undefined : `${left().score ?? 0}:${right().score ?? 0}`} />
     </article>
   );
 }
@@ -419,7 +437,7 @@ export function MatchBar(props: { entity: EntityView; proxy: string; haBase: str
   const sets = () => finishedSets(props.entity);
   const status = () => {
     if (live()) return `${clock() || "Live"}${sets().length ? ` · ${setsText(sets(), weAreHome())}` : ""}`;
-    if (done()) return result() === "won" ? "Won" : result() === "lost" ? "Lost" : "Full time";
+    if (done()) return result() === "won" ? "Won" : result() === "lost" ? "Lost" : finalWord(props.entity);
     return when().time;
   };
 
@@ -433,7 +451,7 @@ export function MatchBar(props: { entity: EntityView; proxy: string; haBase: str
       onClick={() => props.onOpen?.()}
     >
       <span class="rb-matchbar-status">
-        <Show when={live()} fallback={<Icon icon={done() ? "mdi:flag-checkered" : "mdi:soccer"} width="13" />}>
+        <Show when={live()} fallback={<Icon icon={done() ? "mdi:flag-checkered" : sportIcon(props.entity)} width="13" />}>
           <i class="rb-sport-live" />
         </Show>
         <span>{status()}</span>
