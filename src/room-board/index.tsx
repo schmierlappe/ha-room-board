@@ -58,6 +58,7 @@ import {
 import { LightCard, LightPanel } from "./lights";
 import { LockCard, LockPanel } from "./locks";
 import { PlexCard, PlexPanel, looksLikePlex, mediaOf } from "./plex";
+import type { Screen } from "./plex-detail";
 import { OpeningsCard, OpeningsPanel, openingsOf } from "./openings";
 import { MiniPlayer, artworkOf, isPlaying, pickPlayer } from "./media";
 import { MediaTile } from "./media-tile";
@@ -70,7 +71,7 @@ import { SetupPanel } from "./setup";
 import { SwitchCard, SwitchPanel } from "./switches";
 import { WasteCard, WastePanel, looksLikeWaste } from "./waste";
 import { MatchBar, MatchPanel, SportCard, barMatch, isFootball, looksLikeTeamTracker } from "./sport";
-import { state as haStore } from "../ha/store";
+import { hass, state as haStore } from "../ha/store";
 import { sameIds } from "../domains";
 import { WeatherCard, WeatherPanel, WeatherSky } from "./weather";
 import { UptimeBar, UptimeCard, UptimeBoardPanel } from "./uptime";
@@ -232,6 +233,12 @@ const configSchema = defineConfig({
     title: "Music Assistant features",
     default: true,
     description: "Browse, Search and Discover in the media popup.",
+  }),
+  tmdbApiKey: field.text({
+    title: "TMDB API key",
+    description:
+      "Optional. Shows the cast on a film's page in Recently added. A free key from " +
+      "themoviedb.org (Settings → API); the v3 key or the read access token.",
   }),
   configEntryId: field.text({
     title: "Music Assistant config entry ID",
@@ -754,6 +761,19 @@ function RoomBoard(props: { config: Config }) {
   const playing = () => players().some(isPlaying);
 
   const plex = () => ofDomain("sensor").find(looksLikePlex);
+  /* The televisions a film can be started on: the remote tab's Android
+     devices — adb players, and Android TV Remote entities (an Apple TV's
+     remote opens no links). */
+  const plexScreens = createMemo(() =>
+    (props.config.remoteProfiles ?? []).flatMap((profile: any): Screen[] => {
+      if (profile?.kind === "adb" && profile.player?.[0])
+        return [{ label: profile.label || profile.player[0], entity: profile.player[0], via: "adb" as const }];
+      const remote = profile?.kind === "remote" ? profile.entity?.[0] : undefined;
+      if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote")
+        return [{ label: profile.label || remote, entity: remote, via: "remote" as const }];
+      return [];
+    }),
+  );
   const plexItems = createMemo(() =>
     mediaOf(plex(), {
       proxy: NO_ADDRESS,
@@ -2128,7 +2148,13 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "plex" && plex()}>
-                        <PlexPanel entity={plex()!} items={plexItems()} />
+                        <PlexPanel
+                          entity={plex()!}
+                          items={plexItems()}
+                          screens={plexScreens()}
+                          tmdbApiKey={props.config.tmdbApiKey}
+                          language={hass().locale?.language ?? hass().language ?? "en"}
+                        />
                       </Show>
 
                       <Show when={panel() === "locks" && locks().length}>

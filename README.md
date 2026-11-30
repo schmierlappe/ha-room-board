@@ -131,6 +131,7 @@ They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/inte
 | `historyHours` | `6` | How many hours the charts show. |
 | `maxCards` | `5` | How many readings the board shows before it folds the rest. |
 | `musicAssistant` | `true` | Music Assistant's search, queue and library in the media popup. |
+| `tmdbApiKey` | | Optional. A free [TMDB](https://www.themoviedb.org/settings/api) API key (v3 key or read access token): a film's page in Recently added then shows its cast, director and tagline. Everything else on the page — plot, rating, genres, trailer, Open in Plex, Play on a TV — works without it. |
 | `vacuumMapImage` / `vacuumMapCamera` | | The vacuum's map, where it is not found by itself. |
 | `vacuumRooms` | `[]` | The vacuum's rooms, for cleaning one. |
 | `vacuumSensors` | `[]` | Consumable sensors (filter, brushes) for the vacuum card. |
