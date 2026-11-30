@@ -42,6 +42,9 @@ export type Media = {
   year: string;
   episodeName: string;
   number: string;
+  /** An episode's place in its show, for the season list. */
+  seasonNum?: number;
+  episodeNum?: number;
   tmdbId?: number;
   trailer?: string;
   /** Plex Web's page for it, on the user's own server. */
@@ -115,6 +118,8 @@ export function mediaOf(
         year: (str(raw.aired).match(/^\d{4}/) ?? [""])[0]!,
         episodeName: episode,
         number,
+        seasonNum: Number(raw.season_num ?? number.match(/S(\d+)/i)?.[1]) || undefined,
+        episodeNum: Number(raw.episode_num ?? number.match(/E(\d+)/i)?.[1]) || undefined,
         tmdbId: typeof raw.tmdb_id === "number" ? raw.tmdb_id : Number(raw.tmdb_id) || undefined,
         trailer: /^https?:\/\//.test(str(raw.trailer)) ? str(raw.trailer) : undefined,
         deepLink: /^https?:\/\//.test(str(raw.deep_link)) ? str(raw.deep_link) : undefined,
