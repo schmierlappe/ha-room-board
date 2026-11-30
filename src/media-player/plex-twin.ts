@@ -219,3 +219,12 @@ export function plexClientFor(name: string, plexPlayers: EntityView[]): EntityVi
   }
   return best;
 }
+
+
+/** How many naming words two names share (device families folded: "Fire TV" = AFT…). */
+export function nameScore(a: string, b: string): number {
+  const mine = words(a);
+  let score = 0;
+  for (const word of words(b)) if (mine.has(word)) score++;
+  return score;
+}

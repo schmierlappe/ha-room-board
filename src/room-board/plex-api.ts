@@ -115,3 +115,63 @@ export async function plexSessions(conn: PlexConn): Promise<any[]> {
   const data = await get(conn, "/status/sessions", {}, true);
   return data?.Metadata ?? [];
 }
+
+/** The players the server can reach right now (Plex apps, Plezy), fresh. */
+export async function plexClients(conn: PlexConn): Promise<{ name: string; product: string; id: string }[]> {
+  const data = await get(conn, "/clients", {}, true);
+  return (data?.Server ?? []).map((c: any) => ({
+    name: String(c?.name ?? ""),
+    product: String(c?.product ?? ""),
+    id: String(c?.machineIdentifier ?? ""),
+  }));
+}
+
+const CLIENT_ID = "ha-room-board";
+let commandId = 0;
+
+/**
+ * Play an item on a Plex player, through the server: a play queue for the
+ * item, then playMedia sent to the player by the server (it relays to the
+ * player named by X-Plex-Target-Client-Identifier). Everything rides in the
+ * address, so the requests stay "simple" for CORS — a POST with no body and
+ * GETs, with no header of our own but Accept.
+ */
+export async function plexPlayOn(
+  conn: PlexConn,
+  server: string,
+  clientId: string,
+  ratingKey: string,
+  offsetMs = 0,
+): Promise<void> {
+  const uri = `server://${server}/com.plexapp.plugins.library/library/metadata/${ratingKey}`;
+  let queue: Response;
+  try {
+    queue = await fetch(
+      url(conn, "/playQueues", { type: "video", uri, shuffle: 0, repeat: 0, continuous: 0, own: 1, "X-Plex-Client-Identifier": CLIENT_ID }),
+      { method: "POST", headers: { Accept: "application/json" } },
+    );
+  } catch {
+    throw new PlexError("The browser could not reach the Plex server (CORS).", "blocked");
+  }
+  if (!queue.ok) throw new PlexError(`Plex answered ${queue.status} for the play queue.`, "http");
+  const queueId = (await queue.json())?.MediaContainer?.playQueueID;
+  const base = new URL(conn.base);
+  const play = await fetch(
+    url(conn, "/player/playback/playMedia", {
+      key: `/library/metadata/${ratingKey}`,
+      offset: Math.max(0, Math.round(offsetMs)),
+      machineIdentifier: server,
+      address: base.hostname,
+      port: base.port || (base.protocol === "https:" ? 443 : 80),
+      protocol: base.protocol.replace(":", ""),
+      token: conn.token,
+      containerKey: `/playQueues/${queueId}?window=100&own=1`,
+      type: "video",
+      commandID: ++commandId,
+      "X-Plex-Target-Client-Identifier": clientId,
+      "X-Plex-Client-Identifier": CLIENT_ID,
+    }),
+    { headers: { Accept: "application/json" } },
+  );
+  if (!play.ok) throw new PlexError(`The player answered ${play.status}.`, "http");
+}

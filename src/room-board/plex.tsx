@@ -1,5 +1,5 @@
 import { artSrc, entityPicture } from "../artwork";
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { PlexBackdrop, PlexDetail, type PlexLink, type Screen } from "./plex-detail";
 import { plexIdentity, plexImage, plexMetadata, plexSectionItems, plexSections, tmdbIdOf, type PlexConn, type PlexSection } from "./plex-api";
 import { attr } from "./util";
@@ -303,7 +303,14 @@ export function PlexPanel(props: {
       },
     ),
   );
-  const link = (): PlexLink | undefined => (props.plex && server() ? { conn: props.plex, server: server() } : undefined);
+  /* One object while the server and token stay the same: a new one on every
+     read made the pages below rebuild their season lists, the page shrank
+     while they reloaded, and the scroll jumped up. */
+  const link = createMemo<PlexLink | undefined>(
+    () => (props.plex && server() ? { conn: props.plex, server: server() } : undefined),
+    undefined,
+    { equals: (a, b) => a?.server === b?.server && a?.conn.base === b?.conn.base && a?.conn.token === b?.conn.token },
+  );
   const section = () => sections().find((x) => x.key === view());
 
   return (
@@ -524,8 +531,12 @@ function NowPlaying(props: { players: EntityView[]; onOpen: (player: EntityView)
     <section class="rb-px-row rb-px-now">
       <h4>Now playing</h4>
       <div class="rb-px-now-list">
-        <For each={props.players}>
-          {(player) => {
+        {/* By position: the server is asked every few seconds and each answer
+            is a new object; a keyed list rebuilt the cards — covers
+            reloading — each time. */}
+        <Index each={props.players}>
+          {(entry) => {
+            const player = new Proxy({} as EntityView, { get: (_t, key) => (entry() as any)[key] });
             const series = () => String(attr(player, "media_series_title", ""));
             const title = () => String(attr(player, "media_title", ""));
             const season = () => attr(player, "media_season", "");
@@ -566,7 +577,7 @@ function NowPlaying(props: { players: EntityView[]; onOpen: (player: EntityView)
               </div>
             );
           }}
-        </For>
+        </Index>
       </div>
     </section>
   );
