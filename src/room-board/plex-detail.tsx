@@ -196,19 +196,6 @@ function openInPlex(item: Media): { href: string; app?: string } | undefined {
   }
 }
 
-/** Tries the app; if the page is still in front a moment later, there is none: the web. */
-function openApp(app: string, web: string) {
-  let left = false;
-  const away = () => (left = true);
-  document.addEventListener("visibilitychange", away, { once: true });
-  window.addEventListener("pagehide", away, { once: true });
-  window.location.href = app;
-  setTimeout(() => {
-    document.removeEventListener("visibilitychange", away);
-    window.removeEventListener("pagehide", away);
-    if (!left && document.visibilityState === "visible") window.open(web, "_blank", "noopener");
-  }, 1600);
-}
 
 /** The link Plex's apps open an item's page on: plex://preplay, the item on its
  *  server. (plex://server://… opened the app but not the item.) */
@@ -353,9 +340,6 @@ export function PlexDetail(props: {
 
   /* The Plex clients of the screens, live: Play goes through one while it is there. */
   const clients = useEntities(() => props.screens.map((x) => x.plexClient).filter((id): id is string => !!id));
-  /* The TVs themselves, for which app each is running (Plex or Plezy). */
-  const tvs = useEntities(() => props.screens.map((x) => x.entity));
-  const screenEntity = (screen: Screen) => tvs().find((tv) => tv.id === screen.entity);
   const clientReady = (screen: Screen) => {
     const client = clients().find((c) => c.id === screen.plexClient);
     return !!client && client.state !== "unavailable" && client.state !== "unknown";
@@ -389,16 +373,18 @@ export function PlexDetail(props: {
       }
       return;
     }
-    /* Through the Plex server, when it can reach a Plex player on the TV —
-       the Plex app or Plezy, whichever the TV is running, by name. */
+    /* Through the Plex server, when it can reach the Plex app's player on the
+       TV, by name. */
     const plex = props.plex;
     if (plex && it.ratingKey) {
       const offset = it.progress && it.runtime ? it.progress * it.runtime * 60_000 : 0;
       const tryServer = async () => {
-        const clients = await plexClients(plex.conn).catch(() => []);
-        const running = String(clients.length ? (screenEntity(screen)?.attributes?.app_id ?? "") : "");
+        /* The official Plex app's player only — not Plezy, not Plexamp. */
+        const clients = (await plexClients(plex.conn).catch(() => [])).filter(
+          (c) => /plex/i.test(c.product) && !/plezy|plexamp/i.test(`${c.product} ${c.name}`),
+        );
         const scored = clients
-          .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) + (running && /plezy/i.test(running) === /plezy/i.test(c.product) ? 0.5 : 0) }))
+          .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) }))
           .filter((x) => x.score >= 1)
           .sort((a, b) => b.score - a.score);
         const client = scored[0]?.c;
@@ -518,21 +504,21 @@ export function PlexDetail(props: {
               </Show>
               <Show when={openInPlex(item())}>
                 {(link) => (
-                  <a
-                    class="rb-px-btn"
-                    href={link().href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(event) => {
-                      const app = link().app;
-                      if (!app) return;
-                      event.preventDefault();
-                      openApp(app, link().href);
-                    }}
-                  >
-                    <Icon icon="mdi:plex" width="18" />
-                    Open in Plex
-                  </a>
+                  <>
+                    {/* On iOS the app's own link, opened as a new window: the
+                        Home Assistant app hands those to iOS, which opens
+                        Plex; a page jumping to plex:// in place was dropped.
+                        Plex Web beside it, for a phone without the app. */}
+                    <a class="rb-px-btn" href={link().app ?? link().href} target="_blank" rel="noopener noreferrer">
+                      <Icon icon="mdi:plex" width="18" />
+                      Open in Plex
+                    </a>
+                    <Show when={link().app}>
+                      <a class="rb-px-weblink" href={link().href} target="_blank" rel="noopener noreferrer">
+                        Plex Web
+                      </a>
+                    </Show>
+                  </>
                 )}
               </Show>
             </div>
