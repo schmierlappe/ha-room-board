@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createSignal, on } from "solid-js";
-import { Icon, useService } from "@glasshome/widget-sdk";
+import { Icon, useEntities, useService } from "@glasshome/widget-sdk";
 import { artSrc } from "../artwork";
 import { errorMessage } from "../errors";
 import { mediaFromPlex, type Media } from "./plex";
@@ -18,9 +18,13 @@ import { plexChildren, plexImage, plexMetadata, type PlexConn } from "./plex-api
 /** A television the card can hand a link to. */
 export type Screen = {
   label: string;
-  /** androidtv (adb) media player, or an Android TV Remote remote entity. */
+  /** androidtv (adb) media player, an Android TV Remote remote entity, or —
+   *  via "plex" — only a Plex client (Plezy on an iPhone). */
   entity: string;
-  via: "adb" | "remote";
+  via: "adb" | "remote" | "plex";
+  /** The Plex app's or Plezy's player on the same device (Plex integration):
+   *  Play goes through it while it is there, which is Plex's own way in. */
+  plexClient?: string;
 };
 
 type Person = { name: string; role: string; photo?: string };
@@ -292,6 +296,49 @@ export function PlexDetail(props: {
     return undefined;
   };
 
+  /* The Plex clients of the screens, live: Play goes through one while it is there. */
+  const clients = useEntities(() => props.screens.map((x) => x.plexClient).filter((id): id is string => !!id));
+  const clientReady = (screen: Screen) => {
+    const client = clients().find((c) => c.id === screen.plexClient);
+    return !!client && client.state !== "unavailable" && client.state !== "unknown";
+  };
+
+  /**
+   * Play on a screen. Through its Plex client when Plex (or Plezy) is open
+   * there — media_player.play_media with the item's plex:// address, resumed
+   * where it was left (a show at its next episode). Otherwise the Plex app's
+   * link, by adb or Android TV Remote; a screen that is only a Plex client
+   * says to open the app first.
+   */
+  const playOn = async (screen: Screen) => {
+    const it = item();
+    if (screen.plexClient && clientReady(screen) && it.server && it.ratingKey) {
+      const resume = it.kind === "show" || !!it.progress;
+      setStatus({ text: `Starting ${it.title} on ${screen.label}…` });
+      try {
+        await callService(
+          "media_player",
+          "play_media",
+          {
+            media_content_type: it.kind === "movie" ? "movie" : it.kind === "show" ? "show" : "episode",
+            media_content_id: `plex://${it.server}/${it.ratingKey}${resume ? "?resume=1" : ""}`,
+          },
+          { entity_id: screen.plexClient },
+        );
+        setStatus({ text: `${it.title} is playing on ${screen.label} (Plex).` });
+      } catch (error) {
+        setStatus({ text: errorMessage(error, `${screen.label} did not take it.`), error: true });
+      }
+      return;
+    }
+    if (screen.via === "plex") {
+      setStatus({ text: `Open Plex or Plezy on ${screen.label} first, then press Play again.`, error: true });
+      return;
+    }
+    const app = plexAppLink(it);
+    if (app) await openOn(screen, app, `${it.title} in Plex`, screen.via === "adb" ? "com.plexapp.android" : undefined);
+  };
+
   /** Hands a link to a television: adb's VIEW intent, or Android TV Remote's activity. */
   const openOn = async (screen: Screen, link: string, what: string, app?: string) => {
     setStatus({ text: `Starting ${what} on ${screen.label}…` });
@@ -305,8 +352,10 @@ export function PlexDetail(props: {
           { command: `am start -a android.intent.action.VIEW -d '${link.replaceAll("'", "")}'${app ? ` ${app}` : ""}` },
           { entity_id: screen.entity },
         );
-      } else {
+      } else if (screen.via === "remote") {
         await callService("remote", "turn_on", { activity: link }, { entity_id: screen.entity });
+      } else {
+        throw new Error(`${screen.label} can only be reached through Plex.`);
       }
       setStatus({ text: `${what[0]!.toUpperCase()}${what.slice(1)} sent to ${screen.label}.` });
     } catch (error) {
@@ -403,20 +452,26 @@ export function PlexDetail(props: {
           </div>
         </Show>
 
-        <Show when={props.screens.length && ((item().kind !== "show" && plexAppLink(item())) || trailer())}>
+        <Show when={props.screens.length && (plexAppLink(item()) || trailer())}>
           <section class="rb-px-section">
             <h4>Watch on a TV</h4>
             <div class="rb-px-screens">
               <For each={props.screens}>
                 {(screen) => (
                   <div class="rb-px-screen">
-                    <span class="rb-px-screen-name"><Icon icon="mdi:television-play" width="18" />{screen.label}</span>
-                    <Show when={item().kind !== "show" && plexAppLink(item())}>
-                      <button class="rb-px-chip" onClick={() => void openOn(screen, plexAppLink(item())!, `${item().title} in Plex`, screen.via === "adb" ? "com.plexapp.android" : undefined)}>
-                        <Icon icon="mdi:play" width="16" />{item().progress ? "Resume" : "Play"}
+                    <span class="rb-px-screen-name">
+                      <Icon icon={screen.via === "plex" ? "mdi:cellphone-play" : "mdi:television-play"} width="18" />
+                      {screen.label}
+                      <Show when={screen.plexClient}>
+                        <small class="rb-px-client" data-ready={clientReady(screen)}>{clientReady(screen) ? "Plex ready" : "Plex closed"}</small>
+                      </Show>
+                    </span>
+                    <Show when={plexAppLink(item()) && (item().kind !== "show" || clientReady(screen))}>
+                      <button class="rb-px-chip" onClick={() => void playOn(screen)}>
+                        <Icon icon="mdi:play" width="16" />{item().progress || item().kind === "show" ? "Resume" : "Play"}
                       </button>
                     </Show>
-                    <Show when={trailer()}>
+                    <Show when={trailer() && screen.via !== "plex"}>
                       <button class="rb-px-chip" onClick={() => void openOn(screen, trailer()!, "the trailer")}>
                         <Icon icon="mdi:youtube" width="16" />Trailer
                       </button>

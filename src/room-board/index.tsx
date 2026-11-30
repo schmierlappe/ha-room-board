@@ -62,7 +62,7 @@ import type { Screen } from "./plex-detail";
 import { OpeningsCard, OpeningsPanel, openingsOf } from "./openings";
 import { MiniPlayer, artworkOf, isPlaying, pickPlayer } from "./media";
 import { MediaTile } from "./media-tile";
-import { usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
+import { plexClientFor, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
 import { PeoplePanel, PersonRow, usePeople, useZones } from "./people";
 /* The vacuum widget's own guesser rather than a second table that would drift
    from it: both are answering "what does a room called this look like". */
@@ -776,16 +776,35 @@ function RoomBoard(props: { config: Config }) {
   /* The televisions a film can be started on: the remote tab's Android
      devices — adb players, and Android TV Remote entities (an Apple TV's
      remote opens no links). */
-  const plexScreens = createMemo(() =>
-    (props.config.remoteProfiles ?? []).flatMap((profile: any): Screen[] => {
-      if (profile?.kind === "adb" && profile.player?.[0])
-        return [{ label: profile.label || profile.player[0], entity: profile.player[0], via: "adb" as const }];
+  const plexScreens = createMemo(() => {
+    const clients = plexPlayers();
+    const used = new Set<string>();
+    const pair = (label: string, entity: string) => {
+      const client = plexClientFor(`${label} ${entity}`, clients.filter((c) => !used.has(c.id)));
+      if (client) used.add(client.id);
+      return client?.id;
+    };
+    const screens = (props.config.remoteProfiles ?? []).flatMap((profile: any): Screen[] => {
+      if (profile?.kind === "adb" && profile.player?.[0]) {
+        const label = profile.label || profile.player[0];
+        return [{ label, entity: profile.player[0], via: "adb" as const, plexClient: pair(label, profile.player[0]) }];
+      }
       const remote = profile?.kind === "remote" ? profile.entity?.[0] : undefined;
-      if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote")
-        return [{ label: profile.label || remote, entity: remote, via: "remote" as const }];
+      if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote") {
+        const label = profile.label || remote;
+        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(label, remote) }];
+      }
       return [];
-    }),
-  );
+    });
+    /* Plex clients on no TV of the remote tab — Plezy on a phone, a TV with
+       no remote profile — are screens of their own. */
+    for (const client of clients) {
+      if (used.has(client.id)) continue;
+      const label = (client.friendlyName ?? client.id).replace(/^\s*plex\s*(\(|-)?\s*/i, "").replace(/^plezy\s*(\(|-)?\s*/i, "").replace(/\)$/, "").trim() || client.id;
+      screens.push({ label, entity: client.id, via: "plex", plexClient: client.id });
+    }
+    return screens;
+  });
   const plexItems = createMemo(() =>
     mediaOf(plex(), {
       proxy: NO_ADDRESS,
@@ -2181,6 +2200,7 @@ function RoomBoard(props: { config: Config }) {
                           items={plexItems()}
                           screens={plexScreens()}
                           plex={plexConn()}
+                          nowPlaying={plexPlayers().filter((player) => player.state === "playing" || player.state === "paused")}
                           tmdbApiKey={props.config.tmdbApiKey}
                           language={hass().locale?.language ?? hass().language ?? "en"}
                         />

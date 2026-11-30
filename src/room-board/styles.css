@@ -16911,3 +16911,52 @@
 }
 .rb-px-close:hover { background: rgb(0 0 0 / 0.65); }
 .rb-px-close:active { transform: scale(0.94); }
+
+/* Now playing in Plex / Plezy (plex.tsx NowPlaying), and each TV's Plex client. */
+.rb-px-now-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 0.6rem; }
+.rb-px-now-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 0.9rem;
+  background: rgb(10 12 18 / 0.55);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.rb-px-now-card[data-state="playing"] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--px-accent) 70%, transparent); }
+.rb-px-now-main { display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0; padding: 0; border: 0; font: inherit; text-align: left; color: #fff; background: none; cursor: pointer; }
+.rb-px-now-art { width: 4.2rem; aspect-ratio: 2 / 3; object-fit: cover; flex: none; border-radius: 0.4rem; box-shadow: 0 6px 16px rgb(0 0 0 / 0.45); }
+.rb-px-now-text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; flex: 1; }
+.rb-px-now-text b { font-size: 0.95rem; }
+.rb-px-now-text > span:not(.rb-px-progress) { font-size: 0.78rem; color: rgb(255 255 255 / 0.7); }
+.rb-px-now-text .rb-px-progress { margin-top: 0.25rem; height: 0.25rem; }
+.rb-px-now-device { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.7rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: rgb(255 255 255 / 0.6); }
+.rb-px-now-device > i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: rgb(255 255 255 / 0.5); }
+.rb-px-now-device > i[data-state="playing"] { background: var(--px-accent); box-shadow: 0 0 8px var(--px-accent); }
+.rb-px-now-keys { display: flex; gap: 0.3rem; flex: none; }
+.rb-px-now-keys > button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
+  cursor: pointer;
+}
+.rb-px-now-keys > button:first-child { color: #1a1200; background: var(--px-accent); }
+.rb-px-feature[data-compact="true"] { padding-top: 0.6rem; }
+
+.rb-px-client {
+  margin-left: 0.4rem;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: rgb(255 255 255 / 0.55);
+  background: rgb(255 255 255 / 0.08);
+}
+.rb-px-client[data-ready="true"] { color: #1a1200; background: var(--px-accent); }

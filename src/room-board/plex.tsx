@@ -1,9 +1,10 @@
 import { artSrc, entityPicture } from "../artwork";
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { PlexBackdrop, PlexDetail, type PlexLink, type Screen } from "./plex-detail";
-import { plexIdentity, plexImage, plexSectionItems, plexSections, tmdbIdOf, type PlexConn, type PlexSection } from "./plex-api";
+import { plexIdentity, plexImage, plexMetadata, plexSectionItems, plexSections, tmdbIdOf, type PlexConn, type PlexSection } from "./plex-api";
+import { attr } from "./util";
 import { errorMessage } from "../errors";
-import { Icon } from "@glasshome/widget-sdk";
+import { Icon, useService } from "@glasshome/widget-sdk";
 import type { EntityView } from "@glasshome/widget-sdk";
 /* The media player's own artwork resolver: a poster is a cover by another
    name, and it has the same two problems — an origin-relative path that needs
@@ -268,6 +269,8 @@ export function PlexPanel(props: {
   language?: string;
   /** The Plex server and token, for the whole library (plex-api.ts). */
   plex?: PlexConn;
+  /** Plex (and Plezy) clients playing or paused right now. */
+  nowPlaying?: EntityView[];
 }) {
   /* What is open, as the item itself: a library item is not on the shelf.
      A shelf item is looked up again by id, so its page follows the sensor. */
@@ -331,9 +334,27 @@ export function PlexPanel(props: {
               when={view() === "home" || !section() || !link()}
               fallback={<Library link={link()!} section={section()!} onPick={setOpened} />}
             >
+              <Show when={props.nowPlaying?.length}>
+                <NowPlaying
+                  players={props.nowPlaying!}
+                  onOpen={async (player) => {
+                    /* The playing item's page: by its key from the library,
+                       else the shelf's item of the same title. */
+                    const key = String(attr(player, "media_content_id", "") ?? "");
+                    const plex = link();
+                    if (plex && /^\d+$/.test(key)) {
+                      const meta = await plexMetadata(plex.conn, key).catch(() => undefined);
+                      if (meta) return setOpened(mediaFromPlex(meta, plex.conn, plex.server));
+                    }
+                    const title = String(attr(player, "media_series_title", "") || attr(player, "media_title", ""));
+                    const found = props.items.find((i) => i.title === title);
+                    if (found) setOpened(found);
+                  }}
+                />
+              </Show>
               <Show when={props.items[0]}>
                 {(lead) => (
-                  <section class="rb-px-feature">
+                  <section class="rb-px-feature" data-compact={!!props.nowPlaying?.length}>
                     <Show when={lead().flag}><span class="rb-plex-new">New</span></Show>
                     <h2 class="rb-px-title">{lead().title}</h2>
                     <div class="rb-px-facts">
@@ -470,6 +491,75 @@ function Library(props: { link: PlexLink; section: PlexSection; onPick: (item: M
         </Show>
         <Show when={!loading() && !items().length && query()}><p class="rb-px-note">Nothing matches “{query()}”.</p></Show>
       </Show>
+    </section>
+  );
+}
+
+/**
+ * What Plex is playing in the house — the Plex app's or Plezy's players —
+ * with the cover, the title, the device and how far in, and play/pause and
+ * stop. A tap opens the item's page.
+ */
+function NowPlaying(props: { players: EntityView[]; onOpen: (player: EntityView) => void }) {
+  const { callService } = useService();
+  const [now, setNow] = createSignal(Date.now());
+  const tick = setInterval(() => setNow(Date.now()), 5000);
+  onCleanup(() => clearInterval(tick));
+  const device = (player: EntityView) =>
+    (player.friendlyName ?? player.id)
+      .replace(/^\s*plex\s*/i, "")
+      .replace(/^[(\-\s]*plezy[\s\-]*/i, "")
+      .replace(/[()]/g, "")
+      .trim() || "Plex";
+  const progress = (player: EntityView) => {
+    const duration = Number(attr(player, "media_duration", 0));
+    let position = Number(attr(player, "media_position", 0));
+    const at = Date.parse(String(attr(player, "media_position_updated_at", "")));
+    if (player.state === "playing" && Number.isFinite(at)) position += (now() - at) / 1000;
+    return duration ? Math.min(1, Math.max(0, position / duration)) : 0;
+  };
+  return (
+    <section class="rb-px-row rb-px-now">
+      <h4>Now playing</h4>
+      <div class="rb-px-now-list">
+        <For each={props.players}>
+          {(player) => {
+            const series = () => String(attr(player, "media_series_title", ""));
+            const title = () => String(attr(player, "media_title", ""));
+            const season = () => attr(player, "media_season", "");
+            const episode = () => attr(player, "media_episode", "");
+            const picture = () => artSrc(String(attr(player, "entity_picture", "") || ""), 320);
+            return (
+              <div class="rb-px-now-card" data-state={player.state}>
+                <button class="rb-px-now-main" onClick={() => props.onOpen(player)}>
+                  <Show when={picture()} fallback={<span class="rb-px-now-art rb-px-more-blank"><Icon icon="mdi:plex" width="22" /></span>}>
+                    <img class="rb-px-now-art" src={picture()} alt="" />
+                  </Show>
+                  <span class="rb-px-now-text">
+                    <small class="rb-px-now-device">
+                      <i data-state={player.state} />
+                      {player.state === "paused" ? "Paused on" : "Playing on"} {device(player)}
+                    </small>
+                    <b class="rb-truncate">{series() || title()}</b>
+                    <Show when={series()}>
+                      <span class="rb-truncate">{[season() && episode() ? `S${season()}E${episode()}` : "", title()].filter(Boolean).join(" · ")}</span>
+                    </Show>
+                    <span class="rb-px-progress"><i style={{ width: `${Math.round(progress(player) * 100)}%` }} /></span>
+                  </span>
+                </button>
+                <div class="rb-px-now-keys">
+                  <button aria-label={player.state === "playing" ? "Pause" : "Play"} onClick={() => void callService("media_player", "media_play_pause", {}, { entity_id: player.id })}>
+                    <Icon icon={player.state === "playing" ? "mdi:pause" : "mdi:play"} width="22" />
+                  </button>
+                  <button aria-label="Stop" onClick={() => void callService("media_player", "media_stop", {}, { entity_id: player.id })}>
+                    <Icon icon="mdi:stop" width="20" />
+                  </button>
+                </div>
+              </div>
+            );
+          }}
+        </For>
+      </div>
     </section>
   );
 }
