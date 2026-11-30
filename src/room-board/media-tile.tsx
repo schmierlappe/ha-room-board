@@ -1,3 +1,4 @@
+import { appName } from "../media-player/app-icons";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { Icon, useService, type EntityView } from "@glasshome/widget-sdk";
 import { artSrc } from "../artwork";
@@ -80,7 +81,7 @@ export function MediaTile(props: {
     if (!isAlive(player())) return "Unavailable";
     return now().source || player()?.friendlyName || "";
   };
-  const eyebrow = () => attr(player(), "source", "") || attr(player(), "app_name", "") || attr(player(), "app_id", "");
+  const eyebrow = () => appName(attr(player(), "source", "") || attr(player(), "app_name", "") || attr(player(), "app_id", ""));
   const trackKey = () => attr<string>(player(), "media_content_id", "") || attr<string>(player(), "media_title", "");
 
   const command = (service: string, data: Record<string, unknown> = {}) => {

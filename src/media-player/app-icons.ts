@@ -223,3 +223,50 @@ export const activityLook = (name: string): AppLook =>
 
 export const channelLook = (name: string): AppLook =>
   CHANNELS.find(([p]) => p.test(name))?.[1] ?? fallback(name, "mdi:television-classic");
+
+
+/* Android package ids an Android TV or Fire TV reports as its app, and the
+   names people know them by. */
+const PACKAGES: Record<string, string> = {
+  "com.edde746.plezy": "Plezy",
+  "com.plexapp.android": "Plex",
+  "com.netflix.ninja": "Netflix",
+  "com.netflix.mediaclient": "Netflix",
+  "com.amazon.avod": "Prime Video",
+  "com.amazon.avod.thirdpartyclient": "Prime Video",
+  "com.amazon.firebat": "Prime Video",
+  "com.disney.disneyplus": "Disney+",
+  "com.google.android.youtube.tv": "YouTube",
+  "com.amazon.firetv.youtube": "YouTube",
+  "com.dazn": "DAZN",
+  "com.spotify.tv.android": "Spotify",
+  "com.wbd.stream": "Max",
+  "com.zdf.android.mediathek": "ZDF Mediathek",
+  "de.swr.ard.avp.mobile.android.amazon": "ARD Mediathek",
+  "de.rtl.plus": "RTL+",
+  "de.prosiebensat1digital.seventv": "Joyn",
+  "tv.waipu.app.waipu": "waipu.tv",
+  "de.telekom.magentatv.androidtv": "MagentaTV",
+  "com.sky.ticket": "WOW",
+  "org.xbmc.kodi": "Kodi",
+  "com.amazon.tv.launcher": "Home",
+  "com.google.android.tvlauncher": "Home",
+  "com.nvidia.ota": "Home",
+};
+
+/**
+ * An app as people name it. An Android TV often reports the package id
+ * ("com.edde746.plezy") as its app; known ones get their name, any other
+ * id its last part, capitalised. A real name passes through.
+ */
+export function appName(raw: string | undefined): string {
+  const value = (raw ?? "").trim();
+  if (!value) return "";
+  const known = PACKAGES[value.toLowerCase()];
+  if (known) return known;
+  if (/^[a-z][\w]*(\.[\w]+){1,}$/i.test(value) && !/\s/.test(value)) {
+    const last = value.split(".").filter((part) => !/^(android|tv|app|mobile|client|ninja|amazon)$/i.test(part)).pop() ?? value;
+    return last.charAt(0).toUpperCase() + last.slice(1);
+  }
+  return value;
+}
