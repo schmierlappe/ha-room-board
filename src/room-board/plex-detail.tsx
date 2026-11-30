@@ -340,9 +340,6 @@ export function PlexDetail(props: {
 
   /* The Plex clients of the screens, live: Play goes through one while it is there. */
   const clients = useEntities(() => props.screens.map((x) => x.plexClient).filter((id): id is string => !!id));
-  /* The TVs themselves, for which app each is running (Plex or Plezy). */
-  const tvs = useEntities(() => props.screens.map((x) => x.entity));
-  const screenEntity = (screen: Screen) => tvs().find((tv) => tv.id === screen.entity);
   const clientReady = (screen: Screen) => {
     const client = clients().find((c) => c.id === screen.plexClient);
     return !!client && client.state !== "unavailable" && client.state !== "unknown";
@@ -376,16 +373,18 @@ export function PlexDetail(props: {
       }
       return;
     }
-    /* Through the Plex server, when it can reach a Plex player on the TV —
-       the Plex app or Plezy, whichever the TV is running, by name. */
+    /* Through the Plex server, when it can reach the Plex app's player on the
+       TV, by name. */
     const plex = props.plex;
     if (plex && it.ratingKey) {
       const offset = it.progress && it.runtime ? it.progress * it.runtime * 60_000 : 0;
       const tryServer = async () => {
-        const clients = await plexClients(plex.conn).catch(() => []);
-        const running = String(clients.length ? (screenEntity(screen)?.attributes?.app_id ?? "") : "");
+        /* The official Plex app's player only — not Plezy, not Plexamp. */
+        const clients = (await plexClients(plex.conn).catch(() => [])).filter(
+          (c) => /plex/i.test(c.product) && !/plezy|plexamp/i.test(`${c.product} ${c.name}`),
+        );
         const scored = clients
-          .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) + (running && /plezy/i.test(running) === /plezy/i.test(c.product) ? 0.5 : 0) }))
+          .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) }))
           .filter((x) => x.score >= 1)
           .sort((a, b) => b.score - a.score);
         const client = scored[0]?.c;

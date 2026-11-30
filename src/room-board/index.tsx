@@ -802,7 +802,11 @@ function RoomBoard(props: { config: Config }) {
      devices — adb players, and Android TV Remote entities (an Apple TV's
      remote opens no links). */
   const plexScreens = createMemo(() => {
-    const clients = plexPlayers();
+    /* The official Plex apps only: Plezy reports nothing to the server, and
+       Plexamp (music) and Plex Web are no TV to start a film on. */
+    const clients = plexPlayers().filter(
+      (c) => !c.id.startsWith("media_player.plex_session_") && !/plezy|plexamp|plex_web|client_service/i.test(`${c.id} ${c.friendlyName ?? ""}`),
+    );
     const used = new Set<string>();
     const pair = (label: string, entity: string) => {
       const client = plexClientFor(`${label} ${entity}`, clients.filter((c) => !used.has(c.id)));
