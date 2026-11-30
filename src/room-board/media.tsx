@@ -1,3 +1,4 @@
+import { appName } from "../media-player/app-icons";
 import { artSrc } from "../artwork";
 import { pictureOf, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
 import { picon } from "../media-player/picons";
@@ -46,7 +47,8 @@ export function readNowPlaying(player: EntityView | undefined) {
   const album = attr<string>(player, "media_album_name", "");
   const channel = attr<string>(player, "media_channel", "");
 
-  const source = attr<string>(player, "app_name", "") || attr<string>(player, "source", "");
+  /* An app id ("com.edde746.plezy") is said as the app's name ("Plezy"). */
+  const source = appName(attr<string>(player, "app_name", "") || attr<string>(player, "source", ""));
   /* Nothing named, as a TV in an app often is: the app is what is on, and
      the player's name is shown beside it already — as the headline too it
      read twice. */

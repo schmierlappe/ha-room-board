@@ -166,6 +166,49 @@ const youtubeId = (url?: string) =>
   url?.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/)?.[1];
 
 /** The link Plex's Android app opens on: its own scheme, server and item. */
+/** Which phone the card is on, for "Open in Plex". iPadOS says Macintosh, with touch. */
+function phoneOs(): "ios" | "android" | undefined {
+  if (typeof navigator === "undefined") return undefined;
+  const ua = navigator.userAgent || "";
+  if (/Android/i.test(ua)) return "android";
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1)) return "ios";
+  return undefined;
+}
+
+/**
+ * Where "Open in Plex" goes. On a phone, the Plex app when it is installed:
+ * iOS by Plex's own scheme (plex://preplay, the item on its server); Android
+ * by an app.plex.tv address, which the installed app claims and the browser
+ * opens otherwise. Elsewhere, Plex Web on the user's own server.
+ */
+function openInPlex(item: Media): { href: string; app?: string } | undefined {
+  const web = item.deepLink;
+  if (!item.server || !item.ratingKey) return web ? { href: web } : undefined;
+  const key = encodeURIComponent(`/library/metadata/${item.ratingKey}`);
+  switch (phoneOs()) {
+    case "ios":
+      return { href: web ?? `https://app.plex.tv/desktop/#!/server/${item.server}/details?key=${key}`, app: `plex://preplay/?metadataKey=${key}&server=${item.server}` };
+    case "android":
+      return { href: `https://app.plex.tv/desktop/#!/server/${item.server}/details?key=${key}` };
+    default:
+      return web ? { href: web } : undefined;
+  }
+}
+
+/** Tries the app; if the page is still in front a moment later, there is none: the web. */
+function openApp(app: string, web: string) {
+  let left = false;
+  const away = () => (left = true);
+  document.addEventListener("visibilitychange", away, { once: true });
+  window.addEventListener("pagehide", away, { once: true });
+  window.location.href = app;
+  setTimeout(() => {
+    document.removeEventListener("visibilitychange", away);
+    window.removeEventListener("pagehide", away);
+    if (!left && document.visibilityState === "visible") window.open(web, "_blank", "noopener");
+  }, 1600);
+}
+
 const plexAppLink = (item: Media) =>
   item.server && item.ratingKey
     ? `plex://server://${item.server}/com.plexapp.plugins.library/library/metadata/${item.ratingKey}`
@@ -177,8 +220,6 @@ export function PlexDetail(props: {
   tmdbApiKey?: string;
   language: string;
   onBack: () => void;
-  /** The way back: "Recently added", or the library it was opened from. */
-  backLabel?: string;
   /** The rest of the shelf, for the row at the foot. */
   more?: Media[];
   onPick?: (item: Media) => void;
@@ -373,10 +414,6 @@ export function PlexDetail(props: {
       <PlexBackdrop art={item().fanart} fallback={item().poster} />
 
       <div class="rb-px-content">
-        <button class="rb-px-back" aria-label="Back" onClick={() => props.onBack()}>
-          <Icon icon="mdi:arrow-left" width="18" />
-          <span>{props.backLabel ?? "Recently added"}</span>
-        </button>
         {/* Closes the page, back to where it was opened from. */}
         <button class="rb-px-close" aria-label="Close" title="Close" onClick={() => props.onBack()}>
           <Icon icon="mdi:close" width="22" />
@@ -420,11 +457,24 @@ export function PlexDetail(props: {
                   {playing() ? "Close trailer" : "Trailer"}
                 </button>
               </Show>
-              <Show when={item().deepLink}>
-                <a class="rb-px-btn" href={item().deepLink} target="_blank" rel="noopener noreferrer">
-                  <Icon icon="mdi:plex" width="18" />
-                  Open in Plex
-                </a>
+              <Show when={openInPlex(item())}>
+                {(link) => (
+                  <a
+                    class="rb-px-btn"
+                    href={link().href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => {
+                      const app = link().app;
+                      if (!app) return;
+                      event.preventDefault();
+                      openApp(app, link().href);
+                    }}
+                  >
+                    <Icon icon="mdi:plex" width="18" />
+                    Open in Plex
+                  </a>
+                )}
               </Show>
             </div>
 

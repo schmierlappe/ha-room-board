@@ -33,6 +33,8 @@ const BRANDS: [RegExp, Brand][] = [
   [/spotify/i, { name: "Spotify", icon: "brand:spotify", fg: "#1db954", bg: "#121212" }],
   [/apple\s*tv|com\.apple\.atve/i, { name: "Apple TV", icon: "brand:appletv", fg: "#ffffff", bg: "#0b0b0b" }],
   [/twitch/i, { name: "Twitch", icon: "brand:twitch", fg: "#ffffff", bg: "#9146ff" }],
+  /* Plezy is a Plex client (com.edde746.plezy): the Plex mark, its own name. */
+  [/plezy/i, { name: "Plezy", icon: "brand:plex", fg: "#e5a00d", bg: "#1f1f1f" }],
   [/plex/i, { name: "Plex", icon: "brand:plex", fg: "#e5a00d", bg: "#1f1f1f" }],
   /* Telekom's TV app, on a Fire TV or an Android TV box ("MagentaTV",
      de.telekom.magentatv…): its T on magenta. */

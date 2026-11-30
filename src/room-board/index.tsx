@@ -41,6 +41,7 @@ import {
 import { ActivityBar, ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, appliancesOf } from "./appliance";
 import { RouteCard, RoutesPanel, routesFor } from "./route";
+import { setActivityIcons } from "../media-player/app-icons";
 import { BasketballPanel, isBasketball } from "./basketball";
 import { TennisPanel, isTennisPlayer } from "./tennis";
 import { CalendarCard, CalendarPanel } from "./calendar";
@@ -62,7 +63,9 @@ import type { Screen } from "./plex-detail";
 import { OpeningsCard, OpeningsPanel, openingsOf } from "./openings";
 import { MiniPlayer, artworkOf, isPlaying, pickPlayer } from "./media";
 import { MediaTile } from "./media-tile";
-import { plexClientFor, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
+import { playerByName, plexClientFor, runsPlex, setPlexSessions, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
+import { sessionPlayer } from "../media-player/plex-sessions";
+import { plexSessions } from "./plex-api";
 import { PeoplePanel, PersonRow, usePeople, useZones } from "./people";
 /* The vacuum widget's own guesser rather than a second table that would drift
    from it: both are answering "what does a room called this look like". */
@@ -281,6 +284,14 @@ const configSchema = defineConfig({
     default: true,
   }),
   vacuumMapCamera: field.entity("camera", { title: "Vacuum map (camera entity)", description: "Optional, for integrations that publish the map as a camera." }),
+  activityIcons: field.stringList({
+    title: "Activity icons",
+    description:
+      "Icons for Harmony activities, as Name=icon (e.g. Fernsehen=mdi:television-guide, " +
+      "Kino=cbi:netflix, Fernsehen Polnisch=flag:pl), optionally =#colour for the tile. Without " +
+      "one, the icon is guessed from the name: brands (Sky, Fire TV, Shield, Netflix…), a " +
+      "country flag for a language (Deutsch, Polnisch…), else the kind of thing.",
+  }),
   routePlaces: field.stringList({
     title: "Route places",
     description:
@@ -825,6 +836,9 @@ function RoomBoard(props: { config: Config }) {
       haBase: NO_ADDRESS,
     }),
   );
+  /* The user's own icons for their Harmony activities (media-player/app-icons.ts). */
+  createEffect(() => setActivityIcons(props.config.activityIcons));
+
   /* The Plex server for the whole library: the token from the settings, the
      address from the settings or from the sensor's own Plex links. */
   const plexConn = createMemo(() => {
@@ -841,6 +855,50 @@ function RoomBoard(props: { config: Config }) {
     }
     return base ? { base, token } : undefined;
   });
+
+  /* What the Plex server is playing, asked of it directly while the card has
+     a token — Home Assistant's Plex integration can lose the server and not
+     come back. Each session becomes a stand-in Plex player, paired with the
+     TV it plays on (the one running Plex or Plezy, else by name), and joins
+     the Plex players every tile and popup pairs with (plex-sessions.ts). */
+  const tvPlayers = useEntities(() => (domains().media_player ?? []).filter((id) => !/plex/i.test(id)));
+  createEffect(
+    on(plexConn, (conn) => {
+      setPlexSessions([]);
+      if (!conn) return;
+      let stopped = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const poll = async () => {
+        try {
+          const sessions = await plexSessions(conn);
+          if (stopped) return;
+          const tvs = untrack(tvPlayers);
+          const playingPlex = tvs.filter((tv) => runsPlex(tv));
+          setPlexSessions(
+            sessions.map((meta) => {
+              const client = String(meta?.Player?.title ?? meta?.Player?.device ?? "");
+              const tv =
+                (playingPlex.length === 1 ? playingPlex[0] : playerByName(client, playingPlex)) ??
+                playerByName(client, tvs);
+              return sessionPlayer(meta, conn, tv?.id);
+            }),
+          );
+        } catch {
+          /* The server refused or could not be reached (CORS, token): no
+             sessions, and Home Assistant's own Plex players stand. */
+          if (!stopped) setPlexSessions([]);
+        }
+        if (!stopped) timer = setTimeout(poll, document.visibilityState === "visible" ? 8000 : 30000);
+      };
+      void poll();
+      onCleanup(() => {
+        stopped = true;
+        clearTimeout(timer);
+        setPlexSessions([]);
+      });
+    }),
+  );
+
 
   /* People are not furniture: they belong to the house rather than to a room,
      so the row is the same whichever board is showing. */
