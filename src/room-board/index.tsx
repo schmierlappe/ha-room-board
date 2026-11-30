@@ -42,6 +42,7 @@ import { ActivityBar, ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, appliancesOf } from "./appliance";
 import { RouteCard, RoutesPanel, routesFor } from "./route";
 import { BasketballPanel, isBasketball } from "./basketball";
+import { TennisPanel, isTennisPlayer } from "./tennis";
 import { CalendarCard, CalendarPanel } from "./calendar";
 import { CameraCard, CameraPanel } from "./camera";
 /* Shutters, blinds, curtains, awnings and the garage — one domain, drawn by
@@ -800,10 +801,17 @@ function RoomBoard(props: { config: Config }) {
   /* Which team's overlay is open. */
   const [matchTeam, setMatchTeam] = createSignal("");
   const openTeam = () => allTeams().find((team) => team.id === matchTeam());
-  /* A team's overlay: football's matchday, or basketball's game, scores,
-     tables and leaders (basketball.tsx). Other sports have none. */
+  /* A team's overlay: football's matchday, basketball's game, scores, tables
+     and leaders (basketball.tsx), or tennis's tournament, player, rankings and
+     calendar (tennis.tsx). Other sports have none. */
   const openFor = (team: EntityView) => {
-    const kind = isFootball(team) ? "match" : isBasketball(team) ? "basketball" : undefined;
+    const kind = isFootball(team)
+      ? "match"
+      : isBasketball(team)
+        ? "basketball"
+        : isTennisPlayer(team)
+          ? "tennis"
+          : undefined;
     if (!kind) return undefined;
     return () => {
       setMatchTeam(team.id);
@@ -882,6 +890,7 @@ function RoomBoard(props: { config: Config }) {
     | "activity"
     | "match"
     | "basketball"
+    | "tennis"
     | "updates"
     | "setup";
   const [panel, setPanel] = createSignal<Panel | undefined>();
@@ -911,6 +920,7 @@ function RoomBoard(props: { config: Config }) {
     activity: "Activity",
     match: "Matchday",
     basketball: "Basketball",
+    tennis: "Tennis",
     updates: "Updates",
     setup: "Shown in this room",
   };
@@ -2097,6 +2107,10 @@ function RoomBoard(props: { config: Config }) {
 
                       <Show when={panel() === "covers" && covers().length}>
                         <CoverPanel covers={covers()} />
+                      </Show>
+
+                      <Show when={panel() === "tennis" && openTeam()}>
+                        {(team) => <TennisPanel entity={team()} />}
                       </Show>
 
                       <Show when={panel() === "basketball" && openTeam()}>
