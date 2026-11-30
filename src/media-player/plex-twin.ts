@@ -121,6 +121,17 @@ export function usePlexPlayers(): () => EntityView[] {
 const [sessionPlayers, setSessionPlayers] = createSignal<EntityView[]>([]);
 export const setPlexSessions = (list: EntityView[]) => setSessionPlayers(list);
 
+/* Why the server's sessions are missing, when they are: shown under Now
+   playing and logged once, so "only the Plex icon" has a reason to read. */
+const [sessionNote, setSessionNoteSignal] = createSignal("");
+let lastLogged = "";
+export const plexSessionNote = sessionNote;
+export function setPlexSessionNote(note: string) {
+  setSessionNoteSignal(note);
+  if (note && note !== lastLogged) console.warn(`Room Board · Plex now playing: ${note}`);
+  lastLogged = note;
+}
+
 /** The player whose name shares most words with `name` ("Marco's 2nd Fire TV" → the Fire TV). */
 export function playerByName(name: string, players: EntityView[]): EntityView | undefined {
   const mine = words(name);
@@ -218,4 +229,13 @@ export function plexClientFor(name: string, plexPlayers: EntityView[]): EntityVi
     }
   }
   return best;
+}
+
+
+/** How many naming words two names share (device families folded: "Fire TV" = AFT…). */
+export function nameScore(a: string, b: string): number {
+  const mine = words(a);
+  let score = 0;
+  for (const word of words(b)) if (mine.has(word)) score++;
+  return score;
 }

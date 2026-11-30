@@ -1,9 +1,10 @@
-import { For, Show, createEffect, createSignal, on } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
 import { Icon, useEntities, useService } from "@glasshome/widget-sdk";
 import { artSrc } from "../artwork";
 import { errorMessage } from "../errors";
 import { mediaFromPlex, type Media } from "./plex";
-import { plexChildren, plexImage, plexMetadata, type PlexConn } from "./plex-api";
+import { plexChildren, plexClients, plexImage, plexMetadata, plexPlayOn, type PlexConn } from "./plex-api";
+import { nameScore } from "../media-player/plex-twin";
 
 /**
  * One item off the shelf, as a page: its backdrop and poster, what it is, the
@@ -209,9 +210,11 @@ function openApp(app: string, web: string) {
   }, 1600);
 }
 
+/** The link Plex's apps open an item's page on: plex://preplay, the item on its
+ *  server. (plex://server://… opened the app but not the item.) */
 const plexAppLink = (item: Media) =>
   item.server && item.ratingKey
-    ? `plex://server://${item.server}/com.plexapp.plugins.library/library/metadata/${item.ratingKey}`
+    ? `plex://preplay/?metadataKey=${encodeURIComponent(`/library/metadata/${item.ratingKey}`)}&server=${item.server}`
     : undefined;
 
 export function PlexDetail(props: {
@@ -319,26 +322,40 @@ export function PlexDetail(props: {
     );
 
   /** Where the seasons come from: Plex (the library itself), else TMDB. */
-  const seasonSource = (): SeasonSource | undefined => {
+  /* By what it is, not by object: the item, credits and server are read
+     afresh on every update, and a new source each time rebuilt the season
+     list — the page shrank while it reloaded and the scroll jumped up. */
+  const seasonKey = () => {
     const plex = props.plex;
     const showKey = item().showKey;
-    if (plex && showKey) return plexSeasonSource(plex, showKey);
+    if (plex && showKey) return `plex|${plex.conn.base}|${plex.server}|${showKey}`;
     const key = props.tmdbApiKey?.trim();
     const id = item().tmdbId;
-    if (key && id && item().kind === "episode") {
-      const list = credits()?.show?.seasons;
-      if (!list) return undefined;
+    if (key && id && item().kind === "episode" && credits()?.show?.seasons) return `tmdb|${id}|${props.language}`;
+    return "";
+  };
+  const seasonSource = createMemo<SeasonSource | undefined>(
+    on(seasonKey, (key) => {
+      if (!key) return undefined;
+      const plex = props.plex;
+      const showKey = item().showKey;
+      if (key.startsWith("plex|") && plex && showKey) return plexSeasonSource(plex, showKey);
+      const tmdbKey = props.tmdbApiKey!.trim();
+      const id = item().tmdbId!;
+      const list = credits()!.show!.seasons;
       return {
         library: false,
         seasons: async () => list,
-        episodes: (season) => tmdbSeason(id, season.number, key, props.language),
+        episodes: (season: SeasonInfo) => tmdbSeason(id, season.number, tmdbKey, props.language),
       };
-    }
-    return undefined;
-  };
+    }),
+  );
 
   /* The Plex clients of the screens, live: Play goes through one while it is there. */
   const clients = useEntities(() => props.screens.map((x) => x.plexClient).filter((id): id is string => !!id));
+  /* The TVs themselves, for which app each is running (Plex or Plezy). */
+  const tvs = useEntities(() => props.screens.map((x) => x.entity));
+  const screenEntity = (screen: Screen) => tvs().find((tv) => tv.id === screen.entity);
   const clientReady = (screen: Screen) => {
     const client = clients().find((c) => c.id === screen.plexClient);
     return !!client && client.state !== "unavailable" && client.state !== "unknown";
@@ -369,6 +386,48 @@ export function PlexDetail(props: {
         setStatus({ text: `${it.title} is playing on ${screen.label} (Plex).` });
       } catch (error) {
         setStatus({ text: errorMessage(error, `${screen.label} did not take it.`), error: true });
+      }
+      return;
+    }
+    /* Through the Plex server, when it can reach a Plex player on the TV —
+       the Plex app or Plezy, whichever the TV is running, by name. */
+    const plex = props.plex;
+    if (plex && it.ratingKey) {
+      const offset = it.progress && it.runtime ? it.progress * it.runtime * 60_000 : 0;
+      const tryServer = async () => {
+        const clients = await plexClients(plex.conn).catch(() => []);
+        const running = String(clients.length ? (screenEntity(screen)?.attributes?.app_id ?? "") : "");
+        const scored = clients
+          .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) + (running && /plezy/i.test(running) === /plezy/i.test(c.product) ? 0.5 : 0) }))
+          .filter((x) => x.score >= 1)
+          .sort((a, b) => b.score - a.score);
+        const client = scored[0]?.c;
+        if (!client) return false;
+        await plexPlayOn(plex.conn, plex.server, client.id, it.ratingKey!, offset);
+        setStatus({ text: `${it.title} is playing on ${screen.label} (${client.product || "Plex"}).` });
+        return true;
+      };
+      setStatus({ text: `Starting ${it.title} on ${screen.label}…` });
+      try {
+        if (await tryServer()) return;
+      } catch (error) {
+        setStatus({ text: errorMessage(error, "Plex could not start it."), error: true });
+      }
+      if (screen.via === "plex") {
+        setStatus({ text: `Open Plex or Plezy on ${screen.label} first, then press Play again.`, error: true });
+        return;
+      }
+      /* Not reachable yet: open the Plex app on the item, then — once the app
+         has told the server it is there — start it. */
+      const app = plexAppLink(it);
+      if (app) await openOn(screen, app, `${it.title} in Plex`, screen.via === "adb" ? "com.plexapp.android" : undefined);
+      for (let i = 0; i < 6; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        try {
+          if (await tryServer()) return;
+        } catch {
+          break;
+        }
       }
       return;
     }
