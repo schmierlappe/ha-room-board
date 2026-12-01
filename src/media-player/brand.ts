@@ -29,6 +29,7 @@ const BRANDS: [RegExp, Brand][] = [
       bg: "linear-gradient(160deg, #1a3a8f, #0b1440 70%)",
     },
   ],
+  [/youtube\s*music|com\.google\.android\.apps\.youtube\.music|ytmusic/i, { name: "YouTube Music", icon: "brand:youtubemusic", fg: "#ffffff", bg: "#ff0000" }],
   [/youtube/i, { name: "YouTube", icon: "brand:youtube", fg: "#ff0033", bg: "#ffffff" }],
   [/spotify/i, { name: "Spotify", icon: "brand:spotify", fg: "#1db954", bg: "#121212" }],
   [/apple\s*tv|com\.apple\.atve/i, { name: "Apple TV", icon: "brand:appletv", fg: "#ffffff", bg: "#0b0b0b" }],
@@ -44,13 +45,35 @@ const BRANDS: [RegExp, Brand][] = [
   [/\bsky\b|sky\s*(go|q|ticket)|\bwow\b/i, { name: "Sky", icon: "brand:sky", fg: "#ffffff", bg: "linear-gradient(150deg, #0072c9, #00287a)" }],
   [/paramount/i, { name: "Paramount+", icon: "brand:paramountplus", fg: "#ffffff", bg: "#0064ff" }],
   [/\bmax\b|hbo/i, { name: "Max", icon: "brand:max", fg: "#ffffff", bg: "#002be7" }],
+  /* The media servers and their players. */
+  [/jellyfin/i, { name: "Jellyfin", icon: "brand:jellyfin", fg: "#ffffff", bg: "linear-gradient(150deg, #aa5cc3, #00a4dc)" }],
+  [/\bemby/i, { name: "Emby", icon: "brand:emby", fg: "#ffffff", bg: "#52b54b" }],
+  [/\bkodi|xbmc/i, { name: "Kodi", icon: "brand:kodi", fg: "#ffffff", bg: "#17b2e7" }],
+  /* Music. */
+  [/tidal/i, { name: "TIDAL", icon: "brand:tidal", fg: "#ffffff", bg: "#000000" }],
+  [/apple\s*music|com\.apple\.android\.music/i, { name: "Apple Music", icon: "brand:applemusic", fg: "#ffffff", bg: "linear-gradient(160deg, #fb5c74, #fa233b)" }],
+  [/deezer/i, { name: "Deezer", icon: "brand:deezer", fg: "#ffffff", bg: "#a238ff" }],
+  [/soundcloud/i, { name: "SoundCloud", icon: "brand:soundcloud", fg: "#ffffff", bg: "#ff5500" }],
+  [/audible/i, { name: "Audible", icon: "brand:audible", fg: "#ffffff", bg: "#f8991c" }],
+  [/music_assistant|music\s*assistant/i, { name: "Music Assistant", icon: "mdi:music-circle", fg: "#ffffff", bg: "linear-gradient(150deg, #18bcf2, #0b6fa8)" }],
   [/crunchyroll/i, { name: "Crunchyroll", icon: "brand:crunchyroll", fg: "#ffffff", bg: "#ff5e00" }],
+  /* Last: a Sonos playing Spotify is Spotify. */
+  [/\bsonos/i, { name: "Sonos", icon: "brand:sonos", fg: "#ffffff", bg: "#000000" }],
 ];
 
 /** The app a player is showing, if it is one with a face here. */
 export function brandOf(player: EntityView | undefined): Brand | undefined {
   if (!player) return undefined;
-  const said = `${attr(player, "app_name", "")} ${attr(player, "app_id", "")} ${attr(player, "source", "")}`;
+  /* What it runs, then the integration behind it (a Jellyfin, Kodi or Sonos
+     player says so only there); a Plex player names its app in its name,
+     "Plex (Plezy - Fire TV)". */
+  const said = [
+    attr(player, "app_name", ""),
+    attr(player, "app_id", ""),
+    attr(player, "source", ""),
+    /^media_player\.plex_/.test(player.id) ? (player.friendlyName ?? "") : "",
+    player.platform ?? "",
+  ].join(" ");
   if (!said.trim()) return undefined;
   return BRANDS.find(([pattern]) => pattern.test(said))?.[1];
 }
