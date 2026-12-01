@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
-import { Icon, byDomain, useEntities, useService } from "@glasshome/widget-sdk";
+import { Icon, useEntities, useService } from "@glasshome/widget-sdk";
 import { artSrc } from "../artwork";
 import { errorMessage } from "../errors";
 import { mediaFromPlex, type Media } from "./plex";
@@ -404,14 +404,15 @@ export function PlexDetail(props: {
 
   /**
    * Play on a screen, in Plezy: the official Plex app for Android TV takes no
-   * remote commands (no "Advertise as player"), Plezy does. The TV is switched
-   * on, Plezy opened, Home Assistant's Plex integration made to look for it
-   * ("Scan clients"), and the item started on its player with
-   * media_player.play_media — resumed where it was left, a show at its next
-   * episode. Failing that, through the Plex server by the player's name.
+   * remote commands, Plezy takes a link — plezy://play?server=…&id=… opens
+   * the item and plays it, replacing whatever plays (a show at its next
+   * episode). Sent by adb (or Android TV Remote) after the TV is switched on.
+   * A phone, with only its Plex client, goes through Home Assistant's Plex
+   * integration or the Plex server.
    */
   const playOn = async (screen: Screen) => {
     const it = item();
+    if (!it.server || !it.ratingKey) return;
     /* A TV that is off is switched on first, and given a moment: a Harmony
        activity powers the TV and the receiver and sets the inputs. */
     if (screen.power && !tvOn(screen)) {
@@ -422,25 +423,10 @@ export function PlexDetail(props: {
       }
       await new Promise((r) => setTimeout(r, screen.power?.kind === "activity" ? 8000 : 4000));
     }
-    if (!it.server || !it.ratingKey) {
-      if (screen.via !== "plex") await launch(screen, PLEZY, "Plezy");
+    if (screen.via !== "plex") {
+      const link = `plezy://play?server=${encodeURIComponent(it.server)}&id=${encodeURIComponent(it.ratingKey)}${it.kind === "show" ? "&mode=next" : ""}`;
+      if (await openOn(screen, link, `${it.title} in Plezy`, PLEZY)) setStatus({ text: `${it.title} is starting on ${screen.label} (Plezy).` });
       return;
-    }
-    /* Plezy answers the integration's search for players only while it is
-       open, and the integration searches rarely. */
-    if (screen.plexClient && !clientReady(screen)) {
-      if (screen.via === "plex") {
-        setStatus({ text: `Open Plezy on ${screen.label} first, then press Play again.`, error: true });
-        return;
-      }
-      if (!(await launch(screen, PLEZY, "Plezy"))) return;
-      const scanners = (byDomain().button ?? []).filter((id) => /scan_clients$/.test(id));
-      setStatus({ text: `Waiting for Plezy on ${screen.label}…` });
-      for (let i = 0; i < 7 && !clientReady(screen); i++) {
-        await new Promise((r) => setTimeout(r, i ? 3000 : 2000));
-        if (scanners.length) await callService("button", "press", {}, { entity_id: scanners }).catch(() => undefined);
-        for (let j = 0; j < 6 && !clientReady(screen); j++) await new Promise((r) => setTimeout(r, 500));
-      }
     }
     if (screen.plexClient && clientReady(screen)) {
       const resume = it.kind === "show" || !!it.progress;
@@ -455,72 +441,46 @@ export function PlexDetail(props: {
           },
           { entity_id: screen.plexClient },
         );
-        setStatus({ text: `${it.title} is playing on ${screen.label} (Plezy).` });
+        setStatus({ text: `${it.title} is playing on ${screen.label}.` });
       } catch (error) {
         setStatus({ text: errorMessage(error, `${screen.label} did not take it.`), error: true });
       }
       return;
     }
-    /* Through the Plex server, when it lists Plezy on the TV as a player. */
+    /* Through the Plex server, when it lists the phone's player by name. */
     const plex = props.plex;
-    let why = screen.plexClient ? `Home Assistant did not find Plezy on ${screen.label}` : `Home Assistant has no Plezy player for ${screen.label}`;
     if (plex) {
-      if (!screen.plexClient && screen.via !== "plex") await launch(screen, PLEZY, "Plezy");
-      const offset = it.progress && it.runtime ? it.progress * it.runtime * 60_000 : 0;
-      for (let i = 0; i < 4; i++) {
-        try {
-          const listed = (await plexClients(plex.conn)).filter((c) => /plezy/i.test(`${c.product} ${c.name}`));
-          const client = listed
-            .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) }))
-            .filter((x) => x.score >= 1)
-            .sort((a, b) => b.score - a.score)[0]?.c;
-          if (client) {
-            await plexPlayOn(plex.conn, plex.server, client.id, it.ratingKey, offset);
-            setStatus({ text: `${it.title} is playing on ${screen.label} (Plezy).` });
-            return;
-          }
-        } catch (error) {
-          why = errorMessage(error, why);
-          break;
+      try {
+        const offset = it.progress && it.runtime ? it.progress * it.runtime * 60_000 : 0;
+        const client = (await plexClients(plex.conn))
+          .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) }))
+          .filter((x) => x.score >= 1)
+          .sort((a, b) => b.score - a.score)[0]?.c;
+        if (client) {
+          await plexPlayOn(plex.conn, plex.server, client.id, it.ratingKey, offset);
+          setStatus({ text: `${it.title} is playing on ${screen.label} (${client.product || "Plex"}).` });
+          return;
         }
-        await new Promise((r) => setTimeout(r, 3000));
+      } catch {
+        /* Said below. */
       }
     }
-    setStatus({ text: `Plezy is open on ${screen.label}, but the film could not be started: ${why}.`, error: true });
-  };
-
-  /** Opens an app on a television by its package: adb's monkey, or Android TV Remote's activity. */
-  const launch = async (screen: Screen, app: string, name: string) => {
-    setStatus({ text: `Opening ${name} on ${screen.label}…` });
-    try {
-      const adb = screen.via === "adb" ? screen.entity : screen.adb;
-      if (adb) {
-        await callService("media_player", "turn_on", {}, { entity_id: adb }).catch(() => undefined);
-        await callService("androidtv", "adb_command", { command: `monkey -p ${app} 1` }, { entity_id: adb });
-      } else if (screen.via === "remote") {
-        await callService("remote", "turn_on", { activity: app }, { entity_id: screen.entity });
-      } else {
-        throw new Error(`Open ${name} on ${screen.label} first.`);
-      }
-      return true;
-    } catch (error) {
-      setStatus({ text: errorMessage(error, `${name} did not open on ${screen.label}.`), error: true });
-      return false;
-    }
+    setStatus({ text: `Open Plezy on ${screen.label} first, then press Play again.`, error: true });
   };
 
   /** Hands a link to a television: adb's VIEW intent, or Android TV Remote's activity. */
   const openOn = async (screen: Screen, link: string, what: string, app?: string) => {
     setStatus({ text: `Starting ${what} on ${screen.label}…` });
     try {
-      if (screen.via === "adb") {
+      const adb = screen.via === "adb" ? screen.entity : screen.adb;
+      if (adb) {
         /* A sleeping Shield ignores the intent; woken first, it takes it. */
-        await callService("media_player", "turn_on", {}, { entity_id: screen.entity }).catch(() => undefined);
+        await callService("media_player", "turn_on", {}, { entity_id: adb }).catch(() => undefined);
         await callService(
           "androidtv",
           "adb_command",
           { command: `am start -a android.intent.action.VIEW -d '${link.replaceAll("'", "")}'${app ? ` ${app}` : ""}` },
-          { entity_id: screen.entity },
+          { entity_id: adb },
         );
       } else if (screen.via === "remote") {
         await callService("remote", "turn_on", { activity: link }, { entity_id: screen.entity });
@@ -528,10 +488,13 @@ export function PlexDetail(props: {
         throw new Error(`${screen.label} can only be reached through Plex.`);
       }
       setStatus({ text: `${what[0]!.toUpperCase()}${what.slice(1)} sent to ${screen.label}.` });
+      return true;
     } catch (error) {
       setStatus({ text: errorMessage(error, `${screen.label} did not take it.`), error: true });
+      return false;
     }
   };
+
 
   let root: HTMLDivElement | undefined;
   /* Opened from further down the shelf, or another item from the row at the
