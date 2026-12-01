@@ -1,5 +1,5 @@
 import { appName } from "../media-player/app-icons";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { Icon, useService, type EntityView } from "@glasshome/widget-sdk";
 import { artSrc } from "../artwork";
 import { usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
@@ -58,6 +58,11 @@ export function MediaTile(props: {
     const id = attr<string>(player(), "media_content_id", "");
     return artSrc(id ? `${url}${url.includes("?") ? "&" : "?"}mp=${encodeURIComponent(id)}` : url, 480);
   });
+  /* The cover's shape once loaded: a poster or a wide picture is shown as a
+     card of its own shape rather than across the whole tile. */
+  const [shape, setShape] = createSignal<string | undefined>();
+  const [ratio, setRatio] = createSignal(1);
+  createEffect(on(artwork, () => setShape(undefined)));
   const [failed, setFailed] = createSignal<string | undefined>();
   const artworkOk = () => !!artwork() && failed() !== artwork();
   const artFailed = () => {
@@ -121,9 +126,45 @@ export function MediaTile(props: {
       alt=""
       decoding="async"
       style={p.style}
-      onLoad={(event) => markArtShape(event.currentTarget)}
+      onLoad={(event) => {
+        const img = event.currentTarget;
+        markArtShape(img);
+        setShape(img.dataset.shape);
+        if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight);
+        /* The card around a cover takes the cover's own shape. */
+        if (img.naturalWidth && img.naturalHeight) img.parentElement?.style.setProperty("--ar", `${img.naturalWidth} / ${img.naturalHeight}`);
+      }}
       onError={artFailed}
     />
+  );
+
+  /* The cover as a card of its own shape — a poster a poster, a sleeve a
+     square — rounded, with where it plays from as a badge on it. */
+  const badge = () => (
+    <Show when={brand()}>
+      {(b) => (
+        <span class="mp-src-badge" data-bare={b().icon.startsWith("wordmark:")} title={b().name}>
+          <Show when={!b().icon.startsWith("wordmark:")}>
+            <span class="mp-src-logo" style={brandStyle(b())}>
+              <Icon icon={b().icon} width={undefined} />
+            </span>
+          </Show>
+          <span class="mp-src-name">{b().name}</span>
+        </span>
+      )}
+    </Show>
+  );
+  const ArtCard = () => (
+    <div class="mp-artcard">
+      <Cover />
+      {badge()}
+    </div>
+  );
+  /* The same picture, blurred, as the light behind the whole card. */
+  const ambient = () => (
+    <Show when={artworkOk()}>
+      <div class="mp-ambient" aria-hidden="true" style={{ "background-image": `url("${artwork()}")` }} />
+    </Show>
   );
 
   /* ---------- the size, measured ---------- */
@@ -290,10 +331,30 @@ export function MediaTile(props: {
 
   /* ---------- the layouts ---------- */
 
+  /* The card's width on the big tile, for the words to stop short of it: as
+     tall as the room above the progress, its own shape, at most half the tile. */
+  const posterCardWidth = () => Math.min(size().w / 2, Math.max(0, size().h - 124) * ratio());
   const posterView = () => (
-    <div class="mp-poster">
+    <div
+      class="mp-poster"
+      data-stage={artworkOk() && (shape() === "tall" || shape() === "wide")}
+      style={{ "--mp-card-w": `${Math.round(posterCardWidth())}px` }}
+    >
       <Show when={artworkOk()} fallback={<Placeholder class="mp-poster-art mp-poster-art--empty" />}>
-        <Cover class="mp-poster-art" />
+        <Show
+          when={shape() === "tall" || shape() === "wide"}
+          fallback={
+            <>
+              <Cover class="mp-poster-art" />
+              <div class="mp-poster-badge">{badge()}</div>
+            </>
+          }
+        >
+          {ambient()}
+          <div class="mp-poster-stage">
+            <ArtCard />
+          </div>
+        </Show>
       </Show>
       <div class="mp-poster-shade" aria-hidden="true" />
       <div class="mp-poster-meta">
@@ -351,10 +412,11 @@ export function MediaTile(props: {
   );
 
   const bannerView = () => (
-    <div class="mp-banner">
+    <div class="mp-banner" data-card={artworkOk()}>
+      {ambient()}
       <div class="mp-banner-art" aria-hidden="true">
         <Show when={artworkOk()} fallback={<Placeholder class="mp-banner-empty" />}>
-          <Cover />
+          <ArtCard />
         </Show>
       </div>
       <div class="mp-banner-body">
@@ -370,10 +432,11 @@ export function MediaTile(props: {
   );
 
   const vbannerView = () => (
-    <div class="mp-vbanner">
+    <div class="mp-vbanner" data-card={artworkOk()}>
+      {ambient()}
       <div class="mp-vbanner-art" aria-hidden="true">
         <Show when={artworkOk()} fallback={<Placeholder class="mp-banner-empty" />}>
-          <Cover />
+          <ArtCard />
         </Show>
       </div>
       <div class="mp-vbanner-body">
