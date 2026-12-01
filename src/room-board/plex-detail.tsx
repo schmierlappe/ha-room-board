@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
-import { Icon, useEntities, useService } from "@glasshome/widget-sdk";
+import { Icon, byDomain, useEntities, useService } from "@glasshome/widget-sdk";
 import { artSrc } from "../artwork";
 import { errorMessage } from "../errors";
 import { mediaFromPlex, type Media } from "./plex";
@@ -407,6 +407,23 @@ export function PlexDetail(props: {
         return;
       }
       await new Promise((r) => setTimeout(r, screen.power?.kind === "activity" ? 8000 : 4000));
+    }
+    /* The Plex app answers Home Assistant's search for players only while it
+       is open, and the integration searches rarely: open the app, have the
+       integration scan ("Scan clients"), and wait for the player to turn up. */
+    if (screen.plexClient && !clientReady(screen) && screen.via !== "plex" && it.server && it.ratingKey) {
+      const scanners = (byDomain().button ?? []).filter((id) => /scan_clients$/.test(id));
+      if (scanners.length) {
+        const offset = it.progress && it.runtime ? it.progress * it.runtime * 60_000 : 0;
+        const app = plexAppLink(it, offset);
+        if (app) await openOn(screen, app, "Plex", screen.via === "adb" ? "com.plexapp.android" : undefined);
+        setStatus({ text: `Waiting for Plex on ${screen.label}…` });
+        for (let i = 0; i < 7 && !clientReady(screen); i++) {
+          await new Promise((r) => setTimeout(r, i ? 3000 : 2000));
+          await callService("button", "press", {}, { entity_id: scanners }).catch(() => undefined);
+          for (let j = 0; j < 6 && !clientReady(screen); j++) await new Promise((r) => setTimeout(r, 500));
+        }
+      }
     }
     if (screen.plexClient && clientReady(screen) && it.server && it.ratingKey) {
       const resume = it.kind === "show" || !!it.progress;
