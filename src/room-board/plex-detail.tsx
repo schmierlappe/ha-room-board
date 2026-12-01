@@ -29,6 +29,10 @@ export type Screen = {
   /** How the TV is switched on: a Harmony activity on its hub, or its ADB
    *  player woken (media_player.turn_on). */
   power?: { kind: "activity"; hub: string; activity: string } | { kind: "player"; entity: string };
+  /** An androidtv (adb) player on the same TV, for a screen reached by
+   *  Android TV Remote: apps are opened through it, since Android TV Remote
+   *  opens only Play Store apps. */
+  adb?: string;
 };
 
 type Person = { name: string; role: string; photo?: string };
@@ -489,9 +493,10 @@ export function PlexDetail(props: {
   const launch = async (screen: Screen, app: string, name: string) => {
     setStatus({ text: `Opening ${name} on ${screen.label}…` });
     try {
-      if (screen.via === "adb") {
-        await callService("media_player", "turn_on", {}, { entity_id: screen.entity }).catch(() => undefined);
-        await callService("androidtv", "adb_command", { command: `monkey -p ${app} 1` }, { entity_id: screen.entity });
+      const adb = screen.via === "adb" ? screen.entity : screen.adb;
+      if (adb) {
+        await callService("media_player", "turn_on", {}, { entity_id: adb }).catch(() => undefined);
+        await callService("androidtv", "adb_command", { command: `monkey -p ${app} 1` }, { entity_id: adb });
       } else if (screen.via === "remote") {
         await callService("remote", "turn_on", { activity: app }, { entity_id: screen.entity });
       } else {
