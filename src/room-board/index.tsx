@@ -858,7 +858,7 @@ function RoomBoard(props: { config: Config }) {
       const remote = profile?.kind === "remote" ? profile.entity?.[0] : undefined;
       if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote") {
         const label = profile.label || remote;
-        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, remote), power: powerOf(profile, label, remote) }];
+        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, remote), power: powerOf(profile, label, remote), adb: (profile.forPlayers ?? []).find((id: unknown) => typeof id === "string" && haStore.entityRegistry[id]?.platform === "androidtv") }];
       }
       return [];
     });
