@@ -31,6 +31,16 @@ import {
   siTwitch,
   siYoutube,
   siZdf,
+  siJellyfin,
+  siEmby,
+  siKodi,
+  siTidal,
+  siApplemusic,
+  siDeezer,
+  siSoundcloud,
+  siSonos,
+  siAudible,
+  siYoutubemusic,
 } from "simple-icons";
 
 export const BRAND_PATHS: Record<string, string> = {
@@ -57,4 +67,14 @@ export const BRAND_PATHS: Record<string, string> = {
   twitch: siTwitch.path,
   youtube: siYoutube.path,
   zdf: siZdf.path,
+  jellyfin: siJellyfin.path,
+  emby: siEmby.path,
+  kodi: siKodi.path,
+  tidal: siTidal.path,
+  applemusic: siApplemusic.path,
+  deezer: siDeezer.path,
+  soundcloud: siSoundcloud.path,
+  sonos: siSonos.path,
+  audible: siAudible.path,
+  youtubemusic: siYoutubemusic.path,
 };

@@ -5640,3 +5640,108 @@
 .mp-speaker-icon[data-bare="true"] > .mp-picon { width: 100%; height: 100%; }
 .mp-fav-bare { color: var(--brand-fg) !important; }
 .mp-fav-bare > svg { width: 70% !important; height: 70% !important; }
+
+/* ---------- Artwork: posters, frames, the source badge ---------- */
+
+/* The light from the picture, a little stronger. */
+.mp-snow-bg { opacity: 0.3; }
+
+/* Every cover: rounder, a hairline edge, a deeper shadow. */
+.mp-snow-frame {
+  border-radius: 0.95rem;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    0 34px 70px -28px rgb(0 0 0 / 0.85),
+    0 10px 24px -14px rgb(0 0 0 / 0.5);
+}
+
+/* A poster is drawn as one: 2:3, filling its frame, as tall as the stage
+   allows — not a square with blurred bands either side. */
+.mp-snow-row { --ch: min(100cqh - 2.6rem, 30rem); }
+.mp-snow-main:has(> .mp-snow-frame[data-shape="tall"]) { width: auto; }
+.mp-snow-frame[data-shape="tall"] {
+  width: calc(var(--ch) * 2 / 3);
+  height: var(--ch);
+}
+.mp-art-frame[data-shape="tall"]::before { display: none; }
+.mp-art-frame[data-shape="tall"] > img[data-shape="tall"] {
+  object-fit: cover;
+  filter: none;
+}
+
+/* The phone: a poster instead of the disc, the ring and its time gone (the
+   progress is the line beneath it). */
+.mp-pnow-disc[data-shape="tall"] {
+  width: min(15.5rem, (100cqh - 0.4rem) * 2 / 3, 72cqw);
+  aspect-ratio: 2 / 3;
+  border-radius: 1rem;
+  background: none;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    0 30px 60px -26px rgb(0 0 0 / 0.85);
+}
+.mp-pnow-disc[data-shape="tall"] > .mp-pnow-ring,
+.mp-pnow-disc[data-shape="tall"] > .mp-pnow-time { display: none; }
+.mp-pnow-disc[data-shape="tall"] > .mp-pnow-frame {
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: none;
+}
+.mp-pnow > .mp-snow-seek { margin: 0.35rem 0 0.1rem; }
+
+/* Where it plays from: the app's tile and its name, on glass, on the cover. */
+.mp-src-badge {
+  position: absolute;
+  z-index: 3;
+  top: 0.6rem;
+  left: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: calc(100% - 1.2rem);
+  padding: 0.2rem 0.65rem 0.2rem 0.22rem;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  background: rgb(12 14 22 / 0.58);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.12),
+    0 6px 18px -8px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+.mp-src-badge[data-bare="true"] { padding-left: 0.65rem; }
+.mp-src-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  color: var(--brand-fg);
+  background: var(--brand-bg);
+}
+.mp-src-logo > * { width: 60%; height: 60%; }
+
+/* On the phone's disc the badge sits over the top of the ring, centred;
+   on its poster, in the corner like the tablet's. */
+.mp-pnow-disc > .mp-src-badge {
+  top: -0.35rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.mp-pnow-disc[data-shape="tall"] > .mp-src-badge {
+  top: 0.6rem;
+  left: 0.6rem;
+  transform: none;
+}
+
+/* A bigger tablet or desktop: a slightly bigger badge. */
+@container (min-height: 26rem) {
+  .mp-snow-frame .mp-src-badge { top: 0.8rem; left: 0.8rem; font-size: 0.78rem; }
+  .mp-snow-frame .mp-src-logo { width: 1.55rem; height: 1.55rem; }
+}

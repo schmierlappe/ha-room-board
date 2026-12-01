@@ -14,7 +14,7 @@ import { SubSheet } from "./subsheet";
 import { StableImg, holdLast } from "./stable-img";
 import { LyricsView, fetchLyrics, type Lyrics } from "./lyrics";
 import { picon } from "./picons";
-import { brandStyle, placeholderBrand } from "./brand";
+import { brandOf, brandStyle, placeholderBrand } from "./brand";
 import { keyStep } from "../keys";
 import { errorMessage } from "../errors";
 
@@ -174,6 +174,35 @@ export function NowPlaying(props: {
     noteImageFailure(art());
     setArtFailed(art());
   };
+
+  /* The cover's shape once loaded: a film's or a show's poster is drawn as a
+     poster — 2:3, whole, filling its frame — not squeezed into the square a
+     record sleeve gets, nor cut into the phone's disc. */
+  const [artShape, setArtShape] = createSignal<string | undefined>();
+  createEffect(on(art, () => setArtShape(undefined)));
+  const artLoaded = (img: HTMLImageElement) => {
+    markArtShape(img);
+    setArtShape(img.dataset.shape);
+  };
+  const poster = () => artOk() && artShape() === "tall";
+
+  /* Where it comes from — Plex, Jellyfin, Netflix, Spotify… — as a small
+     badge on the cover: the app's own tile and its name. */
+  const brand = createMemo(() => brandOf(props.player()));
+  const sourceBadge = () => (
+    <Show when={artOk() && brand()}>
+      {(b) => (
+        <span class="mp-src-badge" data-bare={b().icon.startsWith("wordmark:")}>
+          <Show when={!b().icon.startsWith("wordmark:")}>
+            <span class="mp-src-logo" style={brandStyle(b())}>
+              <Icon icon={b().icon} width={undefined} />
+            </span>
+          </Show>
+          {b().name}
+        </span>
+      )}
+    </Show>
+  );
 
   /* What played before this, remembered as the track changes: the queue
      often knows only the next item, and the cover on the left wants the one
@@ -437,6 +466,36 @@ export function NowPlaying(props: {
     };
   };
 
+  /* The progress as a line with its times beneath: the tablet's, and the
+     phone's under a poster, which has no ring. */
+  const seekBar = () => (
+        <div class="mp-snow-seek" style={{ "--p": `${ringPct()}%` }}>
+          <input
+            class="mp-snow-range"
+            type="range"
+            min={0}
+            max={100}
+            step={0.1}
+            value={ringPct()}
+            aria-label="Seek"
+            disabled={!can(FEATURE.SEEK)}
+            onInput={(event) => setSeekLive(Number(event.currentTarget.value))}
+            onChange={(event) => {
+              seekTo(Number(event.currentTarget.value));
+              setTimeout(() => setSeekLive(undefined), 800);
+            }}
+          />
+          <div class="mp-snow-times">
+            <span>
+              {formatTime(
+                seekLive() !== undefined ? (seekLive()! / 100) * (duration() ?? 0) : position(),
+              )}
+            </span>
+            <span>{formatTime(duration())}</span>
+          </div>
+        </div>
+  );
+
   const phoneView = () => (
     <>
     <div
@@ -474,9 +533,15 @@ export function NowPlaying(props: {
         <div
           ref={disc}
           class="mp-pnow-disc"
-          data-seek={!!duration() && can(FEATURE.SEEK)}
+          data-seek={!!duration() && can(FEATURE.SEEK) && !poster()}
+          data-shape={poster() ? "tall" : undefined}
           onPointerDown={(event) => {
             if (!disc) return;
+            /* A poster has no ring: the whole of it swipes. */
+            if (poster()) {
+              swipeStart(event, disc.getBoundingClientRect().width);
+              return;
+            }
             /* Only the ring seeks: a tap on the cover is not a seek. */
             const box = disc.getBoundingClientRect();
             const r = Math.hypot(
@@ -567,11 +632,12 @@ export function NowPlaying(props: {
               <StableImg
                 class="mp-pnow-art"
                 src={art()}
-                onLoad={markArtShape}
+                onLoad={artLoaded}
                 onError={artFailedToLoad}
               />
             </Show>
           </div>
+          {sourceBadge()}
 
           <Show when={duration()}>
             <span class="mp-pnow-time">
@@ -582,6 +648,8 @@ export function NowPlaying(props: {
           </Show>
         </div>
       </div>
+
+      <Show when={poster() && duration()}>{seekBar()}</Show>
 
       <div class="mp-pnow-transport">
         {/* The queue where shuffle was, for a player that has one; a player
@@ -800,8 +868,9 @@ export function NowPlaying(props: {
           <Show when={mass()}>{side(shownPrev, "prev")}</Show>
 
           <div class="mp-snow-main" style={mainStyle()}>
-            <span class="mp-snow-by mp-truncate">{heroSub() || appName() || source()}</span>
-            <div class="mp-art-frame mp-snow-frame" style={{ "--art": `url("${shownArt()}")` }}>
+            <span class="mp-snow-by mp-truncate">{heroSub() || (artOk() && brand() ? "" : appName() || source())}</span>
+            <div class="mp-art-frame mp-snow-frame" data-shape={poster() ? "tall" : undefined} style={{ "--art": `url("${shownArt()}")` }}>
+              {sourceBadge()}
               <Show
                 when={artOk()}
                 fallback={
@@ -832,7 +901,7 @@ export function NowPlaying(props: {
                 <StableImg
                   class="mp-snow-art"
                   src={shownArt()}
-                  onLoad={markArtShape}
+                  onLoad={artLoaded}
                   onError={artFailedToLoad}
                 />
               </Show>
@@ -935,33 +1004,7 @@ export function NowPlaying(props: {
         </div>
       </div>
 
-      <Show when={duration()}>
-        <div class="mp-snow-seek" style={{ "--p": `${ringPct()}%` }}>
-          <input
-            class="mp-snow-range"
-            type="range"
-            min={0}
-            max={100}
-            step={0.1}
-            value={ringPct()}
-            aria-label="Seek"
-            disabled={!can(FEATURE.SEEK)}
-            onInput={(event) => setSeekLive(Number(event.currentTarget.value))}
-            onChange={(event) => {
-              seekTo(Number(event.currentTarget.value));
-              setTimeout(() => setSeekLive(undefined), 800);
-            }}
-          />
-          <div class="mp-snow-times">
-            <span>
-              {formatTime(
-                seekLive() !== undefined ? (seekLive()! / 100) * (duration() ?? 0) : position(),
-              )}
-            </span>
-            <span>{formatTime(duration())}</span>
-          </div>
-        </div>
-      </Show>
+      <Show when={duration()}>{seekBar()}</Show>
 
       {/* A Music Assistant player's source is always Music Assistant. */}
       <Show when={props.showSource !== false && !isMusicAssistant(props.player())}>
