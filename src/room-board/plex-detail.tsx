@@ -243,9 +243,15 @@ export function PlexDetail(props: {
     return { ...full, id: own.id, flag: own.flag, added: own.added ?? full.added, trailer: own.trailer, poster: own.poster ?? full.poster, fanart: own.fanart ?? full.fanart };
   };
 
+  /* The item's id as a memo: it tells only when the id itself changes. Read
+     straight from props, an effect ran on every update of the shelf — every
+     state change in the room — and each run scrolled the page to the top
+     and loaded the item's details and cast again. */
+  const itemId = createMemo(() => props.item.id);
+
   createEffect(
     on(
-      () => props.item.id,
+      itemId,
       () => {
         setCredits(undefined);
         setFromPlex(undefined);
@@ -524,7 +530,7 @@ export function PlexDetail(props: {
   let root: HTMLDivElement | undefined;
   /* Opened from further down the shelf, or another item from the row at the
      foot: the page starts at its top. */
-  createEffect(on(() => props.item.id, () => queueMicrotask(() => root?.closest(".rb-sheet-body")?.scrollTo({ top: 0 }))));
+  createEffect(on(itemId, () => queueMicrotask(() => root?.closest(".rb-sheet-body")?.scrollTo({ top: 0 }))));
 
   return (
     <div class="rb-px" ref={root}>
