@@ -839,10 +839,10 @@ function RoomBoard(props: { config: Config }) {
   };
 
   const plexScreens = createMemo(() => {
-    /* The official Plex apps only: Plezy reports nothing to the server, and
-       Plexamp (music) and Plex Web are no TV to start a film on. */
+    /* Plezy's players only: Watch on TV starts films in Plezy, since the
+       official Plex app for Android TV takes no remote commands. */
     const clients = plexPlayers().filter(
-      (c) => !c.id.startsWith("media_player.plex_session_") && !/plezy|plexamp|plex_web|client_service/i.test(`${c.id} ${c.friendlyName ?? ""}`),
+      (c) => !c.id.startsWith("media_player.plex_session_") && /plezy/i.test(`${c.id} ${c.friendlyName ?? ""}`),
     );
     const used = new Set<string>();
     const pair = (label: string, entity: string) => {
@@ -853,12 +853,12 @@ function RoomBoard(props: { config: Config }) {
     const screens = (props.config.remoteProfiles ?? []).flatMap((profile: any): Screen[] => {
       if (profile?.kind === "adb" && profile.player?.[0]) {
         const label = profile.label || profile.player[0];
-        return [{ label, entity: profile.player[0], via: "adb" as const, plexClient: pair(label, profile.player[0]), power: powerOf(profile, label, profile.player[0]) }];
+        return [{ label, entity: profile.player[0], via: "adb" as const, plexClient: pair(`${label} ${[...profile.player, ...(profile.forPlayers ?? [])].join(" ")}`, profile.player[0]), power: powerOf(profile, label, profile.player[0]) }];
       }
       const remote = profile?.kind === "remote" ? profile.entity?.[0] : undefined;
       if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote") {
         const label = profile.label || remote;
-        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(label, remote), power: powerOf(profile, label, remote) }];
+        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, remote), power: powerOf(profile, label, remote) }];
       }
       return [];
     });
