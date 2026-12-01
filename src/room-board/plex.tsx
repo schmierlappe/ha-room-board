@@ -427,6 +427,8 @@ function Library(props: { link: PlexLink; section: PlexSection; onPick: (item: M
   const [error, setError] = createSignal("");
   let timer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(timer));
+  /* Only a different library reloads the grid, not every update around it. */
+  const sectionKey = createMemo(() => props.section.key);
 
   const load = async (start: number) => {
     const key = props.section.key;
@@ -445,7 +447,7 @@ function Library(props: { link: PlexLink; section: PlexSection; onPick: (item: M
     }
   };
   createEffect(
-    on([() => props.section.key, query], () => {
+    on([sectionKey, query], () => {
       setItems([]);
       void load(0);
     }),
