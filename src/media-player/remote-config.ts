@@ -73,6 +73,14 @@ export const remoteProfilesField = () =>
             description:
               "Optional, per profile. Its activities become the power menu for this room.",
           }),
+          tvActivity: field.text({
+            title: "Activity that turns this TV on",
+            description:
+              "Optional. The Harmony activity \"TV on\" starts for this device (e.g. NvidaShield). " +
+              "Empty: the activity named like the device; without a hub, the device's ADB player " +
+              "is switched on.",
+            default: "",
+          }),
           preset: field.choice(
             ["androidtv", "firetv", "appletv", "harmony", "vuplus", "custom"],
             {
