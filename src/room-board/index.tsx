@@ -63,7 +63,7 @@ import type { Screen } from "./plex-detail";
 import { OpeningsCard, OpeningsPanel, openingsOf } from "./openings";
 import { MiniPlayer, artworkOf, isPlaying, pickPlayer } from "./media";
 import { MediaTile } from "./media-tile";
-import { playerByName, plexClientFor, plexSessionNote, runsPlex, setPlexSessionNote, setPlexSessions, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
+import { nameScore, playerByName, plexClientFor, plexSessionNote, runsPlex, setPlexSessionNote, setPlexSessions, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
 import { sessionPlayer } from "../media-player/plex-sessions";
 import { plexSessions } from "./plex-api";
 import { PeoplePanel, PersonRow, usePeople, useZones } from "./people";
@@ -801,6 +801,43 @@ function RoomBoard(props: { config: Config }) {
   /* The televisions a film can be started on: the remote tab's Android
      devices — adb players, and Android TV Remote entities (an Apple TV's
      remote opens no links). */
+  /* The Harmony hubs of the remote profiles, for their activity lists. */
+  const powerHubs = useEntities(() =>
+    (props.config.remoteProfiles ?? []).map((p: any) => p?.activityHub?.[0]).filter((id: unknown): id is string => typeof id === "string" && !!id),
+  );
+  /**
+   * How a profile's TV is switched on: its Harmony activity — the one set as
+   * tvActivity, else the one named like the device ("NvidaShield" for a
+   * Shield, "Fire TV sehen" for a Fire TV) — or, with no hub, its ADB player
+   * woken (an androidtv media player of the profile).
+   */
+  const powerOf = (profile: any, label: string, entity: string): Screen["power"] => {
+    const hub = profile?.activityHub?.[0];
+    if (hub) {
+      const list = powerHubs().find((h) => h.id === hub)?.attributes?.activity_list;
+      const activities: string[] = Array.isArray(list) ? list : [];
+      const chosen = String(profile?.tvActivity ?? "").trim();
+      const activity =
+        (chosen && activities.find((a) => a.toLowerCase() === chosen.toLowerCase())) ||
+        chosen ||
+        [...activities]
+          .map((a) => {
+            /* Words, and the profile's name inside the activity's with the
+               spaces gone: "Shield" in "NvidaShield", "Fire TV" in "Fire TV sehen". */
+            const squashed = a.toLowerCase().replace(/[^a-z0-9]/g, "");
+            const name = label.toLowerCase().replace(/[^a-z0-9]/g, "");
+            const inside = name.length >= 4 && squashed.includes(name) ? 2 : 0;
+            return { a, score: inside + nameScore(`${label} ${entity} ${(profile?.player ?? []).join(" ")}`, a) };
+          })
+          .filter((x) => x.score >= 1)
+          .sort((x, y) => y.score - x.score)[0]?.a;
+      if (activity) return { kind: "activity", hub, activity };
+    }
+    const players = [...(profile?.player ?? []), ...(profile?.forPlayers ?? [])].filter((id: unknown): id is string => typeof id === "string");
+    const adb = players.find((id) => haStore.entityRegistry[id]?.platform === "androidtv");
+    return adb ? { kind: "player", entity: adb } : undefined;
+  };
+
   const plexScreens = createMemo(() => {
     /* The official Plex apps only: Plezy reports nothing to the server, and
        Plexamp (music) and Plex Web are no TV to start a film on. */
@@ -816,12 +853,12 @@ function RoomBoard(props: { config: Config }) {
     const screens = (props.config.remoteProfiles ?? []).flatMap((profile: any): Screen[] => {
       if (profile?.kind === "adb" && profile.player?.[0]) {
         const label = profile.label || profile.player[0];
-        return [{ label, entity: profile.player[0], via: "adb" as const, plexClient: pair(label, profile.player[0]) }];
+        return [{ label, entity: profile.player[0], via: "adb" as const, plexClient: pair(label, profile.player[0]), power: powerOf(profile, label, profile.player[0]) }];
       }
       const remote = profile?.kind === "remote" ? profile.entity?.[0] : undefined;
       if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote") {
         const label = profile.label || remote;
-        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(label, remote) }];
+        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(label, remote), power: powerOf(profile, label, remote) }];
       }
       return [];
     });

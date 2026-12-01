@@ -26,6 +26,9 @@ export type Screen = {
   /** The Plex app's or Plezy's player on the same device (Plex integration):
    *  Play goes through it while it is there, which is Plex's own way in. */
   plexClient?: string;
+  /** How the TV is switched on: a Harmony activity on its hub, or its ADB
+   *  player woken (media_player.turn_on). */
+  power?: { kind: "activity"; hub: string; activity: string } | { kind: "player"; entity: string };
 };
 
 type Person = { name: string; role: string; photo?: string };
@@ -352,8 +355,48 @@ export function PlexDetail(props: {
    * link, by adb or Android TV Remote; a screen that is only a Plex client
    * says to open the app first.
    */
+  /* What switches each TV on, live: the Harmony hubs and the ADB players. */
+  const powerEntities = useEntities(() =>
+    props.screens.flatMap((x) => (x.power ? [x.power.kind === "activity" ? x.power.hub : x.power.entity] : [])),
+  );
+  /** Is the TV on: its activity running on the hub, or its player awake. */
+  const tvOn = (screen: Screen) => {
+    const power = screen.power;
+    if (!power) return true;
+    if (power.kind === "activity") {
+      const hub = powerEntities().find((e) => e.id === power.hub);
+      return String(hub?.attributes?.current_activity ?? "") === power.activity;
+    }
+    const state = powerEntities().find((e) => e.id === power.entity)?.state ?? "off";
+    return !["off", "standby", "unavailable", "unknown"].includes(state);
+  };
+  /** Switches the TV on: the hub's activity (TV, receiver, inputs), or the ADB player. */
+  const powerOn = async (screen: Screen) => {
+    const power = screen.power;
+    if (!power) return;
+    setStatus({ text: `Switching on ${screen.label}${power.kind === "activity" ? ` (${power.activity})` : ""}…` });
+    try {
+      if (power.kind === "activity") await callService("remote", "turn_on", { activity: power.activity }, { entity_id: power.hub });
+      else await callService("media_player", "turn_on", {}, { entity_id: power.entity });
+      setStatus({ text: `${screen.label} is on${power.kind === "activity" ? ` (${power.activity})` : ""}.` });
+    } catch (error) {
+      setStatus({ text: errorMessage(error, `${screen.label} did not switch on.`), error: true });
+      throw error;
+    }
+  };
+
   const playOn = async (screen: Screen) => {
     const it = item();
+    /* A TV that is off is switched on first, and given a moment: a Harmony
+       activity powers the TV and the receiver and sets the inputs. */
+    if (screen.power && !tvOn(screen)) {
+      try {
+        await powerOn(screen);
+      } catch {
+        return;
+      }
+      await new Promise((r) => setTimeout(r, screen.power?.kind === "activity" ? 8000 : 4000));
+    }
     if (screen.plexClient && clientReady(screen) && it.server && it.ratingKey) {
       const resume = it.kind === "show" || !!it.progress;
       setStatus({ text: `Starting ${it.title} on ${screen.label}…` });
@@ -561,6 +604,16 @@ export function PlexDetail(props: {
                         <small class="rb-px-client" data-ready={clientReady(screen)}>{clientReady(screen) ? "Plex ready" : "Plex closed"}</small>
                       </Show>
                     </span>
+                    <Show when={screen.power}>
+                      <Show
+                        when={!tvOn(screen)}
+                        fallback={<small class="rb-px-client" data-ready="true">On</small>}
+                      >
+                        <button class="rb-px-chip rb-px-chip--power" onClick={() => void powerOn(screen).catch(() => undefined)}>
+                          <Icon icon="mdi:power" width="16" />TV on
+                        </button>
+                      </Show>
+                    </Show>
                     <Show when={plexAppLink(item()) && (item().kind !== "show" || clientReady(screen))}>
                       <button class="rb-px-chip" onClick={() => void playOn(screen)}>
                         <Icon icon="mdi:play" width="16" />{item().progress || item().kind === "show" ? "Resume" : "Play"}
