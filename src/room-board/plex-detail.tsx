@@ -200,11 +200,16 @@ function openInPlex(item: Media): { href: string; app?: string } | undefined {
 }
 
 
-/** The link Plex's apps open an item's page on: plex://preplay, the item on its
- *  server. (plex://server://… opened the app but not the item.) */
-const plexAppLink = (item: Media) =>
+/**
+ * The Plex app's own link to start an item: plex://server://…/metadata/<key>
+ * with autoPlay=1 and the resume point. Plex's apps have changed what they
+ * accept more than once (a 2026 Android TV release opens to Home whatever it
+ * is given), so this is the fallback — playback through the server is the
+ * way that holds.
+ */
+const plexAppLink = (item: Media, offsetMs = 0) =>
   item.server && item.ratingKey
-    ? `plex://preplay/?metadataKey=${encodeURIComponent(`/library/metadata/${item.ratingKey}`)}&server=${item.server}`
+    ? `plex://server://${item.server}/com.plexapp.plugins.library/library/metadata/${item.ratingKey}?viewOffset=${Math.max(0, Math.round(offsetMs))}&autoPlay=1`
     : undefined;
 
 export function PlexDetail(props: {
@@ -421,9 +426,22 @@ export function PlexDetail(props: {
     const plex = props.plex;
     if (plex && it.ratingKey) {
       const offset = it.progress && it.runtime ? it.progress * it.runtime * 60_000 : 0;
+      /* Why the server could not start it, for the status line at the end. */
+      let why = "";
       const tryServer = async () => {
+        let listed: Awaited<ReturnType<typeof plexClients>>;
+        try {
+          listed = await plexClients(plex.conn);
+        } catch (error) {
+          const kind = (error as { kind?: string })?.kind;
+          why =
+            kind === "auth" || /\b40[13]\b/.test(String((error as Error)?.message))
+              ? "the Plex token cannot list the players — that needs the server owner's token"
+              : `the Plex server could not be asked for its players (${errorMessage(error, "no answer")})`;
+          return false;
+        }
         /* The official Plex app's player only — not Plezy, not Plexamp. */
-        const clients = (await plexClients(plex.conn).catch(() => [])).filter(
+        const clients = listed.filter(
           (c) => /plex/i.test(c.product) && !/plezy|plexamp/i.test(`${c.product} ${c.name}`),
         );
         const scored = clients
@@ -431,7 +449,10 @@ export function PlexDetail(props: {
           .filter((x) => x.score >= 1)
           .sort((a, b) => b.score - a.score);
         const client = scored[0]?.c;
-        if (!client) return false;
+        if (!client) {
+          why = `the Plex app on ${screen.label} is not listed as a player on the server${clients.length ? ` (it lists ${clients.map((c) => c.name).join(", ")})` : ""}`;
+          return false;
+        }
         await plexPlayOn(plex.conn, plex.server, client.id, it.ratingKey!, offset);
         setStatus({ text: `${it.title} is playing on ${screen.label} (${client.product || "Plex"}).` });
         return true;
@@ -448,16 +469,24 @@ export function PlexDetail(props: {
       }
       /* Not reachable yet: open the Plex app on the item, then — once the app
          has told the server it is there — start it. */
-      const app = plexAppLink(it);
+      const app = plexAppLink(it, offset);
       if (app) await openOn(screen, app, `${it.title} in Plex`, screen.via === "adb" ? "com.plexapp.android" : undefined);
-      for (let i = 0; i < 6; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
+      /* The Plex app takes a while to tell the server it is there. */
+      for (let i = 0; i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
         try {
           if (await tryServer()) return;
-        } catch {
+        } catch (error) {
+          why = errorMessage(error, "the player did not take it");
           break;
         }
       }
+      setStatus({
+        text:
+          `Plex is open on ${screen.label}, but the film could not be started: ${why || "no answer"}. ` +
+          "In the Plex app: Settings → Remote control → allow remote control / Advertise as player.",
+        error: true,
+      });
       return;
     }
     if (screen.via === "plex") {
@@ -600,8 +629,8 @@ export function PlexDetail(props: {
                     <span class="rb-px-screen-name">
                       <Icon icon={screen.via === "plex" ? "mdi:cellphone-play" : "mdi:television-play"} width="18" />
                       {screen.label}
-                      <Show when={screen.plexClient}>
-                        <small class="rb-px-client" data-ready={clientReady(screen)}>{clientReady(screen) ? "Plex ready" : "Plex closed"}</small>
+                      <Show when={screen.plexClient && clientReady(screen)}>
+                        <small class="rb-px-client" data-ready="true">Plex ready</small>
                       </Show>
                     </span>
                     <Show when={screen.power}>
