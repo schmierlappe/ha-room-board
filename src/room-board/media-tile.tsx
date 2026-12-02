@@ -454,7 +454,7 @@ export function MediaTile(props: {
   );
 
   const vbannerView = () => (
-    <div class="mp-vbanner">
+    <div class="mp-vbanner" data-art={artworkOk()}>
       <div class="mp-vbanner-art" aria-hidden="true">
         <Show when={artworkOk()} fallback={<Placeholder class="mp-banner-empty" />}>
           <Cover />
@@ -463,7 +463,7 @@ export function MediaTile(props: {
       <div class="mp-vbanner-body">
         <div class="mp-vbanner-titles">
           <Marquee class="mp-title" text={heading()} />
-          {subWithSource()}
+          <Marquee class="mp-sub" text={sub()} />
         </div>
         {keys({ key: "20", play: "22" }, "mp-vbanner-keys")}
         {tileNav(true)}
