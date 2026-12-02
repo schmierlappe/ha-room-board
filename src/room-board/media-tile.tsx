@@ -154,11 +154,33 @@ export function MediaTile(props: {
       )}
     </Show>
   );
-  const ArtCard = () => (
+  const ArtCard = (p: { badge?: boolean; progress?: boolean }) => (
     <div class="mp-artcard">
       <Cover />
-      {badge()}
+      <Show when={p.badge !== false}>{badge()}</Show>
+      {/* The progress as a hairline along the cover's foot. */}
+      <Show when={p.progress && props.showProgress !== false && duration() > 0}>
+        <span class="mp-artcard-progress" aria-hidden="true">
+          <i style={{ width: `${progressPct()}%` }} />
+        </span>
+      </Show>
     </div>
+  );
+  /* The line under the title with where it plays from: the app's tile, then
+     the artist (music) or the app's name alone when that is all there is. */
+  const subWithSource = () => (
+    <Show when={brand()} fallback={<Marquee class="mp-sub" text={sub()} />}>
+      {(b) => (
+        <span class="mp-sub mp-src-inline">
+          <span class="mp-src-tile" style={brandStyle(b())}>
+            <Show when={!b().icon.startsWith("wordmark:")} fallback={b().name.slice(0, 1)}>
+              <Icon icon={b().icon} width={undefined} />
+            </Show>
+          </span>
+          <span class="mp-truncate">{sub() && sub().toLowerCase() !== b().name.toLowerCase() ? sub() : b().name}</span>
+        </span>
+      )}
+    </Show>
   );
   /* The same picture, blurred, as the light behind the whole card. */
   const ambient = () => (
@@ -436,13 +458,13 @@ export function MediaTile(props: {
       {ambient()}
       <div class="mp-vbanner-art" aria-hidden="true">
         <Show when={artworkOk()} fallback={<Placeholder class="mp-banner-empty" />}>
-          <ArtCard />
+          <ArtCard badge={false} progress />
         </Show>
       </div>
       <div class="mp-vbanner-body">
         <div class="mp-vbanner-titles">
           <Marquee class="mp-title" text={heading()} />
-          <Marquee class="mp-sub" text={sub()} />
+          {subWithSource()}
         </div>
         {keys({ key: "20", play: "22" }, "mp-vbanner-keys")}
         {tileNav(true)}
@@ -580,7 +602,9 @@ export function MediaTile(props: {
     ];
     return ["mp-tile", "mp-tile--stack", ...shapes.filter(([on]) => on).map(([, name]) => `mp-tile--${name}`)].join(" ");
   };
-  const progressShown = () => props.showProgress !== false && (!tiny() || strip()) && !poster() && duration() > 0;
+  /* Not under a cover card that carries its own (the upright banner). */
+  const progressShown = () =>
+    props.showProgress !== false && (!tiny() || strip()) && !poster() && !(vbanner() && artworkOk()) && duration() > 0;
 
   return (
     <article class="rb-card rb-card--media rb-mtile" data-card="media" style={themeVars()} {...openable(props.onOpen, "Now playing")}>
