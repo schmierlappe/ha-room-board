@@ -434,11 +434,10 @@ export function MediaTile(props: {
   );
 
   const bannerView = () => (
-    <div class="mp-banner" data-card={artworkOk()}>
-      {ambient()}
+    <div class="mp-banner">
       <div class="mp-banner-art" aria-hidden="true">
         <Show when={artworkOk()} fallback={<Placeholder class="mp-banner-empty" />}>
-          <ArtCard />
+          <Cover />
         </Show>
       </div>
       <div class="mp-banner-body">

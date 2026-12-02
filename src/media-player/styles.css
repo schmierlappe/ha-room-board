@@ -5843,3 +5843,12 @@
   object-position: center 18%;
   padding: 0;
 }
+
+/* The wide card, as the widget draws it: the cover from the left edge,
+   fading into the card under the words — a film's poster too, filling the
+   cover's side from its top rather than standing small at the left. */
+.mp-banner-art > img[data-shape="tall"] {
+  object-fit: cover;
+  object-position: center 18%;
+  padding: 0;
+}
