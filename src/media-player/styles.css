@@ -5782,3 +5782,54 @@
 }
 .mp-poster-badge { position: absolute; top: 0.85rem; right: 1rem; pointer-events: none; }
 .mp-poster-badge > .mp-src-badge { position: static; max-width: none; }
+
+/* ---------- The upright card (phone, tablet): roomier, the source in words ---------- */
+.mp-vbanner[data-card="true"] > .mp-vbanner-art { padding: 0.65rem 0.65rem 0; margin-bottom: 0.35rem; }
+.mp-vbanner[data-card="true"] .mp-artcard { border-radius: 0.8rem; }
+.mp-vbanner[data-card="true"] > .mp-vbanner-body { gap: 0.4rem; padding: 0 0.6rem 0.6rem; }
+.mp-vbanner[data-card="true"] .mp-vbanner-titles { gap: 0.2rem; }
+.mp-tile--vbanner .mp-vbanner[data-card="true"] .mp-title { font-size: 1.02rem; }
+.mp-vbanner[data-card="true"] .mp-vbanner-keys { margin: 0; }
+
+/* The progress along the cover's foot. */
+.mp-artcard-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgb(255 255 255 / 0.22);
+}
+.mp-artcard-progress > i {
+  display: block;
+  height: 100%;
+  background: var(--mp-primary, #7c6cf0);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mp-primary, #7c6cf0) 70%, transparent);
+  transition: width 0.9s linear;
+}
+
+/* The app's tile before the line under the title. */
+.mp-src-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.mp-src-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 0.32rem;
+  color: var(--brand-fg);
+  background: var(--brand-bg);
+  font-size: 0.62rem;
+  font-weight: 800;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.mp-src-tile > * { width: 78%; height: 78%; }
+.mp-tile--vbanner .mp-src-inline { opacity: 1; }
+.mp-tile--vbanner .mp-src-inline > .mp-truncate { opacity: 0.68; }
