@@ -454,11 +454,10 @@ export function MediaTile(props: {
   );
 
   const vbannerView = () => (
-    <div class="mp-vbanner" data-card={artworkOk()}>
-      {ambient()}
+    <div class="mp-vbanner">
       <div class="mp-vbanner-art" aria-hidden="true">
         <Show when={artworkOk()} fallback={<Placeholder class="mp-banner-empty" />}>
-          <ArtCard badge={false} progress />
+          <Cover />
         </Show>
       </div>
       <div class="mp-vbanner-body">
@@ -602,9 +601,7 @@ export function MediaTile(props: {
     ];
     return ["mp-tile", "mp-tile--stack", ...shapes.filter(([on]) => on).map(([, name]) => `mp-tile--${name}`)].join(" ");
   };
-  /* Not under a cover card that carries its own (the upright banner). */
-  const progressShown = () =>
-    props.showProgress !== false && (!tiny() || strip()) && !poster() && !(vbanner() && artworkOk()) && duration() > 0;
+  const progressShown = () => props.showProgress !== false && (!tiny() || strip()) && !poster() && duration() > 0;
 
   return (
     <article class="rb-card rb-card--media rb-mtile" data-card="media" style={themeVars()} {...openable(props.onOpen, "Now playing")}>

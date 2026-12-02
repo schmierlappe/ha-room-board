@@ -5833,3 +5833,13 @@
 .mp-src-tile > * { width: 78%; height: 78%; }
 .mp-tile--vbanner .mp-src-inline { opacity: 1; }
 .mp-tile--vbanner .mp-src-inline > .mp-truncate { opacity: 0.68; }
+
+/* The upright card, as the GlassHome media widget draws it: the cover from
+   edge to edge at the top, fading into the card under the title — a film's
+   poster too, filling the width from its top rather than standing small in
+   the middle. */
+.mp-vbanner-art > img[data-shape="tall"] {
+  object-fit: cover;
+  object-position: center 18%;
+  padding: 0;
+}
