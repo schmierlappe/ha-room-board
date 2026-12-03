@@ -399,6 +399,9 @@ export function PlexDetail(props: {
   /* The screen chosen to watch on: as picked, else the first one that is
      on, else the first. Kept by its name, the screens being rebuilt. */
   const [chosenScreen, setChosenScreen] = createSignal<string>();
+  /* On the stage: the wide still on a TV, the poster on a phone. */
+  const stageArt = (screen: Screen) =>
+    screen.via === "plex" ? poster() ?? artSrc(item().fanart, 960) : artSrc(item().fanart, 960) ?? poster();
   const target = () =>
     props.screens.find((x) => x.label === chosenScreen()) ?? props.screens.find((x) => screenOn(x)) ?? props.screens[0];
 
@@ -610,63 +613,87 @@ export function PlexDetail(props: {
         </Show>
 
         <Show when={props.screens.length && (plexAppLink(item()) || trailer())}>
-          <section class="rb-px-section rb-px-watch">
-            <h4>Watch on</h4>
-            {/* Pick the screen, then one bar of what to do on it: a row of
-                buttons per screen wrapped into a wall of chips on a phone. */}
-            <div class="rb-px-targets" role="radiogroup" aria-label="Screen">
-              <For each={props.screens}>
-                {(screen) => (
-                  <button
-                    type="button"
-                    role="radio"
-                    class="rb-px-target"
-                    aria-checked={target() === screen}
-                    data-on={screenOn(screen)}
-                    onClick={() => setChosenScreen(screen.label)}
-                  >
-                    <span class="rb-px-target-icon">
-                      <Icon icon={screen.via === "plex" ? "mdi:cellphone-play" : "mdi:television-play"} width="18" />
-                    </span>
-                    <span class="rb-px-target-text">
-                      <b class="rb-truncate">{screen.label}</b>
-                      <small class="rb-truncate">{screenState(screen)}</small>
-                    </span>
-                  </button>
-                )}
-              </For>
-            </div>
-            <Show when={target()}>
-              {(screen) => (
-                <div class="rb-px-watch-bar">
-                  <Show when={item().server && item().ratingKey}>
-                    <button type="button" class="rb-px-cta" onClick={() => void playOn(screen())}>
-                      <Icon icon="mdi:play" width="22" />
-                      <span>
-                        {item().progress || item().kind === "show" ? "Resume" : "Play"}
-                        <small class="rb-truncate">on {screen().label}</small>
+          {/* A stage: the chosen screen drawn as a TV (or a phone) with the
+              film on it — lit, with its colours glowing round it, when the
+              TV is on; dark when it is off. Play is on the screen itself. */}
+          <Show when={target()}>
+            {(screen) => (
+              <section
+                class="rb-px-section rb-px-cast"
+                data-on={screenOn(screen())}
+                style={{ "--cast-art": stageArt(screen()) ? `url("${stageArt(screen())}")` : "none" }}
+              >
+                <div class="rb-px-cast-stage">
+                  <div class="rb-px-tv" data-kind={screen().via === "plex" ? "phone" : "tv"}>
+                    <div class="rb-px-tv-screen">
+                      <Show when={stageArt(screen())}>{(src) => <img class="rb-px-tv-art" src={src()} alt="" />}</Show>
+                      <span class="rb-px-tv-state">
+                        <i />
+                        {screenState(screen())}
                       </span>
-                    </button>
-                  </Show>
-                  <Show when={screen().power && !screenOn(screen())}>
-                    <button type="button" class="rb-px-ghost" onClick={() => void powerOn(screen()).catch(() => undefined)}>
-                      <Icon icon="mdi:power" width="18" />
-                      <span>Turn on</span>
-                    </button>
-                  </Show>
-                  <Show when={trailer() && screen().via !== "plex"}>
-                    <button type="button" class="rb-px-ghost" onClick={() => void openOn(screen(), trailer()!, "the trailer")}>
-                      <Icon icon="mdi:youtube" width="18" />
-                      <span>Trailer</span>
-                    </button>
-                  </Show>
+                      <Show when={item().server && item().ratingKey}>
+                        <button
+                          type="button"
+                          class="rb-px-tv-play"
+                          aria-label={`${item().progress || item().kind === "show" ? "Resume" : "Play"} on ${screen().label}`}
+                          onClick={() => void playOn(screen())}
+                        >
+                          <Icon icon="mdi:play" width="34" />
+                        </button>
+                      </Show>
+                      <div class="rb-px-tv-lower" data-error={!!status()?.error}>
+                        <b class="rb-truncate">{status()?.text ?? item().title}</b>
+                        <Show when={!status()}>
+                          <small class="rb-truncate">
+                            {item().server && item().ratingKey
+                              ? `${item().progress || item().kind === "show" ? "Resume" : "Play"} on ${screen().label}${screenOn(screen()) || !screen().power ? "" : " · switches it on"}`
+                              : screen().label}
+                          </small>
+                        </Show>
+                      </div>
+                    </div>
+                    <i class="rb-px-tv-stand" />
+                  </div>
                 </div>
-              )}
-            </Show>
-            <Show when={status()}>
-              <p class="rb-px-status" data-error={!!status()!.error}>{status()!.text}</p>
-            </Show>
-          </section>
+
+                <div class="rb-px-cast-side">
+                  <h4>Watch on</h4>
+                  <div class="rb-px-targets" role="radiogroup" aria-label="Screen">
+                    <For each={props.screens}>
+                      {(each) => (
+                        <button
+                          type="button"
+                          role="radio"
+                          class="rb-px-target"
+                          aria-checked={screen() === each}
+                          data-on={screenOn(each)}
+                          onClick={() => setChosenScreen(each.label)}
+                        >
+                          <Icon icon={each.via === "plex" ? "mdi:cellphone" : "mdi:television"} width="17" />
+                          <span class="rb-truncate">{each.label}</span>
+                          <i />
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                  <div class="rb-px-cast-keys">
+                    <Show when={screen().power && !screenOn(screen())}>
+                      <button type="button" class="rb-px-ghost" onClick={() => void powerOn(screen()).catch(() => undefined)}>
+                        <Icon icon="mdi:power" width="18" />
+                        <span>Turn on</span>
+                      </button>
+                    </Show>
+                    <Show when={trailer() && screen().via !== "plex"}>
+                      <button type="button" class="rb-px-ghost" onClick={() => void openOn(screen(), trailer()!, "the trailer")}>
+                        <Icon icon="mdi:youtube" width="18" />
+                        <span>Trailer on TV</span>
+                      </button>
+                    </Show>
+                  </div>
+                </div>
+              </section>
+            )}
+          </Show>
         </Show>
 
         <Show when={series()}>

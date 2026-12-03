@@ -17223,120 +17223,250 @@
 .rb-board .rb-rsum[data-layout="landscape"]:not([data-panel="true"]) .rb-rsum-leg[title="Way back"]:only-child { grid-column: auto; }
 .rb-rsum[data-layout="landscape"] .rb-rsum-titles { flex: none; }
 
-/* ---------- Plex detail: watch on a screen ---------- */
+/* ---------- Plex detail: watch on a screen, as a stage ---------- */
 
-.rb-px-watch { container: pxwatch / inline-size; gap: 0.75rem; }
-.rb-px-targets {
+/* The screen chosen, drawn: a TV on its stand (a phone for a phone) with
+   the film on it. On, it is lit and its colours glow round it the way an
+   ambient-light TV's do; off, it is dark glass. Play sits on the screen. */
+.rb-px-cast {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
-  gap: 0.5rem;
+  gap: 1.1rem;
+  max-width: 60rem;
+  padding: 1.1rem;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 1.4rem;
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgb(255 255 255 / 0.06), transparent 60%),
+    rgb(10 12 18 / 0.62);
 }
-.rb-px-target {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-  padding: 0.6rem 0.7rem;
-  border: 0;
-  border-radius: 0.95rem;
-  font: inherit;
-  text-align: left;
-  color: #fff;
-  background: rgb(255 255 255 / 0.06);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  cursor: pointer;
-  transition: background 0.2s ease, box-shadow 0.2s ease;
-}
-.rb-px-target:hover { background: rgb(255 255 255 / 0.1); }
-.rb-px-target[aria-checked="true"] {
-  background: color-mix(in srgb, var(--px-accent) 16%, transparent);
-  box-shadow: inset 0 0 0 1.5px var(--px-accent);
-}
-.rb-px-target-icon {
+
+.rb-px-cast-stage {
   position: relative;
   display: grid;
   place-items: center;
-  flex: none;
-  width: 2.2rem;
-  height: 2.2rem;
-  border-radius: 0.7rem;
-  color: rgb(255 255 255 / 0.85);
-  background: rgb(255 255 255 / 0.08);
+  aspect-ratio: 16 / 10.4;
+  min-width: 0;
 }
-.rb-px-target[aria-checked="true"] .rb-px-target-icon { color: #1a1200; background: var(--px-accent); }
-/* On: a green dot on the icon's corner. */
-.rb-px-target[data-on="true"] .rb-px-target-icon::after {
+/* The ambient light: the film's own colours, blurred out behind the TV. */
+.rb-px-cast-stage::before {
   content: "";
   position: absolute;
-  top: -0.15rem;
-  right: -0.15rem;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 0 2px rgb(14 16 22);
+  inset: 6% 4% 14%;
+  z-index: -1;
+  border-radius: 30%;
+  background: var(--cast-art) center / cover;
+  filter: blur(42px) saturate(1.7);
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.6s ease, transform 0.6s ease;
 }
-.rb-px-target-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-.rb-px-target-text > b { font-size: 0.88rem; font-weight: 650; }
-.rb-px-target-text > small { font-size: 0.7rem; color: rgb(255 255 255 / 0.55); }
-.rb-px-target[data-on="true"] .rb-px-target-text > small { color: #4ade80; }
+.rb-px-cast[data-on="true"] .rb-px-cast-stage::before { opacity: 0.75; transform: scale(1.05); }
 
-.rb-px-watch-bar { display: flex; align-items: stretch; gap: 0.5rem; }
-.rb-px-cta,
+.rb-px-tv {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.rb-px-tv-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  background: #050608;
+  /* The bezel: thin and black, a hairline of light round its edge. */
+  box-shadow:
+    0 0 0 5px #0b0c10,
+    0 0 0 6px rgb(255 255 255 / 0.12),
+    0 24px 50px -18px rgb(0 0 0 / 0.9);
+}
+.rb-px-tv-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.22) saturate(0.4);
+  transform: scale(1.04);
+  transition: filter 0.6s ease, transform 0.8s ease;
+}
+.rb-px-cast[data-on="true"] .rb-px-tv-art { filter: none; transform: none; }
+/* Glass: a soft reflection across the top, and the words kept legible. */
+.rb-px-tv-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, rgb(255 255 255 / 0.09) 0%, transparent 32%),
+    linear-gradient(to top, rgb(0 0 0 / 0.75), transparent 45%);
+}
+.rb-px-tv-stand {
+  width: 22%;
+  height: 0.55rem;
+  margin-top: 0.55rem;
+  border-radius: 0 0 0.5rem 0.5rem;
+  background: linear-gradient(#1b1d24, #0b0c10);
+  box-shadow: 0 10px 18px -6px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* A phone: upright, round-cornered, no stand. */
+.rb-px-tv[data-kind="phone"] { width: auto; height: 100%; justify-content: center; }
+.rb-px-tv[data-kind="phone"] .rb-px-tv-screen {
+  width: auto;
+  height: 96%;
+  aspect-ratio: 9 / 19;
+  border-radius: 1.6rem;
+  box-shadow:
+    0 0 0 5px #0b0c10,
+    0 0 0 6px rgb(255 255 255 / 0.14),
+    0 24px 50px -18px rgb(0 0 0 / 0.9);
+}
+.rb-px-tv[data-kind="phone"] .rb-px-tv-stand { display: none; }
+.rb-px-tv[data-kind="phone"] .rb-px-tv-lower { padding: 0 0.7rem 0.8rem; }
+
+.rb-px-tv-state {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem 0.22rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: rgb(255 255 255 / 0.85);
+  background: rgb(0 0 0 / 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.rb-px-tv-state > i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: rgb(255 255 255 / 0.35); }
+.rb-px-cast[data-on="true"] .rb-px-tv-state > i { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+.rb-px-tv-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  translate: -50% -58%;
+  border: 0;
+  border-radius: 50%;
+  color: #1a1200;
+  background: var(--px-accent);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--px-accent) 22%, transparent), 0 14px 30px -8px rgb(0 0 0 / 0.8);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.rb-px-tv-play > svg { margin-left: 0.2rem; }
+.rb-px-tv-play:hover { transform: scale(1.06); box-shadow: 0 0 0 12px color-mix(in srgb, var(--px-accent) 26%, transparent), 0 14px 30px -8px rgb(0 0 0 / 0.8); }
+.rb-px-tv-play:active { transform: scale(0.96); }
+/* A slow breath round Play while the TV waits. */
+.rb-px-cast[data-on="true"] .rb-px-tv-play { animation: rb-px-breathe 2.8s ease-in-out infinite; }
+@keyframes rb-px-breathe {
+  0%, 100% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--px-accent) 22%, transparent), 0 14px 30px -8px rgb(0 0 0 / 0.8); }
+  50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--px-accent) 10%, transparent), 0 14px 30px -8px rgb(0 0 0 / 0.8); }
+}
+@media (prefers-reduced-motion: reduce) { .rb-px-cast .rb-px-tv-play { animation: none; } }
+
+.rb-px-tv-lower {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0 0.9rem 0.75rem;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
+}
+.rb-px-tv-lower > b { font-size: 0.95rem; font-weight: 700; color: #fff; }
+.rb-px-tv-lower > small { font-size: 0.74rem; font-weight: 600; color: rgb(255 255 255 / 0.7); }
+.rb-px-tv-lower[data-error="true"] > b { color: #fca5a5; }
+
+.rb-px-cast-side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.rb-px-cast-side > h4 { margin: 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(255 255 255 / 0.55); }
+
+/* The screens as pills, the chosen one white. */
+.rb-px-targets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rb-px-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0.5rem 0.85rem 0.5rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: rgb(255 255 255 / 0.85);
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.rb-px-target:hover { background: rgb(255 255 255 / 0.14); }
+.rb-px-target > i { flex: none; width: 0.42rem; height: 0.42rem; border-radius: 50%; background: rgb(255 255 255 / 0.25); }
+.rb-px-target[data-on="true"] > i { background: #22c55e; }
+.rb-px-target[aria-checked="true"] { color: #0b0c10; background: #fff; box-shadow: 0 6px 18px -8px rgb(255 255 255 / 0.5); }
+
+.rb-px-cast-keys { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.rb-px-cast-keys:empty { display: none; }
 .rb-px-ghost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 3rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
   border: 0;
   border-radius: 999px;
   font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  transition: filter 0.2s ease, background 0.2s ease, transform 0.1s ease;
-}
-.rb-px-cta:active, .rb-px-ghost:active { transform: scale(0.98); }
-.rb-px-cta {
-  flex: 1;
-  min-width: 0;
-  padding: 0 1.3rem 0 1rem;
-  font-size: 0.95rem;
-  color: #1a1200;
-  background: var(--px-accent);
-  box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--px-accent) 80%, transparent);
-}
-.rb-px-cta:hover { filter: brightness(1.08); }
-.rb-px-cta > span { display: flex; align-items: baseline; gap: 0.35rem; min-width: 0; }
-.rb-px-cta small { font-size: 0.8rem; font-weight: 600; opacity: 0.7; }
-.rb-px-ghost {
-  flex: none;
-  padding: 0 1.05rem;
   font-size: 0.85rem;
+  font-weight: 700;
   color: #fff;
   background: rgb(255 255 255 / 0.1);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.1s ease;
 }
 .rb-px-ghost:hover { background: rgb(255 255 255 / 0.16); }
+.rb-px-ghost:active { transform: scale(0.98); }
 
-/* A phone: the screens as one row to swipe, Play the whole width, the
-   others beside each other under it. */
-@container pxwatch (max-width: 30rem) {
+/* Wide: the stage on the left, the screens and the keys beside it. */
+.rb-px-cast { box-sizing: border-box; width: 100%; grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "side"; }
+.rb-px-cast-stage { grid-area: stage; }
+.rb-px-cast-side { grid-area: side; }
+@media (min-width: 760px) {
+  .rb-px-cast { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-areas: "stage side"; align-items: center; padding: 1.4rem; gap: 1.6rem; }
+}
+
+/* A phone: the screens a row to swipe, the keys sharing the width. */
+@media (max-width: 759px) {
   .rb-px-targets {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(8.6rem, 46%);
+    flex-wrap: nowrap;
     overflow-x: auto;
-    scroll-snap-type: x mandatory;
+    margin: 0 -1.1rem;
+    padding: 0.1rem 1.1rem;
     scrollbar-width: none;
-    margin: 0 -1rem;
-    padding: 0.15rem 1rem;
-    scroll-padding: 0 1rem;
   }
   .rb-px-targets::-webkit-scrollbar { display: none; }
-  .rb-px-target { scroll-snap-align: start; }
-  .rb-px-watch-bar { flex-wrap: wrap; }
-  .rb-px-cta { flex-basis: 100%; }
+  .rb-px-target { flex: none; }
   .rb-px-ghost { flex: 1; }
+  .rb-px-tv-play { width: 3.8rem; height: 3.8rem; }
 }
+.rb-px-tv[data-kind="phone"] .rb-px-tv-screen { aspect-ratio: 9 / 16; border-radius: 1.4rem; }
+.rb-px-tv[data-kind="phone"] .rb-px-tv-play { width: 3.2rem; height: 3.2rem; }
+.rb-px-tv[data-kind="phone"] .rb-px-tv-play > svg { width: 26px; height: 26px; }
+.rb-px-tv[data-kind="phone"] .rb-px-tv-state { top: 0.5rem; left: 50%; translate: -50% 0; font-size: 0.62rem; }
+.rb-px-tv[data-kind="phone"] .rb-px-tv-lower > b { font-size: 0.8rem; }
+.rb-px-tv[data-kind="phone"] .rb-px-tv-lower > small { font-size: 0.66rem; }
