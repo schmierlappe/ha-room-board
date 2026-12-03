@@ -135,6 +135,7 @@ They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/inte
 | `activityIcons` | `[]` | Icons for Harmony activities in the remote, as `Name=icon` (any Home Assistant icon, e.g. `Fernsehen=mdi:television-guide`, `Kino=cbi:netflix`, or a flag, `Fernsehen Polnisch=flag:pl`), optionally `=#colour` for the tile. Without one the icon is guessed from the name: brands (Sky, Fire TV, Shield, Netflix, Prime Video, Disney+… — the `cbi:` logos need Custom Brand Icons), a country flag for a language ("Deutsch", "Polnisch", "Polski", "ORF", …), else the kind of thing (TV, music, film, games). Flags: `de`, `pl`, `at`, `ch`, `fr`, `it`, `nl`, `es`, `gb`, `ru`, `ua`. |
 | `routePlaces` | `[]` | For the map on each TomTom route in the Routes overlay, places Home Assistant has no zone for, as `Name=latitude,longitude` (e.g. `Wiesloch=49.294,8.698`). A route runs between `zone.home` and the zone (or place) named like the route; "… - return" runs the other way. |
 | `routeRoads` | `false` | Draw the road on route maps, from the public OSRM router — which sends both places of each route to router.project-osrm.org. Off: a dashed line between them. |
+| `routeDetails` | `false` | The Routes overlay shows the routes summary (the TomTom card). `true`: each route's map, numbers and last 24 hours below it (`routePlaces` and `routeRoads` are for those maps). |
 | `tmdbApiKey` | | Optional. A free [TMDB](https://www.themoviedb.org/settings/api) API key (v3 key or read access token): a film's page in Recently added then shows its cast, director and tagline. Everything else on the page — plot, rating, genres, trailer, Open in Plex, Play on a TV — works without it. |
 | `plexToken` | | Optional. An X-Plex-Token: Recently added becomes a Plex browser for the whole library — every library as a tab, search, every film and show with its seasons and episodes, cast and director from Plex, watched ticks and progress, and Play / Resume on a TV for every item. Anyone who can read this dashboard's settings can read the token; consider the token of a Plex Home user that sees only the libraries it should. The server must allow the dashboard's address — see [Plex from the browser](#plex-from-the-browser). |
 | `plexUrl` | from the sensor | The Plex server's address, e.g. `https://plex.example.com`. Found by itself from the Recently added sensor's links. |
@@ -163,7 +164,7 @@ Tap it for the routes overlay: the same summary, then each route with its map, i
 Tap a route in the summary to jump to its details.
 
 It is landscape (headline beside the routes) when the card is at least 480 px wide, so on a tablet or a desktop, and portrait (headline above) on a phone.
-On the board, the routes of a room are now this one card, too.
+On the board, the routes of a room are now this one card, too, and tapping it opens the TomTom card as the overlay.
 
 ```yaml
 type: custom:tomtom-card

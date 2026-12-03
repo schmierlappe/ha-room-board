@@ -306,6 +306,13 @@ const configSchema = defineConfig({
       "Asks the public OSRM router (router.project-osrm.org) for the road between a route's two " +
       "places, which sends both places to that server. Off: a dashed line between them.",
   }),
+  routeDetails: field.toggle({
+    title: "Route maps and charts",
+    default: false,
+    description:
+      "The Routes overlay is the routes summary (the TomTom card). On: each route's map, " +
+      "numbers and last 24 hours below it.",
+  }),
   vacuumRooms: field.stringList({
     title: "Vacuum rooms",
     description:
@@ -2281,13 +2288,15 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "routes" && routes().length}>
-                        <RoutesSummary routes={routes()} inPanel />
-                        <RoutesPanel
-                          routes={routes()}
-                          zones={zones()}
-                          places={props.config.routePlaces ?? []}
-                          roads={props.config.routeRoads === true}
-                        />
+                        <RoutesSummary routes={routes()} inPanel details={props.config.routeDetails === true} />
+                        <Show when={props.config.routeDetails === true}>
+                          <RoutesPanel
+                            routes={routes()}
+                            zones={zones()}
+                            places={props.config.routePlaces ?? []}
+                            roads={props.config.routeRoads === true}
+                          />
+                        </Show>
                       </Show>
 
                       <Show when={panel() === "calendar" && calendarIds().length}>

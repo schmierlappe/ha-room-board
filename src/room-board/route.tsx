@@ -316,6 +316,8 @@ export function RoutesSummary(props: {
   onOpen?: () => void;
   /** In the overlay: a route tapped scrolls to its details. */
   inPanel?: boolean;
+  /** The routes' details below it in the overlay: a tapped route jumps there. */
+  details?: boolean;
 }) {
   const legs = mapArray(
     () => props.routes,
@@ -414,8 +416,8 @@ export function RoutesSummary(props: {
                 <small>{km((group.there ?? group.back)?.read().km)}</small>
               </div>
               <div class="rb-rsum-legs">
-                <Show when={group.there}>{(leg) => <LegView leg={leg()} onPick={props.inPanel ? pick : undefined} />}</Show>
-                <Show when={group.back}>{(leg) => <LegView leg={leg()} onPick={props.inPanel ? pick : undefined} />}</Show>
+                <Show when={group.there}>{(leg) => <LegView leg={leg()} onPick={props.inPanel && props.details !== false ? pick : undefined} />}</Show>
+                <Show when={group.back}>{(leg) => <LegView leg={leg()} onPick={props.inPanel && props.details !== false ? pick : undefined} />}</Show>
               </div>
             </li>
           )}
