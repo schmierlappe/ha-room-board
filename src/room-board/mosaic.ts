@@ -190,7 +190,8 @@ export function planMosaic(fits: Fit[]): Placed[] {
 /** What a card on the board will accept, read from its class. */
 export function fitOf(card: Element): Fit {
   const classes = card.classList;
-  if (classes.contains("rb-card--media") || classes.contains("rb-card--plex")) return "portrait";
+  /* The routes stand: a phone's portrait card, one destination under the other. */
+  if (classes.contains("rb-card--media") || classes.contains("rb-card--plex") || classes.contains("rb-card--routes")) return "portrait";
   if (classes.contains("rb-card--lock")) return "small";
   return "any";
 }

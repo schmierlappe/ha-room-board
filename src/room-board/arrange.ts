@@ -167,7 +167,11 @@ const sizeByDefault = (el: HTMLElement): Size =>
   el.classList.contains("rb-card--media") ||
   el.classList.contains("rb-card--plex")
     ? "big"
-    : "compact";
+    : el.classList.contains("rb-card--routes")
+      ? Number(el.dataset.legs) > 2
+        ? "big"
+        : "wide"
+      : "compact";
 
 /** The mosaic's shapes, in the arrangement's words. */
 const FROM_SHAPE: Record<string, Size> = { small: "compact", wide: "wide", portrait: "portrait", big: "big", half: "half" };
