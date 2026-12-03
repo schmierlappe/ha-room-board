@@ -154,10 +154,16 @@ export function hasHass(): boolean {
   return current !== undefined;
 }
 
+/* The whole `hass`, as a signal: for a Lovelace card shown inside the
+   board (lovelace.tsx), which wants every new one. */
+const [liveSignal, setLive] = createSignal<Hass | undefined>(undefined, { equals: false });
+export const liveHass = liveSignal;
+
 /** Takes in a new `hass`, writing only what changed since the last one. */
 export function applyHass(next: Hass): void {
   const previous = current;
   current = next;
+  setLive(next);
   batch(() => {
     if (next.states !== lastStates) {
       const before = rawStates;

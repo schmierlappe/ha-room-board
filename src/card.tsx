@@ -21,7 +21,7 @@ import { cardCss } from "./ha/css";
 import { setThemeHost } from "./theme";
 import { addFont, AURORA_CSS, FOREST_CSS } from "./ha/themes";
 /* The second card in this file: every TomTom route on one card. */
-import "./tomtom-card";
+import "./routes-card";
 
 const CARD_VERSION = "0.1.0";
 /* For what the card loads beside itself (the channel logos, src/media-player/picons.ts),

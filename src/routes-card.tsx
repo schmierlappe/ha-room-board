@@ -1,5 +1,7 @@
 /**
- * Every TomTom route on one card: `custom:tomtom-card`.
+ * Every TomTom route on one card: `custom:room-routes-card`.
+ *
+ * (Not tomtom-card: the TomTom integration registers that name for its own card.)
  *
  * The Room Board's Routes card on a card of its own, for any dashboard: the
  * worst of the routes as the headline and each destination with its way
@@ -9,7 +11,7 @@
  * Landscape (the headline beside the routes) where the card is wide — a
  * tablet or a desktop — and portrait (the headline above them) on a phone.
  *
- *   type: custom:tomtom-card
+ *   type: custom:room-routes-card
  *   title: Commute           # optional, "Routes"
  *   area: office             # optional: only the routes of this area
  *   routes: [Work, Gym]      # optional: only these, in this order
@@ -213,7 +215,7 @@ class TomTomCard extends HTMLElement {
     /* Nothing of the card's is saved: the overlay's map and chart only read. */
     const context = {
       updateConfig: () => {},
-      storageKey: "tomtom-card",
+      storageKey: "room-routes-card",
     };
     this.dispose = render(
       (): JSX.Element => (
@@ -228,13 +230,13 @@ class TomTomCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("tomtom-card")) customElements.define("tomtom-card", TomTomCard);
+if (!customElements.get("room-routes-card")) customElements.define("room-routes-card", TomTomCard);
 
 window.customCards ??= [];
 window.customCards.push({
-  type: "tomtom-card",
-  name: "TomTom routes",
+  type: "room-routes-card",
+  name: "Room Board routes",
   description: "Every TomTom route on one card: the worst first, each destination there and back; tap for maps and history.",
   preview: false,
-  documentationURL: "https://github.com/schmierlappe/ha-room-board#tomtom-card",
+  documentationURL: "https://github.com/schmierlappe/ha-room-board#room-routes-card",
 });
