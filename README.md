@@ -154,6 +154,32 @@ They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/inte
 
 What you change on the board itself — the cards hidden in a room, their order and their sizes — is saved for your Home Assistant user, so it is the same on every device you sign in on.
 
+## tomtom-card
+
+The same resource also gives you `custom:tomtom-card`: every route of the TomTom
+integration on one card. The worst route is the headline (“+6 min to home”), and
+each destination is one row with its way there and back: the time now, the delay, the arrival time and a bar showing how much of the trip is traffic.
+Tap it for the routes overlay: the same summary, then each route with its map, its numbers and the last 24 hours.
+Tap a route in the summary to jump to its details.
+
+It is landscape (headline beside the routes) when the card is at least 480 px wide, so on a tablet or a desktop, and portrait (headline above) on a phone.
+On the board, the routes of a room are now this one card, too.
+
+```yaml
+type: custom:tomtom-card
+title: Commute          # optional, default "Routes"
+```
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `title` | `Routes` | The card's and the overlay's title. |
+| `area` | | Only the routes whose device is in this area (area id). |
+| `routes` | | Only the routes with these names (the device name, without “ - return”), in this order. |
+| `layout` | `auto` | `landscape` or `portrait` to fix the layout; `auto` goes by the card's width. |
+| `routePlaces` | | As on the board: a route's destination as `Name=latitude,longitude` for its map when there is no zone with that name. |
+| `routeRoads` | `false` | As on the board: draw the road (asks router.project-osrm.org). |
+| `theme` | `aurora` | `aurora`, `forest` or `home_assistant`. |
+
 ## Development
 
 ```bash

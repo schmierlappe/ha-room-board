@@ -40,7 +40,7 @@ import {
 } from "../media-player/remote-config";
 import { ActivityBar, ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, appliancesOf } from "./appliance";
-import { RouteCard, RoutesPanel, routesFor } from "./route";
+import { RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { setActivityIcons } from "../media-player/app-icons";
 import { BasketballPanel, isBasketball } from "./basketball";
 import { TennisPanel, isTennisPlayer } from "./tennis";
@@ -429,6 +429,7 @@ const CARD_ICONS: Record<string, string> = {
   climate: "mdi:thermostat",
   vacuum: "mdi:robot-vacuum",
   camera: "mdi:cctv",
+  routes: "mdi:map-marker-path",
 };
 
 const METRIC_ICONS: Record<string, string> = {
@@ -456,6 +457,7 @@ const CARD_LABELS: Record<string, string> = {
   climate: "Climate",
   vacuum: "Vacuum",
   camera: "Cameras",
+  routes: "Routes",
 };
 
 /* The same entities in the same order: a card's list is unchanged, so the
@@ -2021,11 +2023,9 @@ function RoomBoard(props: { config: Config }) {
                     )}
                   </Keyed>
 
-                  <Keyed each={routes()} by={(route) => route.key}>
-                    {(route) => (
-                      <Guard name="Route"><RouteCard route={route} onOpen={() => openPanel("routes")} /></Guard>
-                    )}
-                  </Keyed>
+                  <Show when={routes().length}>
+                    <Guard name="Routes"><RoutesSummary routes={routes()} onOpen={() => openPanel("routes")} /></Guard>
+                  </Show>
 
                   <Show when={weathers().length}>
                     <Guard name="Weather"><WeatherCard
@@ -2063,7 +2063,7 @@ function RoomBoard(props: { config: Config }) {
                     )}
                   </Keyed>
 
-                  <Show when={plex() && !playing()}>
+                  <Show when={plex()}>
                     <Guard name="Recently added">
                       <PlexCard
                         entity={plex()!}
@@ -2281,6 +2281,7 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "routes" && routes().length}>
+                        <RoutesSummary routes={routes()} inPanel />
                         <RoutesPanel
                           routes={routes()}
                           zones={zones()}

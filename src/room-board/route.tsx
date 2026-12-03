@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, mapArray, on, onCleanup, onMount, type Accessor } from "solid-js";
 import { RouteMap, roadBetween, type Place } from "./route-map";
 import { Icon, useEntity, type EntityView } from "@glasshome/widget-sdk";
 import { state as haStore } from "../ha/store";
@@ -40,12 +40,20 @@ const isRoute = (device: { model?: string | null; manufacturer?: string | null }
   /tomtom/i.test(device.manufacturer ?? "") && /^route$/i.test(device.model ?? "");
 
 export function routesFor(areaId: string | undefined, isHome: boolean): Route[] {
+  return routesWhere((area) => (area ? area === areaId : isHome));
+}
+
+/** Every TomTom route in the house, or those of one area (the tomtom-card). */
+export function allRoutes(areaId?: string): Route[] {
+  return routesWhere((area) => !areaId || area === areaId);
+}
+
+function routesWhere(wantArea: (area: string | null | undefined) => boolean): Route[] {
   const devices = haStore.devices;
   const wanted = new Map<string, Route>();
   for (const device of Object.values(devices)) {
     if (!device || !isRoute(device)) continue;
-    const here = device.area_id ? device.area_id === areaId : isHome;
-    if (!here) continue;
+    if (!wantArea(device.area_id)) continue;
     const raw = (device.name_by_user || device.name || "Route").trim();
     const back = /\s*[-–]\s*return$/i.test(raw);
     wanted.set(device.id, { key: device.id, name: raw.replace(/\s*[-–]\s*return$/i, ""), back, all: [] });
@@ -135,66 +143,6 @@ function TripBar(props: { free?: number; delay: number }) {
   );
 }
 
-export function RouteCard(props: { route: Route; onOpen: () => void }) {
-  const r = useRoute(() => props.route);
-  return (
-    <article
-      class="rb-card rb-card--trip"
-      data-card={`route:${props.route.key}`}
-      data-level={r().level}
-      data-down={r().down}
-      {...openable(props.onOpen, `Route ${props.route.name}`)}
-    >
-      <header class="rb-card-head">
-        <div class="rb-card-titles">
-          <h3 class="rb-card-name" title={props.route.back ? "Way back" : "Way there"}>
-            <Icon icon={props.route.back ? "mdi:home-import-outline" : "mdi:car-arrow-right"} width="16" />
-            <span class="rb-truncate">{props.route.name}</span>
-            <Show when={props.route.back}><small class="rb-trip-dir">back</small></Show>
-          </h3>
-        </div>
-      </header>
-
-      <div class="rb-trip-body">
-        <Show when={!r().down} fallback={<p class="rb-trip-down">No route right now</p>}>
-          <div class="rb-trip-time">
-            <span class="rb-trip-min">{r().minutes}</span>
-            <span class="rb-trip-unit">min</span>
-          </div>
-          <div class="rb-trip-side">
-            <span class="rb-trip-pill">
-              <i />
-              {r().delay >= 1 ? `+${Math.round(r().delay)} min` : r().level === "clear" ? "Clear" : r().word}
-            </span>
-            <Show when={r().reports || r().cameras}>
-              <span class="rb-trip-flags">
-                <Show when={r().reports}>
-                  <span title="Traffic reports on the route"><Icon icon="mdi:car-brake-alert" width="12" />{r().reports}</span>
-                </Show>
-                <Show when={r().cameras}>
-                  <span title="Speed cameras on the route"><Icon icon="mdi:cctv" width="12" />{r().cameras}</span>
-                </Show>
-              </span>
-            </Show>
-          </div>
-        </Show>
-      </div>
-
-      <footer class="rb-trip-foot">
-        <TripBar free={r().free} delay={r().delay} />
-        <div class="rb-trip-facts">
-          <Show when={r().arrive && !r().down}>
-            <span>Arrive <b>{r().arrive}</b></span>
-          </Show>
-          <Show when={r().km !== undefined}>
-            <span>{r().km!.toLocaleString(undefined, { maximumFractionDigits: 1 })} km</span>
-          </Show>
-        </div>
-      </footer>
-    </article>
-  );
-}
-
 /* ---------- where a route runs, for its map ---------- */
 
 const placeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -241,7 +189,7 @@ function RouteRow(props: { route: Route; zones: EntityView[]; places?: string[];
     ),
   );
   return (
-    <section class="rb-trip-row" data-level={r().level} data-down={r().down}>
+    <section class="rb-trip-row" data-route={props.route.key} data-level={r().level} data-down={r().down}>
       <header class="rb-trip-row-head">
         <Icon icon={props.route.back ? "mdi:home-import-outline" : "mdi:car-arrow-right"} width="20" />
         <div class="rb-trip-row-titles">
@@ -306,5 +254,173 @@ export function RoutesPanel(props: { routes: Route[]; zones?: EntityView[]; plac
         {(route) => <RouteRow route={route} zones={props.zones ?? []} places={props.places} roads={props.roads} />}
       </For>
     </div>
+  );
+}
+
+/* ---------- every route on one card ---------- */
+
+type Reading = ReturnType<ReturnType<typeof useRoute>>;
+type Leg = { route: Route; read: Accessor<Reading> };
+const RANK = { clear: 0, slow: 1, jam: 2 } as const;
+
+/** Worse traffic first, then the longer delay. */
+const worse = (a: Leg, b: Leg) =>
+  RANK[a.read().level] - RANK[b.read().level] || a.read().delay - b.read().delay;
+
+const km = (value: number | undefined) =>
+  value === undefined ? "" : `${value.toLocaleString(undefined, { maximumFractionDigits: value < 10 ? 1 : 0 })} km`;
+
+function LegView(props: { leg: Leg; onPick?: (route: Route) => void }) {
+  const r = () => props.leg.read();
+  const back = () => props.leg.route.back;
+  return (
+    <div
+      class="rb-rsum-leg"
+      data-level={r().level}
+      data-down={r().down}
+      title={back() ? "Way back" : "Way there"}
+      {...(props.onPick ? openable(() => props.onPick!(props.leg.route), `${props.leg.route.name}, ${back() ? "way back" : "way there"}`) : {})}
+    >
+      <span class="rb-rsum-dir">
+        <Icon icon={back() ? "mdi:home-import-outline" : "mdi:car-arrow-right"} width="15" />
+        <span>{back() ? "Back" : "There"}</span>
+      </span>
+      <Show when={!r().down} fallback={<span class="rb-rsum-none">No route</span>}>
+        <span class="rb-rsum-time">
+          <b>{r().minutes}</b>
+          <small>min</small>
+        </span>
+        <span class="rb-rsum-delay">{r().delay >= 1 ? `+${Math.round(r().delay)}` : "±0"}</span>
+        <span class="rb-rsum-arrive">
+          <Show when={r().arrive}>{r().arrive}</Show>
+        </span>
+      </Show>
+      <TripBar free={r().free} delay={r().delay} />
+    </div>
+  );
+}
+
+/**
+ * All the routes at a glance: the worst of them as the headline, and each
+ * destination on one line with its way there and back. The board's Routes
+ * card, the head of its Routes overlay, and `custom:tomtom-card`.
+ *
+ * Landscape (the headline beside the list) where the card is wide enough —
+ * a tablet or a desktop — and portrait (the headline above) on a phone;
+ * `layout` fixes either.
+ */
+export function RoutesSummary(props: {
+  routes: Route[];
+  title?: string;
+  layout?: "auto" | "landscape" | "portrait";
+  onOpen?: () => void;
+  /** In the overlay: a route tapped scrolls to its details. */
+  inPanel?: boolean;
+}) {
+  const legs = mapArray(
+    () => props.routes,
+    (route): Leg => ({ route, read: useRoute(() => route) }),
+  );
+  const groups = createMemo(() => {
+    const byName = new Map<string, { name: string; there?: Leg; back?: Leg }>();
+    for (const leg of legs()) {
+      const group = byName.get(leg.route.name) ?? { name: leg.route.name };
+      if (leg.route.back) group.back ??= leg;
+      else group.there ??= leg;
+      byName.set(leg.route.name, group);
+    }
+    return [...byName.values()];
+  });
+  const live = createMemo(() => legs().filter((leg) => !leg.read().down));
+  const worst = createMemo(() => live().reduce<Leg | undefined>((w, leg) => (!w || worse(leg, w) > 0 ? leg : w), undefined));
+  const level = () => worst()?.read().level ?? "clear";
+  const headline = () => {
+    const w = worst();
+    if (!w) return "No route right now";
+    if (w.read().level === "clear") return live().length > 1 ? "All routes clear" : "Clear";
+    return `+${Math.round(w.read().delay)} min to ${w.route.back ? "home" : w.route.name}`;
+  };
+  const detail = () => {
+    const w = worst();
+    if (!w) return "TomTom has no reading";
+    if (w.read().level === "clear") {
+      const quickest = [...live()].sort((a, b) => (a.read().minutes ?? 0) - (b.read().minutes ?? 0))[0];
+      return quickest ? `${quickest.route.name}${quickest.route.back ? " home" : ""} in ${quickest.read().minutes} min` : "";
+    }
+    return `${w.read().word} · ${w.route.name}${w.route.back ? " (back)" : ""}`;
+  };
+  const totals = createMemo(() => ({
+    reports: live().reduce((sum, leg) => sum + leg.read().reports, 0),
+    cameras: live().reduce((sum, leg) => sum + leg.read().cameras, 0),
+  }));
+
+  let el!: HTMLElement;
+  const [width, setWidth] = createSignal(0);
+  const wide = () => width() >= 480;
+  onMount(() => {
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry?.contentRect.width ?? 0)));
+    observer.observe(el);
+    onCleanup(() => observer.disconnect());
+  });
+  const shape = () => (props.layout === "landscape" || props.layout === "portrait" ? props.layout : wide() ? "landscape" : "portrait");
+
+  const pick = (route: Route) => {
+    const root = el.getRootNode() as ParentNode;
+    root.querySelector<HTMLElement>(`.rb-trip-row[data-route="${CSS.escape(route.key)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <article
+      ref={el}
+      class="rb-card rb-card--routes rb-rsum"
+      data-card={props.inPanel ? undefined : "routes"}
+      data-layout={shape()}
+      data-level={level()}
+      data-down={!worst()}
+      data-panel={props.inPanel === true}
+      data-legs={legs().length}
+      data-many={legs().length > 2}
+      data-fit={width() && width() < 300 ? "tile" : undefined}
+      {...(props.onOpen ? openable(props.onOpen, props.title ?? "Routes") : {})}
+    >
+      <header class="rb-rsum-hero">
+        <span class="rb-rsum-badge"><Icon icon="mdi:map-marker-path" width="20" /></span>
+        <div class="rb-rsum-titles">
+          <span class="rb-rsum-kicker">
+            {props.title ?? "Routes"}
+            <Show when={worst()?.read().updated}>{(when) => <> · {sinceLabel(when())}</>}</Show>
+          </span>
+          <strong class="rb-rsum-head">{headline()}</strong>
+          <span class="rb-rsum-sub rb-truncate">{detail()}</span>
+        </div>
+        <Show when={totals().reports || totals().cameras}>
+          <div class="rb-rsum-flags">
+            <Show when={totals().reports}>
+              <span title="Traffic reports on the routes"><Icon icon="mdi:car-brake-alert" width="14" />{totals().reports}</span>
+            </Show>
+            <Show when={totals().cameras}>
+              <span title="Speed cameras on the routes"><Icon icon="mdi:cctv" width="14" />{totals().cameras}</span>
+            </Show>
+          </div>
+        </Show>
+      </header>
+
+      <ul class="rb-rsum-list">
+        <For each={groups()}>
+          {(group) => (
+            <li class="rb-rsum-item" data-level={[group.there, group.back].filter(Boolean).sort((a, b) => worse(b!, a!))[0]?.read().level}>
+              <div class="rb-rsum-name">
+                <span class="rb-truncate">{group.name}</span>
+                <small>{km((group.there ?? group.back)?.read().km)}</small>
+              </div>
+              <div class="rb-rsum-legs">
+                <Show when={group.there}>{(leg) => <LegView leg={leg()} onPick={props.inPanel ? pick : undefined} />}</Show>
+                <Show when={group.back}>{(leg) => <LegView leg={leg()} onPick={props.inPanel ? pick : undefined} />}</Show>
+              </div>
+            </li>
+          )}
+        </For>
+      </ul>
+    </article>
   );
 }
