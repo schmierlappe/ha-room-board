@@ -2063,7 +2063,7 @@ function RoomBoard(props: { config: Config }) {
                     )}
                   </Keyed>
 
-                  <Show when={plex() && !playing()}>
+                  <Show when={plex()}>
                     <Guard name="Recently added">
                       <PlexCard
                         entity={plex()!}
