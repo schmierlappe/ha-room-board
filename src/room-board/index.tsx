@@ -41,6 +41,8 @@ import {
 import { ActivityBar, ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, appliancesOf } from "./appliance";
 import { RoutesPanel, RoutesSummary, routesFor } from "./route";
+import { LovelaceCard, hasCustomCard } from "./lovelace";
+import { z } from "zod";
 import { setActivityIcons } from "../media-player/app-icons";
 import { BasketballPanel, isBasketball } from "./basketball";
 import { TennisPanel, isTennisPlayer } from "./tennis";
@@ -306,12 +308,21 @@ const configSchema = defineConfig({
       "Asks the public OSRM router (router.project-osrm.org) for the road between a route's two " +
       "places, which sends both places to that server. Off: a dashed line between them.",
   }),
+  routeCard: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .meta({
+      title: "Routes overlay card",
+      description:
+        "A Lovelace card for the Routes overlay, as YAML (e.g. type: custom:tomtom-card). Without " +
+        "one, the TomTom integration's own tomtom-card when it is installed, else the routes summary.",
+    }),
   routeDetails: field.toggle({
     title: "Route maps and charts",
     default: false,
     description:
-      "The Routes overlay is the routes summary (the TomTom card). On: each route's map, " +
-      "numbers and last 24 hours below it.",
+      "With the routes summary as the overlay: each route's map, numbers and last 24 hours " +
+        "below it."
   }),
   vacuumRooms: field.stringList({
     title: "Vacuum rooms",
@@ -1191,6 +1202,15 @@ function RoomBoard(props: { config: Config }) {
   const isHomeRoom = () => /^home$/i.test((current()?.label || area()?.name || current()?.area || "").trim());
   const routes = createMemo(() => routesFor(current()?.area, isHomeRoom()));
   const routeIds = createMemo(() => new Set(routes().flatMap((route) => route.all)));
+  /* The Routes overlay: the card asked for, else the TomTom integration's
+     own card where it is loaded (it registers tomtom-card), else the
+     summary. Read when the overlay opens, so a card loaded late is found. */
+  const routeCard = createMemo(() => {
+    if (panel() !== "routes") return undefined;
+    const asked = props.config.routeCard as Record<string, unknown> | undefined;
+    if (asked && typeof asked.type === "string") return asked;
+    return hasCustomCard("custom:tomtom-card") ? { type: "custom:tomtom-card" } : undefined;
+  });
 
   const machineIds = createMemo(() => {
     const ids = new Set<string>();
@@ -2288,7 +2308,12 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "routes" && routes().length}>
-                        <RoutesSummary routes={routes()} inPanel details={props.config.routeDetails === true} />
+                        <Show
+                          when={routeCard()}
+                          fallback={<RoutesSummary routes={routes()} inPanel details={props.config.routeDetails === true} />}
+                        >
+                          {(card) => <LovelaceCard config={card()} />}
+                        </Show>
                         <Show when={props.config.routeDetails === true}>
                           <RoutesPanel
                             routes={routes()}

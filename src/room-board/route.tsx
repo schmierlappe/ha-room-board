@@ -43,7 +43,7 @@ export function routesFor(areaId: string | undefined, isHome: boolean): Route[] 
   return routesWhere((area) => (area ? area === areaId : isHome));
 }
 
-/** Every TomTom route in the house, or those of one area (the tomtom-card). */
+/** Every TomTom route in the house, or those of one area (room-routes-card). */
 export function allRoutes(areaId?: string): Route[] {
   return routesWhere((area) => !areaId || area === areaId);
 }
@@ -303,7 +303,7 @@ function LegView(props: { leg: Leg; onPick?: (route: Route) => void }) {
 /**
  * All the routes at a glance: the worst of them as the headline, and each
  * destination on one line with its way there and back. The board's Routes
- * card, the head of its Routes overlay, and `custom:tomtom-card`.
+ * card, the head of its Routes overlay, and `custom:room-routes-card`.
  *
  * Landscape (the headline beside the list) where the card is wide enough —
  * a tablet or a desktop — and portrait (the headline above) on a phone;

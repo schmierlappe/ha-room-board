@@ -17470,3 +17470,9 @@
 .rb-px-tv[data-kind="phone"] .rb-px-tv-state { top: 0.5rem; left: 50%; translate: -50% 0; font-size: 0.62rem; }
 .rb-px-tv[data-kind="phone"] .rb-px-tv-lower > b { font-size: 0.8rem; }
 .rb-px-tv[data-kind="phone"] .rb-px-tv-lower > small { font-size: 0.66rem; }
+
+/* A Lovelace card inside the board's overlay (lovelace.tsx). */
+.rb-lovelace { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.rb-lovelace-host { display: block; min-width: 0; }
+.rb-lovelace-host > * { display: block; }
+.rb-lovelace-error { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.85rem; color: var(--rb-dim); }
