@@ -1190,6 +1190,24 @@ function RoomBoard(props: { config: Config }) {
     if (panel() === "setup") flushHidden();
     setPanel(undefined);
   };
+  /* A panel with pages of its own (Recently added: an item, a library)
+     takes the sheet's back arrow one page back, and names the page. */
+  type SheetNav = { title: string; from: string; back: () => void };
+  const [sheetNav, setSheetNav] = createSignal<SheetNav | undefined>();
+  createEffect(on(panel, () => setSheetNav(undefined), { defer: true }));
+  const sheetBack = () => {
+    const nav = sheetNav();
+    if (nav) nav.back();
+    else closePanel();
+  };
+  /* Escape: one page back, as the arrow does. */
+  const onEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || panel() === undefined || event.defaultPrevented) return;
+    event.preventDefault();
+    sheetBack();
+  };
+  window.addEventListener("keydown", onEscape);
+  onCleanup(() => window.removeEventListener("keydown", onEscape));
 
   // A board torn down with the menu open should still keep the choice.
   onCleanup(flushHidden);
@@ -2258,12 +2276,24 @@ function RoomBoard(props: { config: Config }) {
                     <header class="rb-sheet-head">
                       <button
                         class="rb-sheet-back"
-                        aria-label="Back to the board"
-                        onClick={closePanel}
+                        aria-label={sheetNav() ? `Back to ${sheetNav()!.from}` : "Back to the board"}
+                        onClick={sheetBack}
                       >
                         <Icon icon="mdi:arrow-left" width="18" />
                       </button>
-                      <h2 class="rb-sheet-title rb-truncate">{PANEL_TITLES[panel()!]}</h2>
+                      <Show
+                        when={sheetNav()}
+                        fallback={<h2 class="rb-sheet-title rb-truncate">{PANEL_TITLES[panel()!]}</h2>}
+                      >
+                        {(nav) => (
+                          <div class="rb-sheet-titles">
+                            <button type="button" class="rb-sheet-from rb-truncate" onClick={sheetBack}>
+                              {nav().from}
+                            </button>
+                            <h2 class="rb-sheet-title rb-sheet-title--page rb-truncate">{nav().title}</h2>
+                          </div>
+                        )}
+                      </Show>
                     </header>
 
                     <div class="rb-sheet-body">
@@ -2365,6 +2395,7 @@ function RoomBoard(props: { config: Config }) {
 
                       <Show when={panel() === "plex" && plex()}>
                         <PlexPanel
+                          onNav={setSheetNav}
                           entity={plex()!}
                           items={plexItems()}
                           screens={plexScreens()}
