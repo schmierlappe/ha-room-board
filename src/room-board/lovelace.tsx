@@ -14,7 +14,32 @@ export const hasCustomCard = (type: string) => !!customElements.get(type.replace
  * and given every new `hass`. The routes overlay is the TomTom integration's
  * own card this way.
  */
-export function LovelaceCard(props: { config: CardConfig }) {
+/* Into the card's own shadow root: the card itself and its ha-card without
+   a background, border or shadow of their own, so it sits on the overlay. */
+const SEE_THROUGH = `:host, ha-card, ha-card > .card, .card-container, .container {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}`;
+
+/** Card and every card inside it (a stack), down through their open shadow roots. */
+function seeThrough(element: Element, depth = 0): void {
+  if (depth > 4) return;
+  const root = element.shadowRoot;
+  if (!root) return;
+  if (!root.querySelector("style[data-rb-see-through]")) {
+    const style = document.createElement("style");
+    style.dataset.rbSeeThrough = "";
+    style.textContent = SEE_THROUGH;
+    root.append(style);
+  }
+  for (const child of root.querySelectorAll("*")) if (child.shadowRoot && child.localName.includes("-")) seeThrough(child, depth + 1);
+}
+
+export function LovelaceCard(props: { config: CardConfig; transparent?: boolean }) {
   let host!: HTMLDivElement;
   const [card, setCard] = createSignal<LovelaceElement>();
   const [error, setError] = createSignal<string>();
@@ -64,9 +89,25 @@ export function LovelaceCard(props: { config: CardConfig }) {
     const next = liveHass();
     if (element && next) element.hass = next;
   });
+  /* A card draws its shadow root when it first gets hass, and may redraw
+     it: made see-through then, and again whenever it changes. */
+  createEffect(() => {
+    const element = card();
+    if (!element || !props.transparent) return;
+    const apply = () => seeThrough(element);
+    apply();
+    const timers = [100, 500, 1500].map((ms) => setTimeout(apply, ms));
+    const watch = new MutationObserver(apply);
+    if (element.shadowRoot) watch.observe(element.shadowRoot, { childList: true, subtree: true });
+    else watch.observe(element, { childList: true });
+    onCleanup(() => {
+      timers.forEach(clearTimeout);
+      watch.disconnect();
+    });
+  });
 
   return (
-    <div class="rb-lovelace">
+    <div class="rb-lovelace" data-transparent={props.transparent === true}>
       <div ref={host} class="rb-lovelace-host" on:ll-rebuild={rebuild} />
       <Show when={error()}>
         <p class="rb-lovelace-error">

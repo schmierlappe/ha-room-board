@@ -17476,3 +17476,13 @@
 .rb-lovelace-host { display: block; min-width: 0; }
 .rb-lovelace-host > * { display: block; }
 .rb-lovelace-error { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.85rem; color: var(--rb-dim); }
+/* The card on the overlay's own background: Home Assistant's card tokens
+   (inherited into the card's shadow root) cleared. */
+.rb-lovelace[data-transparent="true"] {
+  --ha-card-background: transparent;
+  --card-background-color: transparent;
+  --ha-card-box-shadow: none;
+  --ha-card-border-width: 0;
+  --ha-card-border-color: transparent;
+  --ha-card-backdrop-filter: none;
+}

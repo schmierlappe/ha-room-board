@@ -2312,7 +2312,7 @@ function RoomBoard(props: { config: Config }) {
                           when={routeCard()}
                           fallback={<RoutesSummary routes={routes()} inPanel details={props.config.routeDetails === true} />}
                         >
-                          {(card) => <LovelaceCard config={card()} />}
+                          {(card) => <LovelaceCard config={card()} transparent />}
                         </Show>
                         <Show when={props.config.routeDetails === true}>
                           <RoutesPanel
