@@ -273,16 +273,26 @@ export function PlexPanel(props: {
   nowPlaying?: EntityView[];
   /** Why what is playing cannot be shown, when it cannot. */
   nowPlayingNote?: string;
+  /** Where the page is, for the sheet's head: its title, and its back arrow
+      going one page back (an item, the shelf, the board). */
+  onNav?: (nav: { title: string; from: string; back: () => void } | undefined) => void;
 }) {
-  /* What is open, as the item itself: a library item is not on the shelf.
-     A shelf item is looked up again by id, so its page follows the sensor. */
-  const [opened, setOpened] = createSignal<Media | undefined>();
+  /* The pages opened, in order: an item, then another from its row or an
+     episode of it. Back goes one page back. A shelf item is looked up again
+     by id, so its page follows the sensor; a library item is not on it. */
+  const [trail, setTrail] = createSignal<Media[]>([]);
+  const setOpened = (item: Media | undefined) => setTrail(item ? [...trail(), item] : []);
+  const opened = () => trail().at(-1);
   const open = () => {
     const o = opened();
     return o ? props.items.find((item) => item.id === o.id) ?? o : undefined;
   };
   /* "home" is the shelf; otherwise a Plex library's key. */
-  const [view, setView] = createSignal("home");
+  const [view, setViewRaw] = createSignal("home");
+  const setView = (key: string) => {
+    setTrail([]);
+    setViewRaw(key);
+  };
 
   /* The server's id, for TV app links: from the sensor's links, else asked. */
   const [server, setServer] = createSignal("");
@@ -314,6 +324,26 @@ export function PlexPanel(props: {
     { equals: (a, b) => a?.server === b?.server && a?.conn.base === b?.conn.base && a?.conn.token === b?.conn.token },
   );
   const section = () => sections().find((x) => x.key === view());
+
+  /* The sheet's head follows: an item's title with where back goes above
+     it; a library's name; the shelf leaves the head as it is. */
+  createEffect(() => {
+    const pages = trail();
+    const place = view() === "home" ? "Recently added" : section()?.title ?? "Library";
+    if (pages.length) {
+      const here = open() ?? pages.at(-1)!;
+      props.onNav?.({
+        title: here.title,
+        from: pages.length > 1 ? pages.at(-2)!.title : place,
+        back: () => setTrail(pages.slice(0, -1)),
+      });
+    } else if (view() !== "home") {
+      props.onNav?.({ title: place, from: "Recently added", back: () => setView("home") });
+    } else {
+      props.onNav?.(undefined);
+    }
+  });
+  onCleanup(() => props.onNav?.(undefined));
 
   return (
     <Show
@@ -404,7 +434,7 @@ export function PlexPanel(props: {
           tmdbApiKey={props.tmdbApiKey}
           language={props.language ?? "en"}
           plex={link()}
-          onBack={() => setOpened(undefined)}
+          onBack={() => setTrail(trail().slice(0, -1))}
           more={view() === "home" ? props.items.filter((other) => other.id !== item().id).slice(0, 12) : undefined}
           onPick={setOpened}
         />
