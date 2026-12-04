@@ -110,6 +110,20 @@ export function tmdbIdOf(meta: any): number | undefined {
   return guid ? Number(guid.slice(7)) || undefined : undefined;
 }
 
+/** What was started and not finished, newest first: Plex's Continue
+    Watching (a show's next episode among it), or On Deck on an older server.
+    Fresh, never cached. */
+export async function plexContinue(conn: PlexConn, size = 20): Promise<any[]> {
+  try {
+    const data = await get(conn, "/hubs/continueWatching/items", { "X-Plex-Container-Size": size, includeGuids: 1 }, true);
+    if (Array.isArray(data?.Metadata)) return data.Metadata;
+  } catch (error) {
+    if (error instanceof PlexError && error.kind !== "http") throw error;
+  }
+  const deck = await get(conn, "/library/onDeck", { "X-Plex-Container-Size": size, includeGuids: 1 }, true);
+  return deck?.Metadata ?? [];
+}
+
 /** What the server is playing right now, on every client (fresh, never cached). */
 export async function plexSessions(conn: PlexConn): Promise<any[]> {
   const data = await get(conn, "/status/sessions", {}, true);

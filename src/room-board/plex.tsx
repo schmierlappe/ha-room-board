@@ -1,7 +1,7 @@
 import { artSrc, entityPicture } from "../artwork";
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { PlexBackdrop, PlexDetail, type PlexLink, type Screen } from "./plex-detail";
-import { plexIdentity, plexImage, plexMetadata, plexSectionItems, plexSections, tmdbIdOf, type PlexConn, type PlexSection } from "./plex-api";
+import { plexContinue, plexIdentity, plexImage, plexMetadata, plexSectionItems, plexSections, tmdbIdOf, type PlexConn, type PlexSection } from "./plex-api";
 import { attr } from "./util";
 import { errorMessage } from "../errors";
 import { Icon, useService } from "@glasshome/widget-sdk";
@@ -200,7 +200,89 @@ export function mediaOf(
  * last", so that one takes the whole tile: its own artwork behind, its name
  * over it, and the rest of the shelf reduced to a count you can tap.
  */
-export function PlexCard(props: { entity: EntityView; items: Media[]; onOpen: () => void }) {
+/** Something to go on with: the item, and its own still (an episode's,
+    not the show's) for a wide card. */
+export type Continue = { item: Media; still?: string; left?: number };
+
+/**
+ * Plex's Continue Watching, kept fresh: read when the server and token are
+ * known, again every five minutes and whenever the board comes back into
+ * view. Empty without a token — the sensor knows nothing of it.
+ */
+export function useContinue(conn: () => PlexConn | undefined) {
+  const [list, setList] = createSignal<Continue[]>([]);
+  let server = "";
+  const load = async () => {
+    const c = conn();
+    if (!c) return setList([]);
+    try {
+      if (!server) server = await plexIdentity(c);
+      const metas = await plexContinue(c, 12);
+      setList(
+        metas.map((meta: any) => {
+          const item = mediaFromPlex(meta, c, server);
+          const duration = Number(meta?.duration) || 0;
+          const offset = Number(meta?.viewOffset) || 0;
+          return {
+            item,
+            still: plexImage(c, meta?.thumb && meta?.type === "episode" ? meta.thumb : meta?.art ?? meta?.thumb, 640, 360),
+            left: duration && offset ? Math.max(1, Math.round((duration - offset) / 60000)) : undefined,
+          };
+        }),
+      );
+    } catch {
+      /* Not reachable from this browser, or the token refused: the shelf
+         alone, as without a token; the overlay says why elsewhere. */
+      setList([]);
+    }
+  };
+  createEffect(on(() => conn() && `${conn()!.base}|${conn()!.token}`, () => {
+    server = "";
+    void load();
+  }));
+  const timer = setInterval(() => void load(), 5 * 60_000);
+  const onVisible = () => document.visibilityState === "visible" && void load();
+  document.addEventListener("visibilitychange", onVisible);
+  onCleanup(() => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+  });
+  return list;
+}
+
+/** The row on the overlay's shelf: wide stills, how far in, what is left. */
+function ContinueRow(props: { list: Continue[]; onPick: (item: Media) => void }) {
+  return (
+    <div class="rb-px-continue">
+      <For each={props.list}>
+        {(entry) => (
+          <div class="rb-px-cont" {...openable(() => props.onPick(entry.item), `Continue ${entry.item.title}`)}>
+            <div class="rb-px-cont-art">
+              <Show
+                when={entry.still}
+                fallback={<span class="rb-plex-blank"><Icon icon="mdi:movie-open-outline" width="22" /></span>}
+              >
+                {(src) => <img src={src()} alt="" loading="lazy" decoding="async" />}
+              </Show>
+              <span class="rb-px-cont-play" aria-hidden="true"><Icon icon="mdi:play" width="22" /></span>
+              <Show when={entry.item.progress}>
+                <i class="rb-px-cont-bar"><b style={{ width: `${Math.round((entry.item.progress ?? 0) * 100)}%` }} /></i>
+              </Show>
+            </div>
+            <span class="rb-plex-title rb-truncate">{entry.item.title}</span>
+            <span class="rb-plex-sub rb-truncate">
+              {[entry.item.kind === "episode" ? entry.item.number : entry.item.year, entry.left ? `${entry.left} min left` : ""]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}
+
+export function PlexCard(props: { entity: EntityView; items: Media[]; onOpen: () => void; continueList?: Continue[]; onContinue?: (item: Media) => void }) {
   const lead = createMemo(() => props.items[0]);
   /* The wide still if the library has one, the poster if not: a poster
      stretched across a landscape card is mostly somebody's chin. */
@@ -255,6 +337,34 @@ export function PlexCard(props: { entity: EntityView; items: Media[]; onOpen: ()
           </div>
         </div>
       </Show>
+      {/* What was being watched, to go on with: one line at the foot. */}
+      <Show when={props.continueList?.[0]}>
+        {(next) => (
+          <button
+            type="button"
+            class="rb-plex-continue"
+            onClick={(event) => {
+              event.stopPropagation();
+              props.onContinue?.(next().item);
+            }}
+          >
+            <span class="rb-plex-continue-art">
+              <Show when={next().still}>{(src) => <img src={src()} alt="" decoding="async" />}</Show>
+              <Icon icon="mdi:play" width="14" />
+            </span>
+            <span class="rb-plex-continue-text">
+              <small>Continue{(props.continueList?.length ?? 0) > 1 ? ` · ${props.continueList!.length}` : ""}</small>
+              <b class="rb-truncate">
+                {next().item.title}
+                {next().item.kind === "episode" && next().item.number ? ` · ${next().item.number}` : ""}
+              </b>
+            </span>
+            <Show when={next().item.progress}>
+              <i class="rb-plex-continue-bar"><b style={{ width: `${Math.round((next().item.progress ?? 0) * 100)}%` }} /></i>
+            </Show>
+          </button>
+        )}
+      </Show>
       <Half art={art() ? <img class="rb-half-poster" src={art()} alt="" /> : undefined} icon="mdi:plex" name={lead()?.title ?? "Plex"} status={lead()?.line1 || "Recently added"} tone="#e5a00d" value={props.items.length > 1 ? `+${props.items.length - 1}` : undefined} />
     </article>
   );
@@ -276,6 +386,10 @@ export function PlexPanel(props: {
   /** Where the page is, for the sheet's head: its title, and its back arrow
       going one page back (an item, the shelf, the board). */
   onNav?: (nav: { title: string; from: string; back: () => void } | undefined) => void;
+  /** Plex's Continue Watching (useContinue). */
+  continueList?: Continue[];
+  /** An item to open as the overlay opens (the board card's Continue). */
+  pick?: Media;
 }) {
   /* The pages opened, in order: an item, then another from its row or an
      episode of it. Back goes one page back. A shelf item is looked up again
@@ -324,6 +438,7 @@ export function PlexPanel(props: {
     { equals: (a, b) => a?.server === b?.server && a?.conn.base === b?.conn.base && a?.conn.token === b?.conn.token },
   );
   const section = () => sections().find((x) => x.key === view());
+  createEffect(on(() => props.pick, (item) => item && setTrail([item])));
 
   /* The sheet's head follows: an item's title with where back goes above
      it; a library's name; the shelf leaves the head as it is. */
@@ -334,7 +449,8 @@ export function PlexPanel(props: {
       const here = open() ?? pages.at(-1)!;
       props.onNav?.({
         title: here.title,
-        from: pages.length > 1 ? pages.at(-2)!.title : place,
+        from: pages.length > 1 ? pages.at(-2)!.title
+          : view() === "home" && props.continueList?.some((c) => c.item === pages[0]) ? "Continue watching" : place,
         back: () => setTrail(pages.slice(0, -1)),
       });
     } else if (view() !== "home") {
@@ -417,6 +533,12 @@ export function PlexPanel(props: {
                     </div>
                   </section>
                 )}
+              </Show>
+              <Show when={props.continueList?.length}>
+                <section class="rb-px-row">
+                  <h4>Continue watching</h4>
+                  <ContinueRow list={props.continueList!} onPick={setOpened} />
+                </section>
               </Show>
               <section class="rb-px-row">
                 <h4>Recently added</h4>
