@@ -60,7 +60,7 @@ import {
 } from "./climate";
 import { LightCard, LightPanel } from "./lights";
 import { LockCard, LockPanel } from "./locks";
-import { PlexCard, PlexPanel, looksLikePlex, mediaOf } from "./plex";
+import { PlexCard, PlexPanel, looksLikePlex, mediaOf, useContinue, type Media } from "./plex";
 import type { Screen } from "./plex-detail";
 import { OpeningsCard, OpeningsPanel, openingsOf } from "./openings";
 import { MiniPlayer, artworkOf, isPlaying, pickPlayer } from "./media";
@@ -916,6 +916,10 @@ function RoomBoard(props: { config: Config }) {
     }
     return base ? { base, token } : undefined;
   });
+  /* Plex's Continue Watching, for the card and the overlay; an item to open
+     the overlay on (the card's Continue line). */
+  const plexContinueList = useContinue(plexConn);
+  const [plexPick, setPlexPick] = createSignal<Media | undefined>();
 
   /* What the Plex server is playing, asked of it directly while the card has
      a token — Home Assistant's Plex integration can lose the server and not
@@ -2113,7 +2117,15 @@ function RoomBoard(props: { config: Config }) {
                       <PlexCard
                         entity={plex()!}
                         items={plexItems()}
-                        onOpen={() => openPanel("plex")}
+                        continueList={plexContinueList()}
+                        onContinue={(item) => {
+                          setPlexPick(item);
+                          openPanel("plex");
+                        }}
+                        onOpen={() => {
+                          setPlexPick(undefined);
+                          openPanel("plex");
+                        }}
                       />
                     </Guard>
                   </Show>
@@ -2396,6 +2408,8 @@ function RoomBoard(props: { config: Config }) {
                       <Show when={panel() === "plex" && plex()}>
                         <PlexPanel
                           onNav={setSheetNav}
+                          continueList={plexContinueList()}
+                          pick={plexPick()}
                           entity={plex()!}
                           items={plexItems()}
                           screens={plexScreens()}

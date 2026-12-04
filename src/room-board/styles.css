@@ -17407,3 +17407,101 @@
   .rb-px-on-menu { width: 100%; }
   .rb-px-actions > .rb-px-on ~ .rb-px-btn { flex: 1; justify-content: center; }
 }
+
+/* ---------- Plex: Continue watching ---------- */
+
+/* The overlay's row: wide stills, in a line to scroll, each with how far
+   in and a play mark. */
+.rb-px-continue {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(13rem, 17rem);
+  gap: 0.9rem;
+  overflow-x: auto;
+  padding-bottom: 0.3rem;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.rb-px-continue::-webkit-scrollbar { display: none; }
+.rb-px-cont { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; cursor: pointer; scroll-snap-align: start; }
+.rb-px-cont-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  margin-bottom: 0.3rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.8), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+.rb-px-cont-art > img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
+.rb-px-cont:hover .rb-px-cont-art > img { transform: scale(1.04); }
+.rb-px-cont-art > .rb-plex-blank { position: absolute; inset: 0; display: grid; place-items: center; color: rgb(255 255 255 / 0.4); }
+.rb-px-cont-play {
+  position: absolute;
+  left: 0.55rem;
+  bottom: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  color: #1a1200;
+  background: var(--px-accent, #e5a00d);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.5);
+}
+.rb-px-cont-play > svg { margin-left: 0.1rem; }
+.rb-px-cont-bar,
+.rb-plex-continue-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0.22rem;
+  background: rgb(255 255 255 / 0.2);
+}
+.rb-px-cont-bar > b,
+.rb-plex-continue-bar > b { display: block; height: 100%; background: var(--px-accent, #e5a00d); }
+
+/* The board card: one line at its foot, over the still. */
+.rb-plex-continue {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.55rem;
+  padding: 0.35rem 0.6rem 0.45rem 0.35rem;
+  overflow: hidden;
+  min-width: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  font: inherit;
+  text-align: left;
+  color: #fff;
+  background: rgb(8 10 16 / 0.55);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  cursor: pointer;
+}
+.rb-plex-continue:hover { background: rgb(8 10 16 / 0.7); }
+.rb-plex-continue-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.4rem;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  background: rgb(255 255 255 / 0.1);
+}
+.rb-plex-continue-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rb-plex-continue-art > svg { position: relative; padding: 0.15rem; border-radius: 50%; color: #1a1200; background: var(--px-accent, #e5a00d); }
+.rb-plex-continue-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.rb-plex-continue-text > small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--px-accent, #e5a00d); }
+.rb-plex-continue-text > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; font-weight: 650; }
+/* A small tile has no room for it: the overlay has the row. */
+.rb-card--plex[data-shape="small"] .rb-plex-continue,
+.rb-card--plex[data-size="compact"] .rb-plex-continue,
+.rb-card--plex[data-size="half"] .rb-plex-continue { display: none; }
