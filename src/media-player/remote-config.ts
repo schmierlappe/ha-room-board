@@ -1,4 +1,5 @@
 import { field } from "@glasshome/widget-sdk";
+import { z } from "zod";
 
 /**
  * The remote profiles, as a config field.
@@ -46,6 +47,19 @@ export const remoteProfilesField = () =>
           remote: "Remote entity",
         },
         shared: {
+          /* A remote of your own (android-tv-card, a Bubble Card media
+             player, a stack of them) in place of the board's pad. The
+             profile keeps everything else: its TV for Plex, its power, its
+             activities. A list of cards is shown as a vertical stack. */
+          card: z
+            .union([z.record(z.string(), z.unknown()), z.array(z.record(z.string(), z.unknown()))])
+            .optional()
+            .meta({
+              title: "Your own remote card",
+              description:
+                "Optional. A Lovelace card as YAML, or a list of cards (e.g. the cards of a Bubble Card " +
+                "pop-up), shown instead of the board's remote pad.",
+            }),
           label: field.text({
             title: "Name",
             description: "Shown on the profile picker, e.g. Shield, Sky Q, Fire TV.",
