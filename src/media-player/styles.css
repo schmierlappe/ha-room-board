@@ -5852,3 +5852,9 @@
   object-position: center 18%;
   padding: 0;
 }
+
+/* A remote of your own: a Lovelace card in place of the pad, the width of a
+   phone even on a wide screen, as such remotes are laid out for one. */
+.mp-remote--card { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.mp-rem-own { width: 100%; max-width: 30rem; margin: 0 auto; min-width: 0; }
+.mp-rem-own > .rb-lovelace { display: block; width: 100%; }

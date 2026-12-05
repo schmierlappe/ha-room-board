@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { Icon, useEntities, useEntity, useService, type EntityView } from "@glasshome/widget-sdk";
 import { useDomains } from "../domains";
 import {
@@ -13,6 +13,7 @@ import { haptic } from "./util";
 import { picon } from "./picons";
 import { Choice, SubSheet } from "./subsheet";
 import { errorMessage } from "../errors";
+import { LovelaceCard } from "../room-board/lovelace";
 
 export { REMOTE_PRESETS, parseCommandMap } from "./remote-commands";
 export type { RemoteAction, RemotePreset } from "./remote-commands";
@@ -35,6 +36,16 @@ export type RemoteProfile = {
   hub?: string[];
   device?: string;
   entity?: string[];
+  /** A remote card of your own instead of the pad: one Lovelace card, or a list stacked. */
+  card?: Record<string, unknown> | Record<string, unknown>[];
+};
+
+/** The card a profile shows instead of the pad: a list becomes a vertical stack. */
+const cardOf = (profile: RemoteProfile | undefined): Record<string, unknown> | undefined => {
+  if (!profile?.card) return undefined;
+  const card = profile.card;
+  if (Array.isArray(card)) return card.length === 1 ? card[0] : card.length ? { type: "vertical-stack", cards: card } : undefined;
+  return typeof card.type === "string" ? card : undefined;
 };
 
 export function RemotePanel(props: {
@@ -914,7 +925,46 @@ export function RemotePanel(props: {
     </div>
   );
 
-  return <Show when={props.board} fallback={classicView()}>{boardView()}</Show>;
+  /* A profile with a remote card of its own: the picker, then that card, given
+     every new hass, on the overlay's background. */
+  /* Kept by content: a new profiles array on a state change must not
+     rebuild the card under the finger. */
+  const card = createMemo(() => cardOf(profile()), undefined, {
+    equals: (a, b) => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b)),
+  });
+  const cardView = () => (
+    <div class="mp-remote mp-remote--card" data-board={props.board === true}>
+      <Show when={props.profiles.length > 1}>
+        <div class="mp-rem-profiles">
+          <For each={props.profiles}>
+            {(p, i) => (
+              <button
+                class="mp-chip"
+                data-active={profileIndex() === i()}
+                onClick={() => {
+                  setProfileIndex(i());
+                  setSheet("");
+                }}
+              >
+                {p.label || p.kind}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+      <div class="mp-rem-own">
+        <Show when={card()} keyed>
+          {(config) => <LovelaceCard config={config} transparent />}
+        </Show>
+      </div>
+    </div>
+  );
+
+  return (
+    <Show when={!card()} fallback={cardView()}>
+      <Show when={props.board} fallback={classicView()}>{boardView()}</Show>
+    </Show>
+  );
 }
 
 /**
