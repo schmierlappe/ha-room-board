@@ -36,12 +36,10 @@ const progress = (entity: EntityView): number | undefined => {
 const titleOf = (entity: EntityView) =>
   attr<string>(entity, "title", "") || entity.friendlyName.replace(/\s+(firmware|update)$/i, "") || entity.id;
 
-/** The order of the list: what is installing, then Home Assistant's own, then by name. */
-const rank = (entity: EntityView) => {
-  if (installing(entity)) return 0;
-  if (/^update\.home_assistant_(core|operating_system|supervisor)/.test(entity.id)) return 1;
-  return 2;
-};
+/** The order of the list: Home Assistant's own, then by name. An install
+    starting does not move its row: rows jumping under the finger read as a glitch. */
+const rank = (entity: EntityView) =>
+  /^update\.home_assistant_(core|operating_system|supervisor)/.test(entity.id) ? 0 : 1;
 
 /**
  * Release notes as plain text. They come as Markdown: headings, bold, links
@@ -200,10 +198,50 @@ export function UpdatesBar(props: { updates: EntityView[]; onOpen: () => void })
 
 /** The overlay: every waiting update, with its versions, notes and button. */
 export function UpdatesPanel(props: { updates: EntityView[]; restart?: string[] }) {
-  const sorted = createMemo(() =>
-    [...props.updates].sort((a, b) => rank(a) - rank(b) || titleOf(a).localeCompare(titleOf(b))),
+  /* An update that has just finished stays a few seconds as "Updated",
+     instead of its row vanishing under the finger. */
+  const [done, setDone] = createSignal<ReadonlyMap<string, EntityView>>(new Map());
+  const doneTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  onCleanup(() => doneTimers.forEach(clearTimeout));
+  let seen = new Map<string, EntityView>();
+  createEffect(
+    on(
+      () => props.updates,
+      (now) => {
+        const here = new Set(now.map((entity) => entity.id));
+        for (const [id, view] of seen) {
+          if (here.has(id) || !(installing(view) || started().has(id))) continue;
+          setDone((before) => new Map(before).set(id, view));
+          clearTimeout(doneTimers.get(id));
+          doneTimers.set(id, setTimeout(() => setDone((before) => {
+            const next = new Map(before);
+            next.delete(id);
+            return next;
+          }), 4500));
+        }
+        for (const id of here) if (done().has(id)) setDone((before) => {
+          const next = new Map(before);
+          next.delete(id);
+          return next;
+        });
+        for (const id of started()) if (!here.has(id)) forget(id);
+        seen = new Map(now.map((entity) => [entity.id, entity]));
+      },
+    ),
   );
-  const installable = () => sorted().filter((entity) => has(entity, INSTALL) && !installing(entity));
+
+  const sorted = createMemo(() =>
+    [...props.updates, ...done().values()].sort((a, b) => rank(a) - rank(b) || titleOf(a).localeCompare(titleOf(b))),
+  );
+  const live = () => sorted().filter((entity) => !done().has(entity.id));
+  const installable = () => live().filter((entity) => has(entity, INSTALL) && !installing(entity) && !started().has(entity.id));
+
+  /* Rows are keyed by id: a new state object (an install's percentage, say)
+     updates the row in place, so its notes stay open and nothing flickers. */
+  const byId = createMemo(() => new Map(sorted().map((entity) => [entity.id, entity])));
+  const ids = createMemo(() => sorted().map((entity) => entity.id), [], {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+  });
 
   /* "Update all" asks twice, like every install here: Home Assistant itself
      restarts for some of them, and a firmware install can take a device
@@ -238,9 +276,18 @@ export function UpdatesPanel(props: { updates: EntityView[]; restart?: string[] 
   /* Asked for: the button shows as busy until Home Assistant reports the
      install, which can take a moment to start. */
   const [started, setStarted] = createSignal<ReadonlySet<string>>(new Set());
+  const forget = (id: string) =>
+    setStarted((before) => {
+      if (!before.has(id)) return before;
+      const next = new Set(before);
+      next.delete(id);
+      return next;
+    });
   const install = (entity: EntityView) => {
     setStarted((before) => new Set(before).add(entity.id));
-    void callService("update", "install", backupOn(entity) ? { backup: true } : {}, { entity_id: entity.id });
+    callService("update", "install", backupOn(entity) ? { backup: true } : {}, { entity_id: entity.id }).catch(() =>
+      forget(entity.id),
+    );
   };
   const skip = (entity: EntityView) => {
     void callService("update", "skip", {}, { entity_id: entity.id });
@@ -262,7 +309,7 @@ export function UpdatesPanel(props: { updates: EntityView[]; restart?: string[] 
         />
       </Show>
       <Show
-        when={sorted().length}
+        when={ids().length}
         fallback={
           <Show when={!props.restart?.length}>
             <div class="rb-updates-none">
@@ -276,7 +323,9 @@ export function UpdatesPanel(props: { updates: EntityView[]; restart?: string[] 
       >
         <header class="rb-updates-head">
           <span>
-            <b>{sorted().length}</b> {sorted().length === 1 ? "update" : "updates"} available
+            <Show when={live().length} fallback={<>All done</>}>
+              <b>{live().length}</b> {live().length === 1 ? "update" : "updates"} available
+            </Show>
           </span>
           <Show when={installable().length > 1}>
             <button
@@ -291,18 +340,24 @@ export function UpdatesPanel(props: { updates: EntityView[]; restart?: string[] 
         </header>
 
         <ul class="rb-updates-list">
-          <For each={sorted()}>
-            {(entity) => (
-              <UpdateRow
-                entity={entity}
-                asking={asking()}
-                started={started().has(entity.id)}
-                backup={backupOn(entity)}
-                onBackup={() => toggleBackup(entity.id)}
-                onInstall={() => ask(`install:${entity.id}`, () => install(entity))}
-                onSkip={() => ask(`skip:${entity.id}`, () => skip(entity))}
-              />
-            )}
+          <For each={ids()}>
+            {(id) => {
+              /* The row's entity, held when the id is on its way out. */
+              const entity = createMemo<EntityView>((last) => byId().get(id) ?? last!);
+              return (
+                <UpdateRow
+                  entity={entity()}
+                  done={done().has(id)}
+                  asking={asking()}
+                  started={started().has(id)}
+                  backup={backupOn(entity())}
+                  onBackup={() => toggleBackup(id)}
+                  onSettled={() => forget(id)}
+                  onInstall={() => ask(`install:${id}`, () => install(entity()))}
+                  onSkip={() => ask(`skip:${id}`, () => skip(entity()))}
+                />
+              );
+            }}
           </For>
         </ul>
       </Show>
@@ -312,18 +367,62 @@ export function UpdatesPanel(props: { updates: EntityView[]; restart?: string[] 
 
 function UpdateRow(props: {
   entity: EntityView;
+  done: boolean;
   asking: string;
   started: boolean;
   backup: boolean;
   onBackup: () => void;
+  onSettled: () => void;
   onInstall: () => void;
   onSkip: () => void;
 }) {
   const entity = () => props.entity;
-  const busy = () => installing(entity()) || (props.started && entity().state === "on");
+
+  /* Busy from the tap until Home Assistant is done. Integrations flip
+     in_progress off and on between download and install, so a pause of a
+     few seconds does not end it; asked for but never started, it lets go
+     after a minute. */
+  const reported = () => installing(entity());
+  const [holding, setHolding] = createSignal(false);
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  let startTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => (clearTimeout(holdTimer), clearTimeout(startTimer)));
+  createEffect(
+    on(reported, (now, before) => {
+      clearTimeout(holdTimer);
+      if (now) {
+        clearTimeout(startTimer);
+        setHolding(false);
+      } else if (before) {
+        setHolding(true);
+        holdTimer = setTimeout(() => {
+          setHolding(false);
+          props.onSettled();
+        }, 6000);
+      }
+    }),
+  );
+  createEffect(
+    on(
+      () => props.started,
+      (now) => {
+        clearTimeout(startTimer);
+        if (now && !reported()) startTimer = setTimeout(() => !reported() && props.onSettled(), 60_000);
+      },
+    ),
+  );
+  const busy = () => !props.done && (reported() || holding() || (props.started && entity().state === "on"));
+
+  /* The last percentage the integration gave, kept while it says nothing
+     between phases, so the label and the bar do not jump about. */
+  const percent = createMemo<number | undefined>((last) => {
+    if (props.done) return 100;
+    if (!busy()) return undefined;
+    return progress(entity()) ?? last;
+  });
   const picture = () => attr<string>(entity(), "entity_picture", "");
   const installed = () => attr<string>(entity(), "installed_version", "");
-  const latest = () => attr<string>(entity(), "latest_version", "");
+  const latest = createMemo(() => attr<string>(entity(), "latest_version", ""));
   const summary = () => attr<string>(entity(), "release_summary", "");
   const url = () => attr<string>(entity(), "release_url", "");
   const [pictureFailed, setPictureFailed] = createSignal(false);
@@ -332,10 +431,20 @@ function UpdateRow(props: {
      rows are never opened. */
   const [open, setOpen] = createSignal(false);
   const [notes, setNotes] = createSignal<string>();
-  const toggleNotes = async () => {
-    const next = !open();
-    setOpen(next);
-    if (!next || notes() !== undefined) return;
+  /* Another version came out while the board was open: its notes, not the old ones. */
+  createEffect(
+    on(
+      latest,
+      () => {
+        setNotes(undefined);
+        if (open()) void loadNotes();
+      },
+      { defer: true },
+    ),
+  );
+  const loadNotes = async () => {
+    if (notes() !== undefined) return;
+    const asked = latest();
     if (!has(entity(), RELEASE_NOTES)) {
       setNotes(summary());
       return;
@@ -345,15 +454,20 @@ function UpdateRow(props: {
         type: "update/release_notes",
         entity_id: entity().id,
       });
-      setNotes(reply || summary() || "");
+      if (asked === latest()) setNotes(typeof reply === "string" && reply.trim() ? reply : summary() || "");
     } catch {
-      setNotes(summary() || "");
+      if (asked === latest()) setNotes(summary() || "");
     }
+  };
+  const toggleNotes = () => {
+    const next = !open();
+    setOpen(next);
+    if (next) void loadNotes();
   };
   const canExpand = () => has(entity(), RELEASE_NOTES) || summary().length > 0;
 
   return (
-    <li class="rb-update" data-busy={busy()}>
+    <li class="rb-update" data-busy={busy()} data-done={props.done}>
       <div class="rb-update-main">
         <span class="rb-update-pic">
           <Show
@@ -375,15 +489,24 @@ function UpdateRow(props: {
           </span>
         </span>
 
+        <Show when={props.done}>
+          <span class="rb-update-state" data-done="true">
+            <Icon icon="mdi:check-circle" width="16" />
+            <span>Updated</span>
+          </span>
+        </Show>
         <Show
           when={!busy()}
           fallback={
             <span class="rb-update-state">
               <Icon icon="mdi:loading" width="16" class="rb-spin" />
-              <span>{progress(entity()) !== undefined ? `${Math.round(progress(entity())!)}%` : "Installing"}</span>
+              <span>
+                {percent() !== undefined ? `${Math.round(percent()!)}%` : reported() || holding() ? "Installing" : "Starting"}
+              </span>
             </span>
           }
         >
+          <Show when={!props.done}>
           <Show
             when={has(entity(), INSTALL)}
             fallback={
@@ -402,16 +525,23 @@ function UpdateRow(props: {
               {props.asking === `install:${entity().id}` ? "Sure?" : "Update"}
             </button>
           </Show>
+          </Show>
         </Show>
       </div>
 
-      <Show when={busy() && progress(entity()) !== undefined}>
-        <span class="rb-update-bar" style={{ "--rb-progress": `${progress(entity())}%` }} />
+      {/* One bar from the tap to the end: indeterminate until there is a
+          percentage, then filling, full when done. */}
+      <Show when={busy() || props.done}>
+        <span
+          class="rb-update-bar"
+          data-indeterminate={percent() === undefined}
+          style={{ "--rb-progress": `${percent() ?? 0}%` }}
+        />
       </Show>
 
-      <div class="rb-update-extras">
+      <div class="rb-update-extras" hidden={props.done}>
         <Show when={canExpand()}>
-          <button class="rb-update-link" aria-expanded={open()} onClick={() => void toggleNotes()}>
+          <button class="rb-update-link" aria-expanded={open()} onClick={toggleNotes}>
             <Icon icon={open() ? "mdi:chevron-up" : "mdi:text-box-outline"} width="14" />
             <span>{open() ? "Hide notes" : "What's new"}</span>
           </button>

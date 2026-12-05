@@ -13619,8 +13619,34 @@
   right: 0;
   bottom: 0;
   height: 3px;
-  background: linear-gradient(90deg, #3b82f6 var(--rb-progress), transparent var(--rb-progress));
-  transition: background 0.4s ease;
+  overflow: hidden;
+  background: color-mix(in srgb, #3b82f6 18%, transparent);
+}
+.rb-update-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--rb-progress);
+  border-radius: 0 3px 3px 0;
+  background: #3b82f6;
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rb-update-bar[data-indeterminate="true"]::after {
+  width: 35%;
+  border-radius: 3px;
+  animation: rb-update-slide 1.4s ease-in-out infinite;
+}
+@keyframes rb-update-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(290%); }
+}
+.rb-update[data-done="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, #22c55e 55%, transparent); transition: box-shadow 0.3s ease; }
+.rb-update[data-done="true"] .rb-update-bar::after { background: #22c55e; }
+.rb-update-state[data-done="true"] { color: #22c55e; }
+.rb-update-state > span { min-width: 4.6em; }
+.rb-update-extras[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rb-update-bar[data-indeterminate="true"]::after { animation: none; width: 100%; opacity: 0.5; }
 }
 .rb-update-extras {
   display: flex;
