@@ -17028,226 +17028,244 @@
 /* ---------- every route on one card (route.tsx RoutesSummary) ---------- */
 
 .rb-rsum,
-.rb-rsum-item,
-.rb-rsum-leg { --trip-tone: #22c55e; }
-:is(.rb-rsum, .rb-rsum-item, .rb-rsum-leg)[data-level="slow"] { --trip-tone: #f59e0b; }
-:is(.rb-rsum, .rb-rsum-item, .rb-rsum-leg)[data-level="jam"] { --trip-tone: #ef4444; }
-:is(.rb-rsum, .rb-rsum-leg)[data-down="true"] { --trip-tone: var(--rb-dim); }
+.rb-rsum-hero,
+.rb-rsum-lane { --trip-tone: #22c55e; }
+:is(.rb-rsum, .rb-rsum-hero, .rb-rsum-lane)[data-level="slow"] { --trip-tone: #f59e0b; }
+:is(.rb-rsum, .rb-rsum-hero, .rb-rsum-lane)[data-level="jam"] { --trip-tone: #ef4444; }
+:is(.rb-rsum-hero, .rb-rsum-lane)[data-down="true"] { --trip-tone: var(--rb-dim); }
 
 .rb-rsum {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
   overflow: hidden;
   isolation: isolate;
-  gap: 0.7rem;
-  min-height: 0;
 }
 .rb-rsum[role="button"] { cursor: pointer; }
-/* The worst route's colour, as a glow behind the headline. */
+/* The worst route's colour, as light from the top corner. */
 .rb-rsum::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -40% 35% 45% -30%;
+  inset: -55% 30% 50% -35%;
   pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--trip-tone) 30%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--trip-tone) 26%, transparent), transparent);
 }
 
-.rb-rsum-hero { display: flex; align-items: center; gap: 0.7rem; min-width: 0; flex: none; }
-.rb-rsum-badge {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.9rem;
-  color: var(--trip-tone);
-  background: color-mix(in srgb, var(--trip-tone) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--trip-tone) 32%, transparent);
-}
-.rb-rsum-titles { display: flex; flex-direction: column; gap: 0.1rem; flex: 1; min-width: 0; }
+.rb-rsum-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; flex: none; }
 .rb-rsum-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 0.66rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--rb-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.rb-rsum-head { font-size: 1.12rem; font-weight: 640; line-height: 1.15; letter-spacing: -0.01em; color: var(--rb-ink); }
-.rb-rsum-sub { font-size: 0.76rem; color: var(--rb-dim); }
-.rb-rsum-flags { display: flex; gap: 0.3rem; flex: none; align-self: flex-start; }
+.rb-rsum-kicker > svg { flex: none; color: var(--trip-tone); }
+.rb-rsum-flags { display: inline-flex; gap: 0.3rem; flex: none; }
 .rb-rsum-flags > span {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
-  padding: 0.15rem 0.45rem;
+  padding: 0.12rem 0.45rem;
   border-radius: 999px;
   font-size: 0.7rem;
-  font-weight: 650;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: #f59e0b;
-  background: color-mix(in srgb, #f59e0b 16%, transparent);
+  background: rgb(245 158 11 / 0.14);
 }
 
+/* The trip that matters now. */
+.rb-rsum-hero { display: flex; align-items: center; gap: 0.85rem; min-width: 0; flex: none; }
+.rb-rsum-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 4.4rem;
+  aspect-ratio: 1;
+  border-radius: 1.2rem;
+  line-height: 1;
+  color: var(--trip-tone);
+  background: color-mix(in srgb, var(--trip-tone) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--trip-tone) 30%, transparent);
+}
+.rb-rsum-big > b { font-size: 1.9rem; font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.rb-rsum-big > small { margin-top: 0.1rem; font-size: 0.68rem; font-weight: 650; opacity: 0.85; }
+.rb-rsum-what { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.rb-rsum-what > strong { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.01em; }
+.rb-rsum-state > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rb-rsum-state { display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.8rem; font-weight: 650; color: var(--trip-tone); }
+.rb-rsum-state > i {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--trip-tone);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--trip-tone) 25%, transparent);
+}
+.rb-rsum-hero:not([data-level="clear"]) .rb-rsum-state > i { animation: rb-rsum-pulse 2s ease-in-out infinite; }
+@keyframes rb-rsum-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--trip-tone) 0%, transparent); } }
+.rb-rsum-eta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--rb-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every way of every route, on one time scale. */
 .rb-rsum-list {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.55rem;
   min-height: 0;
   margin: 0;
   padding: 0;
-  list-style: none;
   overflow-y: auto;
+  list-style: none;
   scrollbar-width: none;
 }
 .rb-rsum-list::-webkit-scrollbar { display: none; }
-
 .rb-rsum-item {
-  display: grid;
-  gap: 0.4rem;
-  min-width: 0;
-  padding: 0.55rem 0.6rem 0.6rem 0.75rem;
-  border-radius: 0.95rem;
-  background: color-mix(in srgb, var(--rb-ink) 5%, transparent);
-  box-shadow: inset 0 0 0 1px var(--rb-edge), inset 3px 0 0 var(--trip-tone);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.045);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
 }
+.rb-board[data-scheme="light"] .rb-rsum-item { background: rgb(0 0 0 / 0.035); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.05); }
 .rb-rsum-name { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; min-width: 0; }
-.rb-rsum-name > span { font-size: 0.9rem; font-weight: 620; color: var(--rb-ink); }
+.rb-rsum-name > span { font-size: 0.88rem; font-weight: 650; }
 .rb-rsum-name > small { flex: none; font-size: 0.7rem; color: var(--rb-dim); font-variant-numeric: tabular-nums; }
 
-.rb-rsum-legs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; }
-.rb-rsum-leg {
+.rb-rsum-lane {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "dir delay" "time arrive" "bar bar";
+  grid-template-columns: 1rem minmax(0, 1fr) 3.4rem 2.1rem;
   align-items: center;
-  gap: 0.2rem 0.4rem;
-  min-width: 0;
-  padding: 0.45rem 0.55rem 0.5rem;
-  border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--rb-ink) 4%, transparent);
+  gap: 0.5rem;
+  min-height: 1.5rem;
+  border-radius: 0.5rem;
 }
-.rb-rsum-leg[role="button"] { cursor: pointer; transition: background 0.2s ease; }
-.rb-rsum-leg[role="button"]:hover { background: color-mix(in srgb, var(--rb-ink) 9%, transparent); }
-.rb-rsum-dir {
-  grid-area: dir;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-  font-size: 0.64rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--rb-dim);
-}
-.rb-rsum-dir > svg { flex: none; color: var(--trip-tone); }
-.rb-rsum-time { grid-area: time; display: flex; align-items: baseline; gap: 0.2rem; line-height: 1; }
-.rb-rsum-time > b { font-size: 1.45rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--rb-ink); }
-.rb-rsum-time > small { font-size: 0.72rem; color: var(--rb-dim); }
-.rb-rsum-delay {
-  grid-area: delay;
-  justify-self: end;
-  padding: 0.05rem 0.4rem;
+.rb-rsum-lane[role="button"] { cursor: pointer; }
+.rb-rsum-lane[role="button"]:hover { background: rgb(255 255 255 / 0.05); }
+.rb-rsum-lane-dir { color: var(--rb-dim); }
+.rb-rsum-track {
+  position: relative;
+  display: block;
+  height: 0.5rem;
   border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 700;
+  background: rgb(127 127 127 / 0.14);
+  overflow: hidden;
+}
+.rb-rsum-track--none { height: auto; overflow: visible; font-size: 0.74rem; color: var(--rb-dim); background: none; grid-column: 2 / -1; }
+.rb-rsum-fill {
+  display: flex;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rb-rsum-fill > i { min-width: 0; background: color-mix(in srgb, var(--trip-tone) 55%, rgb(255 255 255 / 0.2)); }
+.rb-rsum-fill > b {
+  min-width: 0.35rem;
+  background: repeating-linear-gradient(-45deg, var(--trip-tone) 0 4px, color-mix(in srgb, var(--trip-tone) 70%, #000) 4px 7px);
+}
+.rb-rsum-min { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.18rem; line-height: 1; white-space: nowrap; }
+.rb-rsum-min > b { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rb-rsum-min > small { font-size: 0.66rem; color: var(--rb-dim); }
+.rb-rsum-chip {
+  justify-self: start;
+  padding: 0.08rem 0.32rem;
+  border-radius: 0.4rem;
+  font-size: 0.66rem;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
   color: var(--trip-tone);
   background: color-mix(in srgb, var(--trip-tone) 16%, transparent);
 }
-.rb-rsum-arrive { grid-area: arrive; justify-self: end; align-self: end; font-size: 0.74rem; font-weight: 600; color: var(--rb-dim); font-variant-numeric: tabular-nums; }
-.rb-rsum-none { grid-area: time; font-size: 0.8rem; color: var(--rb-dim); }
-.rb-rsum-leg > .rb-trip-bar { grid-area: bar; margin-top: 0.15rem; }
+.rb-rsum-chip[data-on="false"] { visibility: hidden; }
 
-/* Landscape — a tablet, a desktop: the headline as a column of its own
-   beside the routes, each destination one row with its two ways. */
+/* Wide: the headline on the left, the lanes beside it. */
 .rb-rsum[data-layout="landscape"] {
   display: grid;
-  grid-template-columns: minmax(11rem, 0.75fr) minmax(0, 2fr);
-  align-items: stretch;
-  gap: 1rem;
-  padding: 1rem;
+  grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 1.4fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.75rem 1.2rem;
 }
-.rb-rsum[data-layout="landscape"]::before { inset: -50% 55% -50% -25%; }
-.rb-rsum[data-layout="landscape"] .rb-rsum-hero {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 0.25rem 0.2rem;
-}
-.rb-rsum[data-layout="landscape"] .rb-rsum-badge { width: 3rem; height: 3rem; border-radius: 1.05rem; }
-.rb-rsum[data-layout="landscape"] .rb-rsum-head { font-size: 1.55rem; font-weight: 560; letter-spacing: -0.02em; }
-.rb-rsum[data-layout="landscape"] .rb-rsum-flags { align-self: flex-start; }
-.rb-rsum[data-layout="landscape"] .rb-rsum-list { justify-content: center; }
-.rb-rsum[data-layout="landscape"] .rb-rsum-item {
-  grid-template-columns: minmax(6.5rem, 0.6fr) minmax(0, 2fr);
-  align-items: center;
-  gap: 0.75rem;
-}
-.rb-rsum[data-layout="landscape"] .rb-rsum-name { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
-.rb-rsum[data-layout="landscape"] .rb-rsum-name > span { font-size: 1rem; }
+.rb-rsum[data-layout="landscape"] .rb-rsum-top { grid-column: 1 / -1; }
+.rb-rsum[data-layout="landscape"] .rb-rsum-hero { flex-direction: column; align-items: flex-start; align-self: center; gap: 0.7rem; min-width: 0; }
+.rb-rsum[data-layout="landscape"] .rb-rsum-what { width: 100%; }
+.rb-rsum[data-layout="landscape"] .rb-rsum-big { width: 5.4rem; border-radius: 1.4rem; }
+.rb-rsum[data-layout="landscape"] .rb-rsum-big > b { font-size: 2.4rem; }
+.rb-rsum[data-layout="landscape"] .rb-rsum-what > strong { font-size: 1.3rem; }
+.rb-rsum[data-layout="landscape"] .rb-rsum-list { align-self: center; max-height: 100%; }
 
-/* At the head of the Routes overlay: a surface of its own, not a tile. */
-.rb-rsum[data-panel="true"] { flex: none; margin-bottom: 0.9rem; }
+/* In the overlay: no fixed height to fit, more air. */
+.rb-rsum[data-panel="true"] { flex: none; overflow: visible; margin-bottom: 0.9rem; }
 
 /* On the board: two columns wide, and two rows high for more than one
    destination's worth of routes. */
 .rb-board .rb-card--routes:not([data-panel="true"]) { grid-column: span 2; }
 .rb-board .rb-card--routes[data-many="true"]:not([data-panel="true"]) { grid-row: span 2; }
+.rb-rsum[data-panel="true"] .rb-rsum-list { overflow: visible; }
 
-/* A tile — a phone's column, a small card: the headline in a line, and each
-   destination one row of its times. */
-.rb-rsum[data-fit="tile"] { gap: 0.5rem; }
-.rb-rsum[data-fit="tile"] :is(.rb-rsum-badge, .rb-rsum-flags, .rb-rsum-sub) { display: none; }
-.rb-rsum[data-fit="tile"] .rb-rsum-head { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rb-rsum[data-fit="tile"] .rb-rsum-list { gap: 0.35rem; }
-.rb-rsum[data-fit="tile"] .rb-rsum-item { gap: 0.3rem; padding: 0.45rem 0.5rem 0.5rem 0.65rem; border-radius: 0.8rem; }
-.rb-rsum[data-fit="tile"] .rb-rsum-name > span { font-size: 0.8rem; }
-.rb-rsum[data-fit="tile"] .rb-rsum-name > small { display: none; }
-.rb-rsum[data-fit="tile"] .rb-rsum-legs { grid-auto-flow: row; gap: 0.2rem; }
-.rb-rsum[data-fit="tile"] .rb-rsum-leg {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "dir time delay";
-  gap: 0.35rem;
-  padding: 0;
-  background: none;
-}
-.rb-rsum[data-fit="tile"] .rb-rsum-dir > span,
-.rb-rsum[data-fit="tile"] .rb-rsum-leg > :is(.rb-rsum-arrive, .rb-trip-bar) { display: none; }
-.rb-rsum[data-fit="tile"] .rb-rsum-time > b { font-size: 1.05rem; }
-.rb-rsum[data-fit="tile"] .rb-rsum-none { grid-area: time; font-size: 0.74rem; }
-
-/* Landscape: the way back in its own column on every row, so the times
-   line up down the card. */
-.rb-rsum[data-layout="landscape"] .rb-rsum-legs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.rb-rsum[data-layout="landscape"] .rb-rsum-leg[title="Way back"]:only-child { grid-column: 2; }
-
-/* On the board, where the tile's height is fixed: each destination one
-   line — its name, then the way there and back as time and delay. The
-   arrival and the bars are the overlay's. */
+/* On the board, where the tile's height is fixed: the destinations without
+   their own boxes, so more of them fit. */
+.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-eta { -webkit-line-clamp: 1; }
+.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-list { gap: 0; }
 .rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-item {
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: grid;
+  grid-template-columns: minmax(3.5rem, 0.32fr) minmax(0, 1fr);
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.45rem 0.55rem 0.45rem 0.75rem;
+  column-gap: 0.6rem;
+  row-gap: 0.15rem;
+  padding: 0.45rem 0.1rem;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border-top: 1px solid rgb(127 127 127 / 0.16);
 }
-.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-name { flex-direction: column; align-items: flex-start; gap: 0; }
-.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-legs { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 5.6rem; gap: 0.3rem; }
-.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-leg {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "dir time" "dir delay";
-  gap: 0 0.35rem;
-  padding: 0.3rem 0.45rem;
+.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-name { grid-column: 1; grid-row: 1 / span 2; flex-direction: column; align-items: flex-start; gap: 0; }
+.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-name > small { font-size: 0.64rem; }
+.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-lane { grid-column: 2; min-height: 1.35rem; grid-template-columns: 0.9rem minmax(0, 1fr) 3rem 1.9rem; gap: 0.4rem; }
+
+/* A narrow tile (a phone's half column): the number and the lanes only. */
+.rb-rsum[data-fit="tile"] { gap: 0.55rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-flags,
+.rb-rsum[data-fit="tile"] .rb-rsum-eta,
+.rb-rsum[data-fit="tile"] .rb-rsum-name > small { display: none; }
+.rb-rsum[data-fit="tile"] .rb-rsum-hero { gap: 0.6rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-big { width: 3.2rem; border-radius: 0.9rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-big > b { font-size: 1.35rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-big > small { font-size: 0.6rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-what > strong { font-size: 0.9rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rb-rsum[data-fit="tile"] .rb-rsum-state { font-size: 0.7rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-item { padding: 0.4rem 0.5rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-lane { grid-template-columns: 0.9rem minmax(0, 1fr) auto; gap: 0.35rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-chip { display: none; }
+.rb-rsum[data-fit="tile"] .rb-rsum-min > b { font-size: 0.92rem; }
+.rb-rsum[data-fit="tile"] .rb-rsum-lane-dir { width: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-rsum-hero .rb-rsum-state > i { animation: none !important; }
+  .rb-rsum-fill { transition: none; }
 }
-.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-dir > span,
-.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-leg > :is(.rb-rsum-arrive, .rb-trip-bar) { display: none; }
-.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-delay { justify-self: start; padding: 0 0.35rem; font-size: 0.62rem; }
-.rb-board .rb-rsum:not([data-panel="true"]):not([data-fit="tile"]) .rb-rsum-time > b { font-size: 1.15rem; }
-.rb-board .rb-rsum[data-layout="landscape"]:not([data-panel="true"]) .rb-rsum-leg[title="Way back"]:only-child { grid-column: auto; }
-.rb-rsum[data-layout="landscape"] .rb-rsum-titles { flex: none; }
 
 
 /* A Lovelace card inside the board's overlay (lovelace.tsx). */
