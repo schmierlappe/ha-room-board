@@ -95,6 +95,18 @@ export const remoteProfilesField = () =>
               "is switched on.",
             default: "",
           }),
+          tvProfile: field.text({
+            title: "Plugged into the TV",
+            description:
+              "Optional, for an Apple TV: the name of the TV's own profile (e.g. MiTV). Watch on TV switches " +
+              "that TV on and to the input below before opening Plezy.",
+            default: "",
+          }),
+          tvInput: field.text({
+            title: "TV input",
+            description: "Optional, with the above: the TV's HDMI input the Apple TV is on, e.g. HDMI 3.",
+            default: "",
+          }),
           preset: field.choice(
             ["androidtv", "firetv", "appletv", "harmony", "vuplus", "custom"],
             {
