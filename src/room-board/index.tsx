@@ -876,6 +876,24 @@ function RoomBoard(props: { config: Config }) {
         return [{ label, entity: profile.player[0], via: "adb" as const, plexClient: pair(`${label} ${[...profile.player, ...(profile.forPlayers ?? [])].join(" ")}`, profile.player[0]), power: powerOf(profile, label, profile.player[0]) }];
       }
       const remote = profile?.kind === "remote" ? profile.entity?.[0] : undefined;
+      /* An Apple TV: Plezy opened by the Apple TV integration's player (the
+         one on the remote's device), on the TV named in tvProfile at its
+         HDMI input. */
+      if (remote && haStore.entityRegistry[remote]?.platform === "apple_tv") {
+        const label = profile.label || remote;
+        const device = haStore.entityRegistry[remote]?.device_id;
+        const player =
+          (profile.forPlayers ?? []).find((id: unknown) => typeof id === "string" && haStore.entityRegistry[id]?.platform === "apple_tv") ??
+          Object.entries(haStore.entityRegistry).find(([id, e]) => id.startsWith("media_player.") && e?.platform === "apple_tv" && !!device && e.device_id === device)?.[0];
+        if (!player) return [];
+        const tvName = String(profile.tvProfile ?? "").trim().toLowerCase();
+        const tv = tvName ? (props.config.remoteProfiles ?? []).find((p: any) => String(p?.label ?? "").trim().toLowerCase() === tvName) : undefined;
+        const input = Number(String(profile.tvInput ?? "").match(/\d+/)?.[0]);
+        const tvRemote = tv?.kind === "remote" ? tv.entity?.[0] : undefined;
+        const tvAdb = [...(tv?.player ?? []), ...(tv?.forPlayers ?? [])].find((id: unknown) => typeof id === "string" && haStore.entityRegistry[id]?.platform === "androidtv");
+        const power: Screen["power"] = tv && input >= 1 && input <= 4 && (tvRemote || tvAdb) ? { kind: "input", remote: tvRemote, adb: tvAdb, input } : undefined;
+        return [{ label, entity: player, via: "appletv" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, player), power }];
+      }
       if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote") {
         const label = profile.label || remote;
         return [{ label, entity: remote, via: "remote" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, remote), power: powerOf(profile, label, remote), adb: (profile.forPlayers ?? []).find((id: unknown) => typeof id === "string" && haStore.entityRegistry[id]?.platform === "androidtv") }];

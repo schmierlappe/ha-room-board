@@ -257,6 +257,17 @@ const worse = (a: Leg, b: Leg) =>
 const km = (value: number | undefined) =>
   value === undefined ? "" : `${value.toLocaleString(undefined, { maximumFractionDigits: value < 10 ? 1 : 0 })} km`;
 
+/** A destination's length; both when the way back is another road ("39 / 31 km"). */
+function lengths(there?: Leg, back?: Leg): string {
+  const a = there?.read().km;
+  const b = back?.read().km;
+  if (a !== undefined && b !== undefined && Math.abs(a - b) >= 1) {
+    const f = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: v < 10 ? 1 : 0 });
+    return `${f(a)} / ${f(b)} km`;
+  }
+  return km(a ?? b);
+}
+
 /** How a trip compares with the usual time for this hour. */
 function versusUsual(read: Reading): string {
   if (read.usual === undefined || read.minutes === undefined) return "";
@@ -276,7 +287,8 @@ function Lane(props: { leg: Leg; longest: number; onPick?: (route: Route) => voi
   const back = () => props.leg.route.back;
   const minutes = () => r().minutes ?? 0;
   const span = () => (props.longest ? Math.max(0.06, Math.min(1, minutes() / props.longest)) : 0);
-  const late = () => (minutes() ? Math.min(1, r().delay / minutes()) : 0);
+  /* A minute or so is not traffic (level): no tail and no badge for it. */
+  const late = () => (minutes() && r().level !== "clear" ? Math.min(1, r().delay / minutes()) : 0);
   return (
     <div
       class="rb-rsum-lane"
@@ -300,8 +312,8 @@ function Lane(props: { leg: Leg; longest: number; onPick?: (route: Route) => voi
           <b>{r().minutes}</b>
           <small>min</small>
         </span>
-        <span class="rb-rsum-chip" data-on={r().delay >= 1}>
-          {r().delay >= 1 ? `+${Math.round(r().delay)}` : ""}
+        <span class="rb-rsum-chip" data-on={r().level !== "clear"}>
+          {r().level !== "clear" ? `+${Math.round(r().delay)}` : ""}
         </span>
       </Show>
     </div>
@@ -378,10 +390,21 @@ export function RoutesSummary(props: {
   /* Others with traffic, when the card leads with a clear one. */
   const elsewhere = createMemo(() => live().filter((leg) => leg !== focus() && leg.read().level !== "clear").length);
   const longest = createMemo(() => Math.max(1, ...live().map((leg) => leg.read().minutes ?? 0)));
-  const totals = createMemo(() => ({
-    reports: live().reduce((sum, leg) => sum + leg.read().reports, 0),
-    cameras: live().reduce((sum, leg) => sum + leg.read().cameras, 0),
-  }));
+  /* A destination's way there and back mostly share their road, so its
+     cameras and reports count once: the larger of the two, summed over the
+     destinations. */
+  const totals = createMemo(() => {
+    const ok = (leg?: Leg) => (leg && !leg.read().down ? leg.read() : undefined);
+    let reports = 0;
+    let cameras = 0;
+    for (const group of groups()) {
+      const there = ok(group.there);
+      const back = ok(group.back);
+      reports += Math.max(there?.reports ?? 0, back?.reports ?? 0);
+      cameras += Math.max(there?.cameras ?? 0, back?.cameras ?? 0);
+    }
+    return { reports, cameras };
+  });
 
   let el!: HTMLElement;
   const [width, setWidth] = createSignal(0);
@@ -459,7 +482,7 @@ export function RoutesSummary(props: {
             <li class="rb-rsum-item">
               <div class="rb-rsum-name">
                 <span class="rb-truncate">{group.name}</span>
-                <small>{km((group.there ?? group.back)?.read().km)}</small>
+                <small>{lengths(group.there, group.back)}</small>
               </div>
               <Show when={group.there}>
                 {(leg) => <Lane leg={leg()} longest={longest()} onPick={props.inPanel && props.details !== false ? pick : undefined} />}

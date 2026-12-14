@@ -3,6 +3,7 @@ import { Icon, useService } from "@glasshome/widget-sdk";
 import type { EntityView } from "@glasshome/widget-sdk";
 import { hass } from "../ha/store";
 import { attr } from "./util";
+import { githubNotes, githubRelease } from "./release-notes";
 
 /**
  * Home Assistant's update entities: the core, the OS, add-ons, HACS cards and
@@ -442,29 +443,34 @@ function UpdateRow(props: {
       { defer: true },
     ),
   );
+  /* Home Assistant's notes first; where it has none (the Marketplace's
+     cards and integrations), the GitHub release the row links to; then
+     the summary. Notes that are only a notice ("A reboot is required…")
+     still count: they are what the release says. */
   const loadNotes = async () => {
     if (notes() !== undefined) return;
     const asked = latest();
-    if (!has(entity(), RELEASE_NOTES)) {
-      setNotes(summary());
-      return;
+    let text = "";
+    if (has(entity(), RELEASE_NOTES)) {
+      try {
+        const reply = await hass().connection.sendMessagePromise<string | null>({
+          type: "update/release_notes",
+          entity_id: entity().id,
+        });
+        if (typeof reply === "string" && plainNotes(reply)) text = reply;
+      } catch {
+        /* Not allowed for this user, or the integration failed: GitHub next. */
+      }
     }
-    try {
-      const reply = await hass().connection.sendMessagePromise<string | null>({
-        type: "update/release_notes",
-        entity_id: entity().id,
-      });
-      if (asked === latest()) setNotes(typeof reply === "string" && reply.trim() ? reply : summary() || "");
-    } catch {
-      if (asked === latest()) setNotes(summary() || "");
-    }
+    if (!text && url()) text = await githubNotes(url(), asked);
+    if (asked === latest()) setNotes(text || summary() || "");
   };
   const toggleNotes = () => {
     const next = !open();
     setOpen(next);
     if (next) void loadNotes();
   };
-  const canExpand = () => has(entity(), RELEASE_NOTES) || summary().length > 0;
+  const canExpand = () => has(entity(), RELEASE_NOTES) || summary().length > 0 || !!githubRelease(url(), latest());
 
   return (
     <li class="rb-update" data-busy={busy()} data-done={props.done}>
@@ -573,7 +579,22 @@ function UpdateRow(props: {
       <Show when={open()}>
         <div class="rb-update-notes">
           <Show when={notes() !== undefined} fallback={<span class="rb-update-loading">Loading…</span>}>
-            {plainNotes(notes() ?? "") || "No notes for this release."}
+            <Show
+              when={plainNotes(notes() ?? "")}
+              fallback={
+                <span class="rb-update-loading">
+                  No notes for this release
+                  <Show when={url()}>
+                    {" · "}
+                    <a href={url()} target="_blank" rel="noreferrer">
+                      Open the release page
+                    </a>
+                  </Show>
+                </span>
+              }
+            >
+              {(text) => text()}
+            </Show>
           </Show>
         </div>
       </Show>

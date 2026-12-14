@@ -22,13 +22,18 @@ export type Screen = {
   /** androidtv (adb) media player, an Android TV Remote remote entity, or —
    *  via "plex" — only a Plex client (Plezy on an iPhone). */
   entity: string;
-  via: "adb" | "remote" | "plex";
+  via: "adb" | "remote" | "plex" | "appletv";
   /** The Plex app's or Plezy's player on the same device (Plex integration):
    *  Play goes through it while it is there, which is Plex's own way in. */
   plexClient?: string;
   /** How the TV is switched on: a Harmony activity on its hub, or its ADB
    *  player woken (media_player.turn_on). */
-  power?: { kind: "activity"; hub: string; activity: string } | { kind: "player"; entity: string };
+  power?:
+    | { kind: "activity"; hub: string; activity: string }
+    | { kind: "player"; entity: string }
+    /* An Apple TV on a TV's HDMI input: the TV switched on by its Android
+       TV Remote (or ADB), then set to that input. */
+    | { kind: "input"; remote?: string; adb?: string; input: number };
   /** An androidtv (adb) player on the same TV, for a screen reached by
    *  Android TV Remote: apps are opened through it, since Android TV Remote
    *  opens only Play Store apps. */
@@ -374,7 +379,13 @@ export function PlexDetail(props: {
    */
   /* What switches each TV on, live: the Harmony hubs and the ADB players. */
   const powerEntities = useEntities(() =>
-    props.screens.flatMap((x) => (x.power ? [x.power.kind === "activity" ? x.power.hub : x.power.entity] : [])),
+    props.screens.flatMap((x) => {
+      const power = x.power;
+      if (!power) return [];
+      if (power.kind === "activity") return [power.hub];
+      if (power.kind === "input") return [power.remote, power.adb].filter((id): id is string => !!id);
+      return [power.entity];
+    }),
   );
   /** Is the TV on: its activity running on the hub, or its player awake. */
   const tvOn = (screen: Screen) => {
@@ -383,6 +394,10 @@ export function PlexDetail(props: {
     if (power.kind === "activity") {
       const hub = powerEntities().find((e) => e.id === power.hub);
       return String(hub?.attributes?.current_activity ?? "") === power.activity;
+    }
+    if (power.kind === "input") {
+      const ids = [power.remote, power.adb].filter(Boolean);
+      return powerEntities().some((e) => ids.includes(e.id) && !["off", "standby", "unavailable", "unknown"].includes(e.state));
     }
     const state = powerEntities().find((e) => e.id === power.entity)?.state ?? "off";
     return !["off", "standby", "unavailable", "unknown"].includes(state);
@@ -431,7 +446,10 @@ export function PlexDetail(props: {
     setStatus({ text: `Switching on ${screen.label}${power.kind === "activity" ? ` (${power.activity})` : ""}…` });
     try {
       if (power.kind === "activity") await callService("remote", "turn_on", { activity: power.activity }, { entity_id: power.hub });
-      else await callService("media_player", "turn_on", {}, { entity_id: power.entity });
+      else if (power.kind === "input") {
+        if (power.remote) await callService("remote", "turn_on", {}, { entity_id: power.remote });
+        else if (power.adb) await callService("media_player", "turn_on", {}, { entity_id: power.adb });
+      } else await callService("media_player", "turn_on", {}, { entity_id: power.entity });
       setStatus({ text: `${screen.label} is on${power.kind === "activity" ? ` (${power.activity})` : ""}.` });
     } catch (error) {
       setStatus({ text: errorMessage(error, `${screen.label} did not switch on.`), error: true });
@@ -460,11 +478,28 @@ export function PlexDetail(props: {
       }
       await new Promise((r) => setTimeout(r, screen.power?.kind === "activity" ? 8000 : 4000));
     }
+    if (screen.via === "appletv") {
+      await playOnAppleTv(screen);
+      return;
+    }
     if (screen.via !== "plex") {
       const link = `plezy://play?server=${encodeURIComponent(it.server)}&id=${encodeURIComponent(it.ratingKey)}${it.kind === "show" ? "&mode=next" : ""}`;
       if (await openOn(screen, link, `${it.title} in Plezy`, PLEZY)) setStatus({ text: `${it.title} is starting on ${screen.label} (Plezy).` });
       return;
     }
+    if (await playThroughPlex(screen)) return;
+    setStatus({ text: `Open Plezy on ${screen.label} first, then press Play again.`, error: true });
+  };
+
+  /**
+   * Plays the item on the screen's Plex client: through Home Assistant's
+   * Plex integration while it shows the client, else through the Plex
+   * server when it lists a player by the screen's name. False when neither
+   * knows the screen's player (Plezy not open there).
+   */
+  const playThroughPlex = async (screen: Screen, quiet = false): Promise<boolean> => {
+    const it = item();
+    if (!it.server || !it.ratingKey) return false;
     if (screen.plexClient && clientReady(screen)) {
       const resume = it.kind === "show" || !!it.progress;
       setStatus({ text: `Starting ${it.title} on ${screen.label}…` });
@@ -482,27 +517,73 @@ export function PlexDetail(props: {
       } catch (error) {
         setStatus({ text: errorMessage(error, `${screen.label} did not take it.`), error: true });
       }
-      return;
+      return true;
     }
-    /* Through the Plex server, when it lists the phone's player by name. */
     const plex = props.plex;
     if (plex) {
       try {
         const offset = it.progress && it.runtime ? it.progress * it.runtime * 60_000 : 0;
         const client = (await plexClients(plex.conn))
-          .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) }))
+          .map((c) => ({ c, score: nameScore(`${screen.label} ${screen.entity}`, c.name) + (/plezy/i.test(`${c.product} ${c.name}`) ? 0.5 : 0) }))
           .filter((x) => x.score >= 1)
           .sort((a, b) => b.score - a.score)[0]?.c;
         if (client) {
           await plexPlayOn(plex.conn, plex.server, client.id, it.ratingKey, offset);
           setStatus({ text: `${it.title} is playing on ${screen.label} (${client.product || "Plex"}).` });
-          return;
+          return true;
         }
-      } catch {
-        /* Said below. */
+      } catch (error) {
+        if (!quiet) setStatus({ text: errorMessage(error, `${screen.label} did not take it.`), error: true });
       }
     }
-    setStatus({ text: `Open Plezy on ${screen.label} first, then press Play again.`, error: true });
+    return false;
+  };
+
+  /**
+   * An Apple TV: Plezy for tvOS takes no link from outside, so the Apple TV
+   * is woken, the TV it is plugged into switched on and set to its HDMI
+   * input, Plezy opened (Home Assistant's Apple TV integration), and once
+   * Plezy has shown up as a Plex player the item is played through Plex.
+   */
+  const playOnAppleTv = async (screen: Screen) => {
+    const it = item();
+    const power = screen.power?.kind === "input" ? screen.power : undefined;
+    try {
+      if (!(screen.plexClient && clientReady(screen))) {
+        setStatus({ text: `Waking ${screen.label}…` });
+        await callService("media_player", "turn_on", {}, { entity_id: screen.entity }).catch(() => undefined);
+      }
+      if (power) {
+        if (!tvOn(screen)) {
+          await powerOn(screen);
+          await new Promise((r) => setTimeout(r, 4000));
+        }
+        /* Every time: the TV may be on its own tuner or another input. */
+        const key = `KEYCODE_TV_INPUT_HDMI_${power.input}`;
+        setStatus({ text: `Switching the TV to HDMI ${power.input}…` });
+        if (power.adb) await callService("androidtv", "adb_command", { command: `input keyevent ${key}` }, { entity_id: power.adb });
+        else if (power.remote) await callService("remote", "send_command", { command: key.replace(/^KEYCODE_/, "") }, { entity_id: power.remote });
+      }
+    } catch (error) {
+      setStatus({ text: errorMessage(error, `${screen.label} did not switch on.`), error: true });
+      return;
+    }
+    if (await playThroughPlex(screen, true)) return;
+    setStatus({ text: `Opening Plezy on ${screen.label}…` });
+    try {
+      await callService("media_player", "select_source", { source: "Plezy" }, { entity_id: screen.entity });
+    } catch (error) {
+      setStatus({ text: errorMessage(error, `Plezy did not open on ${screen.label}.`), error: true });
+      return;
+    }
+    /* Plezy announces itself to the Plex server a few seconds after it opens. */
+    const until = Date.now() + 30_000;
+    while (Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 2000));
+      setStatus({ text: `Waiting for Plezy on ${screen.label}…` });
+      if (await playThroughPlex(screen, true)) return;
+    }
+    setStatus({ text: `Plezy is open on ${screen.label}, but Plex does not list it yet. Press Play again in a moment to start ${it.title}.`, error: true });
   };
 
   /** Hands a link to a television: adb's VIEW intent, or Android TV Remote's activity. */
@@ -649,7 +730,7 @@ export function PlexDetail(props: {
                             </div>
                           )}
                         </For>
-                        <Show when={trailer() && screen().via !== "plex"}>
+                        <Show when={trailer() && screen().via !== "plex" && screen().via !== "appletv"}>
                           <button
                             type="button"
                             class="rb-px-on-extra"
