@@ -17631,3 +17631,64 @@
 .rb-board[data-narrow="true"] .rb-laundry-text > b { font-size: 0.72rem; }
 .rb-board[data-narrow="true"] .rb-laundry-item + .rb-laundry-item { padding-left: 0.4rem; }
 .rb-board[data-narrow="true"] .rb-panel-head:has(> .rb-laundry-pill) > .rb-panel-meta { display: none; }
+
+/* ---------- the room picker on a slow screen (Lite) ---------- */
+.rb-roomgrid {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: max(var(--rb-pad, 1rem), 0.9rem);
+  color: var(--rb-ink);
+  background: var(--rb-page, #0d1117);
+}
+.rb-roomgrid-head { display: flex; align-items: center; justify-content: space-between; flex: none; }
+.rb-roomgrid-head > h2 { margin: 0; font-size: 1.3rem; font-weight: 650; }
+.rb-roomgrid-close {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: color-mix(in srgb, var(--rb-ink) 10%, transparent);
+  cursor: pointer;
+}
+.rb-roomgrid-tiles {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  grid-auto-rows: minmax(6rem, 8.5rem);
+  align-content: start;
+  gap: 0.6rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+.rb-roomgrid-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 0;
+  border-radius: 1rem;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rb-ink) 8%, var(--rb-page, #0d1117));
+}
+.rb-roomgrid-tile > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rb-roomgrid-tile:active { background: color-mix(in srgb, var(--rb-ink) 16%, var(--rb-page, #0d1117)); }
+.rb-roomgrid-tile[data-active="true"] {
+  color: var(--rb-on-primary, #fff);
+  background: var(--rb-primary, #3b82f6);
+}
+/* The three-way switch: the chosen one filled. */
+.rb-setup-device-btn[data-on="true"] { color: var(--rb-on-primary, #fff); background: var(--rb-primary, #3b82f6); }

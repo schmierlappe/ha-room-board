@@ -157,6 +157,26 @@ function writePerf(value: string): void {
     /* No storage: Auto measures again next time. */
   }
 }
+/* Chosen on this screen in the room's menu (Lite or Full), over Auto and
+   over the card's own setting: the one wall display that is slow gets Lite
+   without every screen sharing the dashboard getting it too. */
+const SCREEN_KEY = "ha-room-board-perf-screen";
+function readScreen(): "lite" | "full" | "" {
+  try {
+    const value = localStorage.getItem(SCREEN_KEY);
+    return value === "lite" || value === "full" ? value : "";
+  } catch {
+    return "";
+  }
+}
+function writeScreen(value: "lite" | "full" | ""): void {
+  try {
+    if (value) localStorage.setItem(SCREEN_KEY, value);
+    else localStorage.removeItem(SCREEN_KEY);
+  } catch {
+    /* No storage: the choice lasts until the page reloads. */
+  }
+}
 /** A median frame slower than this (about 35 fps) at rest is a slow screen. */
 const SLOW_FRAME_MS = 28;
 
@@ -168,6 +188,18 @@ class RoomBoardCard extends HTMLElement {
   /** Whether this screen has saved a layout of its own. */
   private readonly ownLayoutSignal = createSignal(false);
   private readonly device = deviceId();
+  /** Lite on this screen, for the board (the room picker), as the attribute is for the styles. */
+  private readonly liteSignal = createSignal(false);
+  private readonly screenSignal = createSignal<"lite" | "full" | "">(readScreen());
+  private setLite(on: boolean): void {
+    this.toggleAttribute("data-lite", on);
+    this.liteSignal[1](on);
+  }
+  private chooseScreen(value: "lite" | "full" | ""): void {
+    writeScreen(value);
+    this.screenSignal[1](value);
+    this.applyPerformance();
+  }
 
   /** Each screen its own layout, unless the card says to share one. */
   private get perDevice(): boolean {
@@ -213,15 +245,20 @@ class RoomBoardCard extends HTMLElement {
 
   private applyPerformance(): void {
     clearTimeout(this.perfTimer);
+    const screen = this.screenSignal[0]();
+    if (screen) {
+      this.setLite(screen === "lite");
+      return;
+    }
     const mode = this.perfMode;
     if (mode !== "auto") {
       // Chosen outright; going back to Auto measures afresh.
       writePerf("");
-      this.toggleAttribute("data-lite", mode === "lite");
+      this.setLite(mode === "lite");
       return;
     }
     const remembered = readPerf();
-    this.toggleAttribute("data-lite", remembered === "lite");
+    this.setLite(remembered === "lite");
     if (!remembered && this.isConnected) this.perfTimer = setTimeout(this.measure, 6000);
   }
 
@@ -260,7 +297,7 @@ class RoomBoardCard extends HTMLElement {
     }
     this.slowOnce = false;
     writePerf(slow ? "lite" : "full");
-    if (this.perfMode === "auto") this.toggleAttribute("data-lite", slow);
+    if (this.perfMode === "auto" && !this.screenSignal[0]()) this.setLite(slow);
   }
 
   set hass(next: Hass) {
@@ -444,6 +481,11 @@ class RoomBoardCard extends HTMLElement {
         own: () => this.ownLayoutSignal[0](),
         reset: () => this.resetDeviceLayout(),
         share: () => this.shareDeviceLayout(),
+      },
+      performance: {
+        lite: () => this.liteSignal[0](),
+        screen: () => this.screenSignal[0](),
+        choose: (value: "lite" | "full" | "") => this.chooseScreen(value),
       },
       get storageKey() {
         return storageKey();

@@ -551,6 +551,8 @@ function fullSize(picture: string | null | undefined): string | undefined {
 function RoomBoard(props: { config: Config }) {
   const domains = useDomains();
   const ctx = useWidgetContext();
+  /* Lite on this screen (a wall display's slow chip): the simple room picker. */
+  const lite = () => ctx.performance?.lite() ?? false;
   const dialog = useWidgetDialog("controls");
 
   const rooms = () => (props.config.rooms ?? []) as RoomConfig[];
@@ -1422,6 +1424,14 @@ function RoomBoard(props: { config: Config }) {
      to the board's top edge (down to its foot when it opens downward on a
      phone). Within that it shows every room unscrolled as before; a house
      with more rooms than that scrolls, starting at the room you are in. */
+  /** To another room: the picker closed first, the room a frame later (see the menu). */
+  const goToRoom = (position: number) => {
+    setRoomsOpen(false);
+    if (position === index()) return;
+    if (panel()) closePanel();
+    requestAnimationFrame(() => setTimeout(() => setIndex(position), 0));
+  };
+
   const fitRoomMenu = (menu: HTMLElement) => {
     const board = rootEl?.getBoundingClientRect();
     const pick = menu.parentElement?.getBoundingClientRect();
@@ -1814,6 +1824,35 @@ function RoomBoard(props: { config: Config }) {
             data-overlay={panel() !== undefined}
             data-scheme={themeVars()["color-scheme"]}
           >
+            {/* The room picker on a slow screen: every room as a big tile over
+                the whole board, nothing in it that has to be worked out —
+                no live summary per room, no glass, no animation — so it is
+                there the moment it is asked for, and easy to hit on a small
+                wall display. */}
+            <Show when={roomsOpen() && lite()}>
+              <div class="rb-roomgrid" role="dialog" aria-label="Rooms" onPointerDown={swallow}>
+                <header class="rb-roomgrid-head">
+                  <h2>Rooms</h2>
+                  <button class="rb-roomgrid-close" aria-label="Close" onClick={() => setRoomsOpen(false)}>
+                    <Icon icon="mdi:close" width="22" />
+                  </button>
+                </header>
+                <div class="rb-roomgrid-tiles">
+                  <Index each={rooms()}>
+                    {(room, position) => {
+                      const name = () => room().label || room().area || "Room";
+                      return (
+                        <button class="rb-roomgrid-tile" data-active={position === index()} onClick={() => goToRoom(position)}>
+                          <Icon icon={safeIcon(room().icon, roomIcon(name()))} width="30" />
+                          <span>{name()}</span>
+                        </button>
+                      );
+                    }}
+                  </Index>
+                </div>
+              </div>
+            </Show>
+
             {/* Left: the room itself. */}
             <aside class="rb-scene">
               <Show when={photo()}>
@@ -1897,7 +1936,7 @@ function RoomBoard(props: { config: Config }) {
 
               <Show when={rooms().length > 1}>
                 <div class="rb-roompick" onPointerDown={swallow}>
-                  <Show when={roomsOpen()}>
+                  <Show when={roomsOpen() && !lite()}>
                     {/* Inside the photo rather than over the page: a fixed,
                         full-viewport catcher that outlives its menu takes
                         every click on the dashboard with it, which is exactly
