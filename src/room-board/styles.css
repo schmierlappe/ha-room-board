@@ -1365,6 +1365,15 @@
 }
 .rb-hero-since b { font-weight: 600; color: var(--rb-ink); }
 
+/* The big reading arranged into one row (wide or small): the number at a
+   size the row has room for, no "Updated" line, the chart in what is left
+   instead of pushed out of the card. */
+.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-hero-since { display: none; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-hero-value { font-size: 2.1rem; font-weight: 300; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-hero-unit { margin-top: 0.15rem; font-size: 0.85rem; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-hero-badge { width: 1.6rem; height: 1.6rem; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-spark-axis { display: none; }
+
 .rb-read { display: flex; align-items: center; gap: 0.4rem; }
 
 .rb-read-badge {
@@ -1414,6 +1423,11 @@
 }
 
 .rb-spark-plot { position: relative; height: 100%; min-height: 0; }
+/* On the board a chart fills what its card leaves and asks for nothing: an
+   SVG at the full width of a wide card wants 40% of that as its height, and
+   a grid row grows to its tallest card, so one chart made every card on its
+   row taller. The interactive chart has a height of its own. */
+.rb-grid > .rb-card .rb-spark:not([data-interactive="true"]) { contain: size; }
 .rb-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* "Here", at the end of the line. Open on the hero, a plain dot on the small
@@ -12970,6 +12984,17 @@
 /* More than two columns: the mosaic's two-column figures sit side by side,
    and dense packing closes what they leave between them. */
 .rb-board[data-narrow="true"]:not([data-cols="2"]) .rb-grid { grid-auto-flow: row dense; }
+/* Arranged on a wide screen (Arrange gives every card a size): each card
+   has exactly the rows its size gives it, as on a phone: what is inside it
+   no longer counts towards its row's height. Rows sized by their content
+   made a wide card as tall as whatever was in it, and every card beside it
+   with it. The 16:9 card still grows its rows to keep its shape. */
+.rb-board:not([data-narrow="true"]) .rb-grid > .rb-card[data-size]:not([data-size="cinema"]) {
+  contain: size;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .rb-board[data-narrow="true"] .rb-grid > .rb-card {
   min-height: 0;
   overflow: hidden;
