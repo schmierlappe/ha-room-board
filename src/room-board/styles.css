@@ -1365,14 +1365,15 @@
 }
 .rb-hero-since b { font-weight: 600; color: var(--rb-ink); }
 
-/* The big reading arranged into one row (wide or small): the number at a
+/* The big reading arranged into one row (wide or small), or a phone's small
+   tile: the number at a
    size the row has room for, no "Updated" line, the chart in what is left
    instead of pushed out of the card. */
-.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-hero-since { display: none; }
-.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-hero-value { font-size: 2.1rem; font-weight: 300; }
-.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-hero-unit { margin-top: 0.15rem; font-size: 0.85rem; }
-.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-hero-badge { width: 1.6rem; height: 1.6rem; }
-.rb-card--hero:is([data-size="wide"], [data-size="compact"]) .rb-spark-axis { display: none; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-hero-since { display: none; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-hero-value { font-size: 2.1rem; font-weight: 300; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-hero-unit { margin-top: 0.15rem; font-size: 0.85rem; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-hero-badge { width: 1.6rem; height: 1.6rem; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-spark-axis { display: none; }
 
 .rb-read { display: flex; align-items: center; gap: 0.4rem; }
 
@@ -17574,3 +17575,52 @@
 .rb-card--plex[data-shape="small"] .rb-plex-continue,
 .rb-card--plex[data-size="compact"] .rb-plex-continue,
 .rb-card--plex[data-size="half"] .rb-plex-continue { display: none; }
+
+/* ---------- a washer or dryer running elsewhere (appliance.tsx LaundryButton) ---------- */
+.rb-laundry-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.55rem;
+  flex: none;
+  margin-left: auto;
+  padding: 0.22rem 0.65rem 0.22rem 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: color-mix(in srgb, #38bdf8 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #38bdf8 35%, transparent);
+  transition: background 0.16s ease;
+}
+.rb-laundry-pill:hover { background: color-mix(in srgb, #38bdf8 20%, transparent); }
+.rb-laundry-item { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.rb-laundry-item + .rb-laundry-item { padding-left: 0.55rem; box-shadow: inset 1px 0 0 color-mix(in srgb, var(--rb-ink) 15%, transparent); }
+/* The run so far as a ring round the machine's icon. */
+.rb-laundry-ring {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  color: #38bdf8;
+  background:
+    radial-gradient(closest-side, var(--rb-card, #14161c) 76%, transparent 78%),
+    conic-gradient(#38bdf8 var(--rb-wash-pct), color-mix(in srgb, #38bdf8 22%, transparent) 0);
+}
+.rb-laundry-item[data-done="true"] .rb-laundry-ring { color: #22c55e; background: color-mix(in srgb, #22c55e 18%, transparent); }
+.rb-laundry-text { display: inline-flex; gap: 0.3rem; }
+.rb-laundry-text > b { font-weight: 700; font-variant-numeric: tabular-nums; color: #38bdf8; }
+.rb-laundry-item[data-done="true"] .rb-laundry-text > b { color: #22c55e; }
+/* Beside the Updates pill and Arrange rather than each pushing to the end. */
+.rb-panel-head > .rb-laundry-pill + :is(.rb-updates-toggle, .rb-arrange-toggle) { margin-left: 0.4rem; }
+/* A phone: the rings and the times, without the names, and never wider
+   than the line. */
+.rb-board[data-narrow="true"] .rb-laundry-pill { gap: 0.4rem; min-width: 0; max-width: 60%; padding-right: 0.5rem; overflow: hidden; }
+.rb-board[data-narrow="true"] .rb-laundry-text { font-size: 0; gap: 0; }
+.rb-board[data-narrow="true"] .rb-laundry-text > b { font-size: 0.72rem; }
+.rb-board[data-narrow="true"] .rb-laundry-item + .rb-laundry-item { padding-left: 0.4rem; }
+.rb-board[data-narrow="true"] .rb-panel-head:has(> .rb-laundry-pill) > .rb-panel-meta { display: none; }
