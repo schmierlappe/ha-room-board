@@ -898,7 +898,11 @@ function RoomBoard(props: { config: Config }) {
       }
       if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote") {
         const label = profile.label || remote;
-        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, remote), power: powerOf(profile, label, remote), adb: (profile.forPlayers ?? []).find((id: unknown) => typeof id === "string" && haStore.entityRegistry[id]?.platform === "androidtv") }];
+        /* Switched on by its Android TV Remote entity, which stays
+           connected while the TV sleeps; ADB drops off then. A Harmony
+           activity, where the profile has a hub, still comes first. */
+        const viaHub = profile.activityHub?.[0] ? powerOf(profile, label, remote) : undefined;
+        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, remote), power: viaHub?.kind === "activity" ? viaHub : { kind: "remote", entity: remote }, adb: (profile.forPlayers ?? []).find((id: unknown) => typeof id === "string" && haStore.entityRegistry[id]?.platform === "androidtv") }];
       }
       return [];
     });
