@@ -42,6 +42,8 @@ export function themeVars(): Record<string, string> {
 
   const primary = read("--primary");
   const card = read("--card");
+  /* The theme's colour for menus: solid where the card colour is glass. */
+  const popover = read("--popover");
   const foreground = read("--foreground");
   const border = read("--border");
   /* The dashboard's page colour. A card colour set in settings can carry
@@ -56,6 +58,7 @@ export function themeVars(): Record<string, string> {
     vars["--rb-on-primary"] = onColour(primary, read("--primary-foreground") || undefined);
   }
   if (card) vars["--rb-card"] = card;
+  if (popover) vars["--rb-popover"] = popover;
   if (foreground) vars["--rb-fg"] = foreground;
   if (border) vars["--rb-border"] = border;
   if (page) vars["--rb-page"] = page;

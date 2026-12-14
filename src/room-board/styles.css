@@ -4108,7 +4108,14 @@
   gap: 0.1rem;
   padding: 0.3rem;
   border-radius: 0.9rem;
-  background: color-mix(in srgb, var(--rb-ink) 10%, var(--rb-card, #14161c));
+  /* Solid: the theme's menu colour, on the opaque page colour. Mixed from
+     the card colour it took that colour's glass (Aurora's is see-through),
+     and the dial and the words behind the list read through it. */
+  background-color: var(--rb-page, #0d1117);
+  background-image: linear-gradient(
+    var(--rb-popover, color-mix(in srgb, var(--rb-ink) 10%, var(--rb-page, #14161c))),
+    var(--rb-popover, color-mix(in srgb, var(--rb-ink) 10%, var(--rb-page, #14161c)))
+  );
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent),
     0 18px 40px -20px rgb(0 0 0 / 0.9);
