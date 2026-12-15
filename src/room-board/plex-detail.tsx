@@ -592,14 +592,36 @@ export function PlexDetail(props: {
   };
 
   /**
-   * An Apple TV: Plezy for tvOS takes no link from outside, so the Apple TV
-   * is woken, the TV it is plugged into switched on and set to its HDMI
-   * input, Plezy opened (Home Assistant's Apple TV integration), and once
-   * Plezy has shown up as a Plex player the item is played through Plex.
+   * An Apple TV: woken, the TV it is plugged into switched on and set to its
+   * HDMI input, and the item handed to Plezy as a plezy:// link through the
+   * Apple TV integration. Refused, Plezy is opened instead and the item
+   * played through Plex once Plezy shows up there as a player.
    */
   const playOnAppleTv = async (screen: Screen) => {
     const it = item();
     await wakeAppleTv(screen, !(screen.plexClient && clientReady(screen)));
+    /* Plezy's own link, as on Android: Plezy for tvOS takes plezy:// links
+       (its README), and the Apple TV integration opens a URL with
+       play_media. Plezy on the Apple TV does not show up in Plex as a
+       player it can be told to play on, so this is the way in; Plex is
+       only the fallback for a link the Apple TV refuses. */
+    if (it.server && it.ratingKey) {
+      const link = `plezy://play?server=${encodeURIComponent(it.server)}&id=${encodeURIComponent(it.ratingKey)}${it.kind === "show" ? "&mode=next" : ""}`;
+      setStatus({ text: `Starting ${it.title} in Plezy on ${screen.label}…` });
+      const sent = await callService(
+        "media_player",
+        "play_media",
+        { media_content_type: "url", media_content_id: link },
+        { entity_id: screen.entity },
+      ).then(
+        () => true,
+        () => false,
+      );
+      if (sent) {
+        setStatus({ text: `${it.title} is starting on ${screen.label} (Plezy).` });
+        return;
+      }
+    }
     if (await playThroughPlex(screen, true)) return;
     setStatus({ text: `Opening Plezy on ${screen.label}…` });
     try {
