@@ -39,7 +39,7 @@ import {
   remoteProfilesField,
 } from "../media-player/remote-config";
 import { ActivityBar, ActivityCard, ActivityPanel } from "./activity";
-import { ApplianceCard, AppliancePanel, appliancesOf } from "./appliance";
+import { ApplianceCard, AppliancePanel, LaundryButton, appliancesOf, canUnload, isRunning } from "./appliance";
 import { RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
 import { z } from "zod";
@@ -551,6 +551,8 @@ function fullSize(picture: string | null | undefined): string | undefined {
 function RoomBoard(props: { config: Config }) {
   const domains = useDomains();
   const ctx = useWidgetContext();
+  /* Lite on this screen (a wall display's slow chip): the simple room picker. */
+  const lite = () => ctx.performance?.lite() ?? false;
   const dialog = useWidgetDialog("controls");
 
   const rooms = () => (props.config.rooms ?? []) as RoomConfig[];
@@ -896,7 +898,11 @@ function RoomBoard(props: { config: Config }) {
       }
       if (remote && haStore.entityRegistry[remote]?.platform === "androidtv_remote") {
         const label = profile.label || remote;
-        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, remote), power: powerOf(profile, label, remote), adb: (profile.forPlayers ?? []).find((id: unknown) => typeof id === "string" && haStore.entityRegistry[id]?.platform === "androidtv") }];
+        /* Switched on by its Android TV Remote entity, which stays
+           connected while the TV sleeps; ADB drops off then. A Harmony
+           activity, where the profile has a hub, still comes first. */
+        const viaHub = profile.activityHub?.[0] ? powerOf(profile, label, remote) : undefined;
+        return [{ label, entity: remote, via: "remote" as const, plexClient: pair(`${label} ${(profile.forPlayers ?? []).join(" ")}`, remote), power: viaHub?.kind === "activity" ? viaHub : { kind: "remote", entity: remote }, adb: (profile.forPlayers ?? []).find((id: unknown) => typeof id === "string" && haStore.entityRegistry[id]?.platform === "androidtv") }];
       }
       return [];
     });
@@ -1241,6 +1247,47 @@ function RoomBoard(props: { config: Config }) {
      area (route.tsx). Their sensors are the route card's, not readings. */
   const isHomeRoom = () => /^home$/i.test((current()?.label || area()?.name || current()?.area || "").trim());
   const routes = createMemo(() => routesFor(current()?.area, isHomeRoom()));
+
+  /* The washers and dryers of the whole house, for every other room to hear
+     of: only the sensors and buttons of devices that report a state and a
+     run (progress, time left or a programme), so the house's thousands of
+     other entities are not watched for it. */
+  const laundryIds = createMemo(
+    () => {
+      const byDevice = new Map<string, string[]>();
+      for (const [id, entry] of Object.entries(haStore.entityRegistry)) {
+        if (!entry?.device_id || entry.disabled_by || !/^(sensor|binary_sensor|button)\./.test(id)) continue;
+        const list = byDevice.get(entry.device_id) ?? [];
+        list.push(id);
+        byDevice.set(entry.device_id, list);
+      }
+      const ids: string[] = [];
+      for (const list of byDevice.values()) {
+        const slugs = list.filter((id) => id.startsWith("sensor.")).map((id) => id.slice(7));
+        if (slugs.some((slug) => /state$/.test(slug)) && slugs.some((slug) => /(progress|remaining|program)$/.test(slug))) ids.push(...list);
+      }
+      return ids.sort();
+    },
+    [],
+    { equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]) },
+  );
+  const laundryAll = useEntities(laundryIds);
+  const houseMachines = createMemo(() => appliancesOf(laundryAll()));
+  /* Running, or done and waiting to be emptied (WashData's Unload button). */
+  const busyMachines = createMemo(
+    () => houseMachines().filter((machine) => isRunning(machine) || canUnload(machine)),
+    [],
+    { equals: (a, b) => a.length === b.length && a.every((m, i) => m === b[i]) },
+  );
+  /* On the Home room the busy machines are cards on the board; in a room
+     that holds none of them, a pill beside Arrange. The room they are in
+     shows them as ever. */
+  const homeMachines = createMemo(() =>
+    isHomeRoom() ? busyMachines().filter((machine) => !machines().some((own) => own.key === machine.key)) : [],
+  );
+  const laundryPill = () => !isHomeRoom() && !machines().length && busyMachines().length > 0;
+  /* The overlay: the room's own machines, else the house's. */
+  const panelMachines = () => (machines().length ? machines() : houseMachines());
   const routeIds = createMemo(() => new Set(routes().flatMap((route) => route.all)));
   /* The Routes overlay: the card asked for, else the TomTom integration's
      own card where it is loaded (it registers tomtom-card), else the
@@ -1381,6 +1428,14 @@ function RoomBoard(props: { config: Config }) {
      to the board's top edge (down to its foot when it opens downward on a
      phone). Within that it shows every room unscrolled as before; a house
      with more rooms than that scrolls, starting at the room you are in. */
+  /** To another room: the picker closed first, the room a frame later (see the menu). */
+  const goToRoom = (position: number) => {
+    setRoomsOpen(false);
+    if (position === index()) return;
+    if (panel()) closePanel();
+    requestAnimationFrame(() => setTimeout(() => setIndex(position), 0));
+  };
+
   const fitRoomMenu = (menu: HTMLElement) => {
     const board = rootEl?.getBoundingClientRect();
     const pick = menu.parentElement?.getBoundingClientRect();
@@ -1773,6 +1828,35 @@ function RoomBoard(props: { config: Config }) {
             data-overlay={panel() !== undefined}
             data-scheme={themeVars()["color-scheme"]}
           >
+            {/* The room picker on a slow screen: every room as a big tile over
+                the whole board, nothing in it that has to be worked out —
+                no live summary per room, no glass, no animation — so it is
+                there the moment it is asked for, and easy to hit on a small
+                wall display. */}
+            <Show when={roomsOpen() && lite()}>
+              <div class="rb-roomgrid" role="dialog" aria-label="Rooms" onPointerDown={swallow}>
+                <header class="rb-roomgrid-head">
+                  <h2>Rooms</h2>
+                  <button class="rb-roomgrid-close" aria-label="Close" onClick={() => setRoomsOpen(false)}>
+                    <Icon icon="mdi:close" width="22" />
+                  </button>
+                </header>
+                <div class="rb-roomgrid-tiles">
+                  <Index each={rooms()}>
+                    {(room, position) => {
+                      const name = () => room().label || room().area || "Room";
+                      return (
+                        <button class="rb-roomgrid-tile" data-active={position === index()} onClick={() => goToRoom(position)}>
+                          <Icon icon={safeIcon(room().icon, roomIcon(name()))} width="30" />
+                          <span>{name()}</span>
+                        </button>
+                      );
+                    }}
+                  </Index>
+                </div>
+              </div>
+            </Show>
+
             {/* Left: the room itself. */}
             <aside class="rb-scene">
               <Show when={photo()}>
@@ -1856,7 +1940,7 @@ function RoomBoard(props: { config: Config }) {
 
               <Show when={rooms().length > 1}>
                 <div class="rb-roompick" onPointerDown={swallow}>
-                  <Show when={roomsOpen()}>
+                  <Show when={roomsOpen() && !lite()}>
                     {/* Inside the photo rather than over the page: a fixed,
                         full-viewport catcher that outlives its menu takes
                         every click on the dashboard with it, which is exactly
@@ -1960,6 +2044,11 @@ function RoomBoard(props: { config: Config }) {
 
                 {/* Waiting updates, beside Arrange on a wide screen; on a
                     phone they are in the bar at the foot instead. */}
+                {/* A washer or dryer running elsewhere in the house. */}
+                <Show when={laundryPill()}>
+                  <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
+                </Show>
+
                 <Show when={updates().length || restartNeeded()}>
                   <UpdatesButton updates={updates()} restart={restartNeeded()} onOpen={() => openPanel("updates")} />
                 </Show>
@@ -2004,6 +2093,7 @@ function RoomBoard(props: { config: Config }) {
                   teams().length ||
                   covers().length ||
                   machines().length ||
+                  homeMachines().length ||
                   vacuums().length ||
                   climates().length ||
                   hasNetwork() ||
@@ -2084,7 +2174,7 @@ function RoomBoard(props: { config: Config }) {
                     <Guard name="Lights"><LightCard lights={lights()} onOpen={() => openPanel("lights")} /></Guard>
                   </Show>
 
-                  <Keyed each={machines()} by={(machine) => machine.key}>
+                  <Keyed each={[...machines(), ...homeMachines()]} by={(machine) => machine.key}>
                     {(machine) => (
                       <Guard name="Appliance"><ApplianceCard machine={machine} onOpen={() => openPanel("appliance")} /></Guard>
                     )}
@@ -2363,8 +2453,8 @@ function RoomBoard(props: { config: Config }) {
                         <LightPanel lights={lights()} scenes={scenes()} narrow={narrow()} />
                       </Show>
 
-                      <Show when={panel() === "appliance" && machines().length}>
-                        <AppliancePanel machines={machines()} />
+                      <Show when={panel() === "appliance" && panelMachines().length}>
+                        <AppliancePanel machines={panelMachines()} />
                       </Show>
 
                       <Show when={panel() === "routes" && routes().length}>

@@ -1365,6 +1365,16 @@
 }
 .rb-hero-since b { font-weight: 600; color: var(--rb-ink); }
 
+/* The big reading arranged into one row (wide or small), or a phone's small
+   tile: the number at a
+   size the row has room for, no "Updated" line, the chart in what is left
+   instead of pushed out of the card. */
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-hero-since { display: none; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-hero-value { font-size: 2.1rem; font-weight: 300; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-hero-unit { margin-top: 0.15rem; font-size: 0.85rem; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-hero-badge { width: 1.6rem; height: 1.6rem; }
+.rb-card--hero:is([data-size="wide"], [data-size="compact"], [data-shape="small"]) .rb-spark-axis { display: none; }
+
 .rb-read { display: flex; align-items: center; gap: 0.4rem; }
 
 .rb-read-badge {
@@ -1414,6 +1424,11 @@
 }
 
 .rb-spark-plot { position: relative; height: 100%; min-height: 0; }
+/* On the board a chart fills what its card leaves and asks for nothing: an
+   SVG at the full width of a wide card wants 40% of that as its height, and
+   a grid row grows to its tallest card, so one chart made every card on its
+   row taller. The interactive chart has a height of its own. */
+.rb-grid > .rb-card .rb-spark:not([data-interactive="true"]) { contain: size; }
 .rb-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* "Here", at the end of the line. Open on the hero, a plain dot on the small
@@ -4093,7 +4108,14 @@
   gap: 0.1rem;
   padding: 0.3rem;
   border-radius: 0.9rem;
-  background: color-mix(in srgb, var(--rb-ink) 10%, var(--rb-card, #14161c));
+  /* Solid: the theme's menu colour, on the opaque page colour. Mixed from
+     the card colour it took that colour's glass (Aurora's is see-through),
+     and the dial and the words behind the list read through it. */
+  background-color: var(--rb-page, #0d1117);
+  background-image: linear-gradient(
+    var(--rb-popover, color-mix(in srgb, var(--rb-ink) 10%, var(--rb-page, #14161c))),
+    var(--rb-popover, color-mix(in srgb, var(--rb-ink) 10%, var(--rb-page, #14161c)))
+  );
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent),
     0 18px 40px -20px rgb(0 0 0 / 0.9);
@@ -12970,6 +12992,17 @@
 /* More than two columns: the mosaic's two-column figures sit side by side,
    and dense packing closes what they leave between them. */
 .rb-board[data-narrow="true"]:not([data-cols="2"]) .rb-grid { grid-auto-flow: row dense; }
+/* Arranged on a wide screen (Arrange gives every card a size): each card
+   has exactly the rows its size gives it, as on a phone: what is inside it
+   no longer counts towards its row's height. Rows sized by their content
+   made a wide card as tall as whatever was in it, and every card beside it
+   with it. The 16:9 card still grows its rows to keep its shape. */
+.rb-board:not([data-narrow="true"]) .rb-grid > .rb-card[data-size]:not([data-size="cinema"]) {
+  contain: size;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .rb-board[data-narrow="true"] .rb-grid > .rb-card {
   min-height: 0;
   overflow: hidden;
@@ -17549,3 +17582,113 @@
 .rb-card--plex[data-shape="small"] .rb-plex-continue,
 .rb-card--plex[data-size="compact"] .rb-plex-continue,
 .rb-card--plex[data-size="half"] .rb-plex-continue { display: none; }
+
+/* ---------- a washer or dryer running elsewhere (appliance.tsx LaundryButton) ---------- */
+.rb-laundry-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.55rem;
+  flex: none;
+  margin-left: auto;
+  padding: 0.22rem 0.65rem 0.22rem 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: color-mix(in srgb, #38bdf8 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #38bdf8 35%, transparent);
+  transition: background 0.16s ease;
+}
+.rb-laundry-pill:hover { background: color-mix(in srgb, #38bdf8 20%, transparent); }
+.rb-laundry-item { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.rb-laundry-item + .rb-laundry-item { padding-left: 0.55rem; box-shadow: inset 1px 0 0 color-mix(in srgb, var(--rb-ink) 15%, transparent); }
+/* The run so far as a ring round the machine's icon. */
+.rb-laundry-ring {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  color: #38bdf8;
+  background:
+    radial-gradient(closest-side, var(--rb-card, #14161c) 76%, transparent 78%),
+    conic-gradient(#38bdf8 var(--rb-wash-pct), color-mix(in srgb, #38bdf8 22%, transparent) 0);
+}
+.rb-laundry-item[data-done="true"] .rb-laundry-ring { color: #22c55e; background: color-mix(in srgb, #22c55e 18%, transparent); }
+.rb-laundry-text { display: inline-flex; gap: 0.3rem; }
+.rb-laundry-text > b { font-weight: 700; font-variant-numeric: tabular-nums; color: #38bdf8; }
+.rb-laundry-item[data-done="true"] .rb-laundry-text > b { color: #22c55e; }
+/* Beside the Updates pill and Arrange rather than each pushing to the end. */
+.rb-panel-head > .rb-laundry-pill + :is(.rb-updates-toggle, .rb-arrange-toggle) { margin-left: 0.4rem; }
+/* A phone: the rings and the times, without the names, and never wider
+   than the line. */
+.rb-board[data-narrow="true"] .rb-laundry-pill { gap: 0.4rem; min-width: 0; max-width: 60%; padding-right: 0.5rem; overflow: hidden; }
+.rb-board[data-narrow="true"] .rb-laundry-text { font-size: 0; gap: 0; }
+.rb-board[data-narrow="true"] .rb-laundry-text > b { font-size: 0.72rem; }
+.rb-board[data-narrow="true"] .rb-laundry-item + .rb-laundry-item { padding-left: 0.4rem; }
+.rb-board[data-narrow="true"] .rb-panel-head:has(> .rb-laundry-pill) > .rb-panel-meta { display: none; }
+
+/* ---------- the room picker on a slow screen (Lite) ---------- */
+.rb-roomgrid {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: max(var(--rb-pad, 1rem), 0.9rem);
+  color: var(--rb-ink);
+  background: var(--rb-page, #0d1117);
+}
+.rb-roomgrid-head { display: flex; align-items: center; justify-content: space-between; flex: none; }
+.rb-roomgrid-head > h2 { margin: 0; font-size: 1.3rem; font-weight: 650; }
+.rb-roomgrid-close {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: color-mix(in srgb, var(--rb-ink) 10%, transparent);
+  cursor: pointer;
+}
+.rb-roomgrid-tiles {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  grid-auto-rows: minmax(6rem, 8.5rem);
+  align-content: start;
+  gap: 0.6rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+.rb-roomgrid-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 0;
+  border-radius: 1rem;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rb-ink) 8%, var(--rb-page, #0d1117));
+}
+.rb-roomgrid-tile > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rb-roomgrid-tile:active { background: color-mix(in srgb, var(--rb-ink) 16%, var(--rb-page, #0d1117)); }
+.rb-roomgrid-tile[data-active="true"] {
+  color: var(--rb-on-primary, #fff);
+  background: var(--rb-primary, #3b82f6);
+}
+/* The three-way switch: the chosen one filled. */
+.rb-setup-device-btn[data-on="true"] { color: var(--rb-on-primary, #fff); background: var(--rb-primary, #3b82f6); }

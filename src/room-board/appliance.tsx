@@ -625,6 +625,44 @@ const reading = (entity: EntityView) => {
 };
 
 /** The overlay: each machine at size, what it is doing, its last run, and everything it reports. */
+/**
+ * In the Overview line of a room without the machines: what runs, how long
+ * it has left, and the way to its overlay. "Washer · 42 min", both side by
+ * side when both run.
+ */
+export function LaundryButton(props: { machines: Appliance[]; onOpen: () => void }) {
+  return (
+    <button
+      class="rb-laundry-pill"
+      title="Laundry"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        props.onOpen();
+      }}
+    >
+      <For each={props.machines}>
+        {(machine) => {
+          const done = () => !isRunning(machine);
+          const left = () => timeLeft(machine.remaining);
+          const pct = () => progressOf(machine);
+          return (
+            <span class="rb-laundry-item" data-done={done()} style={{ "--rb-wash-pct": `${pct() ?? 0}%` }}>
+              <span class="rb-laundry-ring">
+                <Icon icon={kindOf(machine) === "dryer" ? "mdi:tumble-dryer" : "mdi:washing-machine"} width="14" />
+              </span>
+              <span class="rb-laundry-text">
+                {kindOf(machine) === "dryer" ? "Dryer" : "Washer"}
+                <b>{done() ? "done" : left() || (pct() !== undefined ? `${Math.round(pct()!)}%` : "running")}</b>
+              </span>
+            </span>
+          );
+        }}
+      </For>
+    </button>
+  );
+}
+
 export function AppliancePanel(props: { machines: Appliance[] }) {
   const readings = (machine: Appliance) =>
     machine.all

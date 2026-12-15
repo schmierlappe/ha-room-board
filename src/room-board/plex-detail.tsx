@@ -31,6 +31,9 @@ export type Screen = {
   power?:
     | { kind: "activity"; hub: string; activity: string }
     | { kind: "player"; entity: string }
+    /* An Android TV woken by its Android TV Remote entity, which stays
+       connected in standby where ADB drops off. */
+    | { kind: "remote"; entity: string }
     /* An Apple TV on a TV's HDMI input: the TV switched on by its Android
        TV Remote (or ADB), then set to that input. */
     | { kind: "input"; remote?: string; adb?: string; input: number };
@@ -385,7 +388,7 @@ export function PlexDetail(props: {
       if (power.kind === "activity") return [power.hub];
       if (power.kind === "input") return [power.remote, power.adb].filter((id): id is string => !!id);
       return [power.entity];
-    }),
+    }).concat(props.screens.flatMap((x) => (x.adb ? [x.adb] : []))),
   );
   /** Is the TV on: its activity running on the hub, or its player awake. */
   const tvOn = (screen: Screen) => {
@@ -401,6 +404,18 @@ export function PlexDetail(props: {
     }
     const state = powerEntities().find((e) => e.id === power.entity)?.state ?? "off";
     return !["off", "standby", "unavailable", "unknown"].includes(state);
+  };
+  /** Is an entity there to take a command (ADB drops off while a TV sleeps). */
+  const reachable = (id: string | undefined) => {
+    if (!id) return false;
+    const state = powerEntities().find((e) => e.id === id)?.state;
+    return !!state && state !== "unavailable" && state !== "unknown";
+  };
+  /** Waits up to `ms` for an entity to become reachable. */
+  const reachableWithin = async (id: string | undefined, ms: number) => {
+    const end = Date.now() + ms;
+    while (!reachable(id) && Date.now() < end) await new Promise((r) => setTimeout(r, 1000));
+    return reachable(id);
   };
   /** Is anything of the screen's awake: the TV, or Plezy on it. */
   const screenOn = (screen: Screen) => (screen.power ? tvOn(screen) : false) || (!!screen.plexClient && clientReady(screen));
@@ -446,6 +461,7 @@ export function PlexDetail(props: {
     setStatus({ text: `Switching on ${screen.label}${power.kind === "activity" ? ` (${power.activity})` : ""}…` });
     try {
       if (power.kind === "activity") await callService("remote", "turn_on", { activity: power.activity }, { entity_id: power.hub });
+      else if (power.kind === "remote") await callService("remote", "turn_on", {}, { entity_id: power.entity });
       else if (power.kind === "input") {
         if (power.remote) await callService("remote", "turn_on", {}, { entity_id: power.remote });
         else if (power.adb) await callService("media_player", "turn_on", {}, { entity_id: power.adb });
@@ -470,6 +486,10 @@ export function PlexDetail(props: {
     if (!it.server || !it.ratingKey) return;
     /* A TV that is off is switched on first, and given a moment: a Harmony
        activity powers the TV and the receiver and sets the inputs. */
+    if (screen.via === "appletv") {
+      await playOnAppleTv(screen);
+      return;
+    }
     if (screen.power && !tvOn(screen)) {
       try {
         await powerOn(screen);
@@ -477,10 +497,6 @@ export function PlexDetail(props: {
         return;
       }
       await new Promise((r) => setTimeout(r, screen.power?.kind === "activity" ? 8000 : 4000));
-    }
-    if (screen.via === "appletv") {
-      await playOnAppleTv(screen);
-      return;
     }
     if (screen.via !== "plex") {
       const link = `plezy://play?server=${encodeURIComponent(it.server)}&id=${encodeURIComponent(it.ratingKey)}${it.kind === "show" ? "&mode=next" : ""}`;
@@ -540,6 +556,42 @@ export function PlexDetail(props: {
   };
 
   /**
+   * An Apple TV on a TV's input, woken: the Apple TV first (woken, it
+   * usually switches the TV on and over to itself by HDMI-CEC), then the TV
+   * by its Android TV Remote and set to the Apple TV's input, to make sure.
+   * The Turn on button in the screen list, and the start of Play.
+   */
+  const wakeAppleTv = async (screen: Screen, wakeBox = true) => {
+    const power = screen.power?.kind === "input" ? screen.power : undefined;
+    /* The Apple TV first: woken, it usually switches the TV on and over
+       to itself (HDMI-CEC), and the steps after it only make sure. */
+    if (wakeBox) {
+      setStatus({ text: `Waking ${screen.label}…` });
+      await callService("media_player", "turn_on", {}, { entity_id: screen.entity }).catch(() => undefined);
+    }
+    if (power) {
+      if (!tvOn(screen)) {
+        await powerOn(screen).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+      /* Every time: the TV may be on its own tuner or another input. By
+         Android TV Remote, which is there as soon as the TV is; ADB only
+         where it has come back. A TV that will not take the key is no
+         reason to stop: CEC may have done it already. */
+      const key = `TV_INPUT_HDMI_${power.input}`;
+      setStatus({ text: `Switching the TV to HDMI ${power.input}…` });
+      let switched = false;
+      if (power.remote && reachable(power.remote)) {
+        switched = await callService("remote", "send_command", { command: key }, { entity_id: power.remote }).then(() => true, () => false);
+      }
+      if (!switched && power.adb && (await reachableWithin(power.adb, 6000))) {
+        await callService("androidtv", "adb_command", { command: `input keyevent KEYCODE_${key}` }, { entity_id: power.adb }).catch(() => undefined);
+      }
+    }
+    setStatus({ text: `${screen.label} is on.` });
+  };
+
+  /**
    * An Apple TV: Plezy for tvOS takes no link from outside, so the Apple TV
    * is woken, the TV it is plugged into switched on and set to its HDMI
    * input, Plezy opened (Home Assistant's Apple TV integration), and once
@@ -547,27 +599,7 @@ export function PlexDetail(props: {
    */
   const playOnAppleTv = async (screen: Screen) => {
     const it = item();
-    const power = screen.power?.kind === "input" ? screen.power : undefined;
-    try {
-      if (!(screen.plexClient && clientReady(screen))) {
-        setStatus({ text: `Waking ${screen.label}…` });
-        await callService("media_player", "turn_on", {}, { entity_id: screen.entity }).catch(() => undefined);
-      }
-      if (power) {
-        if (!tvOn(screen)) {
-          await powerOn(screen);
-          await new Promise((r) => setTimeout(r, 4000));
-        }
-        /* Every time: the TV may be on its own tuner or another input. */
-        const key = `KEYCODE_TV_INPUT_HDMI_${power.input}`;
-        setStatus({ text: `Switching the TV to HDMI ${power.input}…` });
-        if (power.adb) await callService("androidtv", "adb_command", { command: `input keyevent ${key}` }, { entity_id: power.adb });
-        else if (power.remote) await callService("remote", "send_command", { command: key.replace(/^KEYCODE_/, "") }, { entity_id: power.remote });
-      }
-    } catch (error) {
-      setStatus({ text: errorMessage(error, `${screen.label} did not switch on.`), error: true });
-      return;
-    }
+    await wakeAppleTv(screen, !(screen.plexClient && clientReady(screen)));
     if (await playThroughPlex(screen, true)) return;
     setStatus({ text: `Opening Plezy on ${screen.label}…` });
     try {
@@ -590,7 +622,10 @@ export function PlexDetail(props: {
   const openOn = async (screen: Screen, link: string, what: string, app?: string) => {
     setStatus({ text: `Starting ${what} on ${screen.label}…` });
     try {
-      const adb = screen.via === "adb" ? screen.entity : screen.adb;
+      /* ADB where it is connected — given a few seconds to come back after
+         the TV has just woken; else Android TV Remote's link. */
+      const adb =
+        screen.via === "adb" ? screen.entity : screen.adb && (reachable(screen.adb) || (await reachableWithin(screen.adb, 3000))) ? screen.adb : undefined;
       if (adb) {
         /* A sleeping Shield ignores the intent; woken first, it takes it. */
         await callService("media_player", "turn_on", {}, { entity_id: adb }).catch(() => undefined);
@@ -722,7 +757,7 @@ export function PlexDetail(props: {
                                   class="rb-px-on-power"
                                   aria-label={`Turn on ${each.label}`}
                                   title={`Turn on ${each.label}`}
-                                  onClick={() => void powerOn(each).catch(() => undefined)}
+                                  onClick={() => void (each.via === "appletv" ? wakeAppleTv(each) : powerOn(each).catch(() => undefined))}
                                 >
                                   <Icon icon="mdi:power" width="18" />
                                 </button>
