@@ -2472,10 +2472,6 @@ function RoomBoard(props: { config: Config }) {
                   <button type="button" class="rb-overlay-scrim" tabIndex={-1} aria-label="Close" onClick={closePanel} />
 
                   <section class="rb-sheet" data-panel={panel()}>
-                    {/* The weather's own sky behind the top of its sheet. */}
-                    <Show when={panel() === "weather" && weathers().length}>
-                      <WeatherSky entityId={weathers()[0]?.id ?? ""} />
-                    </Show>
                     <header class="rb-sheet-head">
                       <button
                         class="rb-sheet-back"
