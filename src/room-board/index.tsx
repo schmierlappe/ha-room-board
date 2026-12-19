@@ -103,7 +103,7 @@ import {
   type RoomLayout,
   type Size,
 } from "./arrange";
-import { RoomMenuRow, StatusChips, roomStatus } from "./roomstatus";
+import { AreaTile, RoomMenuRow, StatusChips, roomStatus } from "./roomstatus";
 /* The weather scenes are the weather widget's own drawings, and they come
    with the widget's own stylesheet — both are prefixed, so the two live in
    this shadow root side by side. */
@@ -1912,15 +1912,18 @@ function RoomBoard(props: { config: Config }) {
                       {(room, position) => {
                         const name = () => room().label || room().area || "Room";
                         return (
-                          <RoomMenuRow
+                          <AreaTile
                             area={room().area ?? ""}
                             name={name()}
                             icon={safeIcon(room().icon, roomIcon(name()))}
+                            /* The room's own photo, else its area's picture
+                               at the size Home Assistant keeps it — a tile
+                               needs no more. */
+                            image={imageUrl(room().image) ?? imageUrl(state.areas[room().area ?? ""]?.picture)}
                             active={position === index()}
                             entities={position === index() ? entities() : undefined}
                             hidden={hidden()}
                             onPick={() => goToRoom(position)}
-                            tile
                           />
                         );
                       }}

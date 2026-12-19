@@ -17742,6 +17742,21 @@
 /* The room picker under it on a tablet: a gap, not the floor. */
 .rb-scene-wx + * .rb-roompick, .rb-scene-wx ~ .rb-roompick { margin-top: 0.9rem; }
 
+/* Where the weather is, over it: a pin and the place. */
+.rb-scene-wx-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rb-dim);
+}
+.rb-scene-wx-place > svg { flex: none; color: #fff; opacity: 0.85; }
+.rb-scene-wx[data-compact="true"] .rb-scene-wx-place { font-size: 0.68rem; margin-bottom: -0.1rem; }
 .rb-scene-wx-now { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
 .rb-scene-wx-art {
   display: grid;
@@ -17808,7 +17823,7 @@
 .rb-scene-wx[data-compact="true"] .rb-scene-wx-facts { flex-wrap: nowrap; overflow: hidden; }
 .rb-scene-wx[data-compact="true"] .rb-scene-wx-facts > span { padding: 0.18rem 0.5rem 0.18rem 0.38rem; font-size: 0.68rem; }
 .rb-board[data-narrow="true"]:has(> .rb-scene[data-weather="true"]) {
-  grid-template-rows: clamp(14rem, 34%, 18rem) 1fr;
+  grid-template-rows: clamp(17rem, 42%, 22rem) 1fr;
 }
 /* The clock gives a line back to the weather on a phone: the room's name
    and the day share one. */
@@ -17957,35 +17972,147 @@
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
-/* A room row as a tile: the icon over the name, the chips under it. */
-.rb-areasheet .rb-roommenu-item.rb-rs-row {
+/* A room as a small card: its photo or its own colour, the icon and the
+   temperature along the top, the name and what it is doing at the foot. */
+.rb-areatile {
+  --rb-at-hue: 220;
   position: relative;
+  isolation: isolate;
+  display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.55rem;
-  min-height: 6.2rem;
-  padding: 0.75rem;
-  border-radius: 1.1rem;
-  color: var(--rb-ink);
-  font-size: 0.9rem;
-  background: color-mix(in srgb, var(--rb-ink) 6%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rb-ink) 7%, transparent);
-  transition: background 0.14s ease, transform 0.12s ease;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 0;
+  height: 8.4rem;
+  padding: 0.7rem 0.75rem 0.75rem;
+  border: 0;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  color: #fff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  background:
+    radial-gradient(120% 90% at 100% 0%, hsl(calc(var(--rb-at-hue) + 40) 45% 40% / 0.45), transparent 60%),
+    linear-gradient(150deg, hsl(var(--rb-at-hue) 32% 28%), hsl(calc(var(--rb-at-hue) + 25) 30% 15%));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 10px 22px -16px rgb(0 0 0 / 0.9);
+  transition: transform 0.14s ease, box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.rb-areasheet .rb-roommenu-item.rb-rs-row:active { transform: scale(0.97); }
-.rb-areasheet .rb-roommenu-item.rb-rs-row > .rb-rs-text { width: 100%; flex: none; margin-top: auto; }
-.rb-areasheet .rb-rs-icon { width: 2.3rem; height: 2.3rem; border-radius: 0.8rem; background: color-mix(in srgb, var(--rb-ink) 9%, transparent); }
-.rb-areasheet .rb-rs-check { position: absolute; top: 0.75rem; right: 0.75rem; }
-.rb-areasheet .rb-roommenu-item[data-current="true"] {
-  color: var(--rb-ink);
-  background: color-mix(in srgb, var(--rb-primary, #3b82f6) 18%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rb-primary, #3b82f6) 70%, transparent);
+.rb-areatile:active { transform: scale(0.97); }
+.rb-areatile:focus-visible { outline: 2px solid var(--rb-primary, #3b82f6); outline-offset: 2px; }
+
+.rb-areatile-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-size: cover;
+  background-position: center;
+  transform: scale(1.04);
 }
-.rb-areasheet .rb-roommenu-item[data-current="true"] .rb-rs-icon {
+/* The room's icon, large and faint in the corner, where there is no photo. */
+.rb-areatile-mark {
+  position: absolute;
+  right: -0.9rem;
+  bottom: -1rem;
+  z-index: -2;
+  opacity: 0.13;
+  transform: rotate(-8deg);
+}
+.rb-areatile-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.28), transparent 38%),
+    linear-gradient(0deg, rgb(0 0 0 / 0.62), transparent 62%);
+}
+.rb-areatile:not([data-photo="true"]) .rb-areatile-shade {
+  background: linear-gradient(0deg, rgb(0 0 0 / 0.35), transparent 60%);
+}
+/* Lights on: the tile warms from the top, as a lit window does. */
+.rb-areatile[data-lit="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(90% 70% at 15% 0%, rgb(255 196 92 / 0.38), transparent 70%);
+}
+
+.rb-areatile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.4rem; }
+.rb-areatile-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.rb-areatile-climate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.05rem;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+}
+.rb-areatile-climate > b { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
+.rb-areatile-climate > span { display: inline-flex; align-items: center; gap: 0.1rem; font-size: 0.68rem; font-weight: 600; opacity: 0.75; }
+
+.rb-areatile-foot { display: flex; flex-direction: column; gap: 0.32rem; min-width: 0; }
+.rb-areatile-name {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 1.02rem;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.45);
+}
+.rb-areatile-here {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0.5rem rgb(74 222 128 / 0.85);
+}
+.rb-areatile-quiet { font-size: 0.72rem; font-weight: 560; opacity: 0.62; }
+/* The chips on a tile: solid enough to read over any photo. */
+.rb-areatile .rb-rs-chip {
+  color: #fff;
+  background: color-mix(in srgb, var(--rb-rs-tone) 42%, rgb(0 0 0 / 0.45));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rb-rs-tone) 55%, transparent);
+}
+.rb-areatile .rb-rs-chip > svg[data-icon] { color: var(--rb-rs-tone); filter: brightness(1.35); }
+
+/* The room on screen: ringed in the primary colour, its icon filled. */
+.rb-areatile[data-current="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--rb-primary, #3b82f6),
+    0 0 0 3px color-mix(in srgb, var(--rb-primary, #3b82f6) 25%, transparent),
+    0 12px 26px -16px var(--rb-primary, #3b82f6);
+}
+.rb-areatile[data-current="true"] .rb-areatile-icon {
   color: var(--rb-on-primary, #fff);
   background: var(--rb-primary, #3b82f6);
+  box-shadow: none;
 }
-.rb-areasheet .rb-roommenu-item[data-current="true"] .rb-rs-check { color: var(--rb-primary, #3b82f6); }
+/* An alarm: ringed red, and the ring breathes. */
+.rb-areatile[data-alert="true"] {
+  box-shadow: inset 0 0 0 2px #f87171, 0 0 0 3px rgb(239 68 68 / 0.3);
+  animation: rb-rs-alarm 1.6s ease-in-out infinite;
+}
+:host([data-lite]) .rb-areatile-icon { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .rb-areasheet-panel, .rb-areasheet-scrim { animation: none; }
+  .rb-areasheet-panel, .rb-areasheet-scrim, .rb-areatile { animation: none; }
 }

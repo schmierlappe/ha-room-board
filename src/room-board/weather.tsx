@@ -134,6 +134,10 @@ export function SceneWeather(props: { entityId: string; compact: boolean; onOpen
   const wind = () => attr<number | undefined>(entity(), "wind_speed", undefined);
   const windUnit = () => attr<string>(entity(), "wind_speed_unit", "km/h");
   const rain = () => (today() ? rainOdds(today()!) : undefined);
+  /* Where this weather is: the entity's own name, which for a DWD or a
+     Met.no entry is the place ("Kraichtal-Gochsheim"), without a provider's
+     "Forecast" in front of it. */
+  const place = () => (entity()?.friendlyName ?? "").replace(/^forecast\s+/i, "").trim();
   /* From the hour we are in: a provider's list can start an hour back. */
   const hours = () => {
     const from = Date.now() - 60 * 60_000;
@@ -147,10 +151,17 @@ export function SceneWeather(props: { entityId: string; compact: boolean; onOpen
       type="button"
       class="rb-scene-wx"
       data-compact={props.compact}
-      aria-label={`Weather: ${conditionLabel(entity()?.state)}, ${temp(tempOf(entity()))}`}
+      aria-label={`Weather${place() ? ` in ${place()}` : ""}: ${conditionLabel(entity()?.state)}, ${temp(tempOf(entity()))}`}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={props.onOpen}
     >
+      <Show when={place()}>
+        <span class="rb-scene-wx-place">
+          <Icon icon="mdi:map-marker" width="13" />
+          <span class="rb-truncate">{place()}</span>
+        </span>
+      </Show>
+
       <span class="rb-scene-wx-now">
         <span class="rb-scene-wx-art">
           <WeatherScene scene={sceneFor(entity()?.state)} size={props.compact ? "2.2rem" : "3rem"} animate night={night()} />
