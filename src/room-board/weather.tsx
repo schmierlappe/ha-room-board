@@ -24,7 +24,6 @@ import {
   type ForecastEntry,
 } from "../weather/util";
 import { openable } from "./util";
-import { Half } from "./half";
 
 /** Mon, Tue — the forecast strip's own labels, from the entry's own stamp. */
 const dayLabel = (entry: ForecastEntry) => {
@@ -105,21 +104,6 @@ function span(days: ForecastEntry[]) {
   return max - min < 1 ? { min: min - 1, max: max + 1 } : { min, max };
 }
 
-/** A day's low-to-high as a share of the week, measured from the left. */
-function bar(day: ForecastEntry, range: { min: number; max: number }) {
-  const total = range.max - range.min || 1;
-  const high = day.temperature ?? range.max;
-  const low = day.templow ?? high;
-  const start = ((low - range.min) / total) * 100;
-  const end = ((high - range.min) / total) * 100;
-  return {
-    from_pct: `${start}%`,
-    to_pct: `${Math.max(0, 100 - Math.max(end, start + 6))}%`,
-    from: shade(low),
-    to: shade(high),
-  };
-}
-
 /** Rain worth mentioning. */
 const rainOdds = (day: ForecastEntry) => {
   const odds = day.precipitation_probability;
@@ -132,134 +116,84 @@ const forecastTitle = (entry: ForecastEntry) => {
   return odds ? `${conditionLabel(entry.condition)} · ${odds}% rain` : conditionLabel(entry.condition);
 };
 
-/** The board card: what it is doing outside, and the next few days. */
-export function WeatherCard(props: { entityId: string; title: string; onOpen: () => void }) {
+/**
+ * The weather in the room's header, where the photo was: the sky drawn behind
+ * it (WeatherSky with `fill`) and this over it — what it is now, today's high
+ * and low, what it feels like, the humidity and the wind; on a tablet, where
+ * the header is a tall column, the next hours under that as well.
+ *
+ * One button: a tap anywhere on it opens the forecast, as the card did.
+ */
+export function SceneWeather(props: { entityId: string; compact: boolean; onOpen: () => void }) {
   const { entity, daily, hourly } = useForecast(() => props.entityId);
-
-  const scene = () => sceneFor(entity()?.state);
-  /* The sun itself rather than the clock: "sunny" is what Home Assistant
-     calls it until the sun is under the horizon. */
   const sun = useEntity(() => "sun.sun");
   const night = () => isNight(sun(), entity()?.state);
-  /* Four rows on a wide card: enough to see the week turning, few enough
-     that each one has the height to be read. A standing card has room for a
-     fifth, and the stylesheet shows it only there. */
-  const days = () => daily().slice(0, 5);
-  const range = () => span(days());
+  const today = () => daily()[0];
+  const feels = () => attr<number | undefined>(entity(), "apparent_temperature", undefined);
+  const humidity = () => attr<number | undefined>(entity(), "humidity", undefined);
+  const wind = () => attr<number | undefined>(entity(), "wind_speed", undefined);
+  const windUnit = () => attr<string>(entity(), "wind_speed_unit", "km/h");
+  const rain = () => (today() ? rainOdds(today()!) : undefined);
   /* From the hour we are in: a provider's list can start an hour back. */
   const hours = () => {
     const from = Date.now() - 60 * 60_000;
     return hourly()
       .filter((entry) => new Date(entry.datetime).getTime() > from)
-      .slice(0, 7);
+      .slice(0, 6);
   };
 
   return (
-    <article class="rb-card rb-card--weather" {...openable(props.onOpen, "Weather")}>
-      {/* The same atmosphere the weather widget fills its own card with, with
-          a scrim over it: rain drawn across a card is weather, rain drawn
-          across the words on it is noise. */}
-      <div class="rb-wx-sky">
-        <WeatherScene scene={scene()} variant="background" animate night={night()} />
-      </div>
-      <div class="rb-wx-scrim" />
-
-      {/* A square card is a poster, not a dashboard: the temperature at the
-          size of the card, the condition under it, and today's two figures at
-          the foot. The row of days needs width it does not have, so it is
-          swapped in only when the card is wide enough to hold it. */}
-      <div class="rb-wx-poster">
-        <span class="rb-wx-big">{temp(tempOf(entity()))}</span>
-        <span class="rb-wx-cond rb-truncate">{conditionLabel(entity()?.state)}</span>
-        <span class="rb-wx-place rb-truncate">
-          {props.title || entity()?.friendlyName || "Weather"}
+    <button
+      type="button"
+      class="rb-scene-wx"
+      data-compact={props.compact}
+      aria-label={`Weather: ${conditionLabel(entity()?.state)}, ${temp(tempOf(entity()))}`}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={props.onOpen}
+    >
+      <span class="rb-scene-wx-now">
+        <span class="rb-scene-wx-art">
+          <WeatherScene scene={sceneFor(entity()?.state)} size={props.compact ? "2.2rem" : "3rem"} animate night={night()} />
         </span>
+        <span class="rb-scene-wx-temp">{temp(tempOf(entity()))}</span>
+        <span class="rb-scene-wx-text">
+          <b class="rb-truncate">{conditionLabel(entity()?.state)}</b>
+          <Show when={today()}>
+            <span class="rb-scene-wx-hilo">
+              <Icon icon="mdi:arrow-up" width="11" />
+              {temp(today()!.temperature)}
+              <Icon icon="mdi:arrow-down" width="11" />
+              {temp(today()!.templow)}
+            </span>
+          </Show>
+        </span>
+      </span>
 
-        <Show when={days()[0]}>
-          <span class="rb-wx-hilo">
-            <b>{temp(days()[0]!.temperature)}</b>
-            <i>·</i>
-            <span>{temp(days()[0]!.templow)}</span>
-          </span>
+      <span class="rb-scene-wx-facts">
+        <Show when={feels() !== undefined}>
+          <span title="Feels like"><Icon icon="mdi:thermometer" width="12" />{temp(feels())}</span>
         </Show>
-      </div>
+        <Show when={humidity() !== undefined}>
+          <span title="Humidity"><Icon icon="mdi:water-percent" width="12" />{Math.round(humidity()!)}%</span>
+        </Show>
+        <Show when={wind() !== undefined}>
+          <span title="Wind"><Icon icon="mdi:weather-windy" width="12" />{Math.round(wind()!)} {windUnit()}</span>
+        </Show>
+        <Show when={rain() !== undefined}>
+          <span title="Chance of rain today"><Icon icon="mdi:umbrella-outline" width="12" />{rain()}%</span>
+        </Show>
+      </span>
 
-      <header class="rb-card-head rb-wx-wide">
-        <div class="rb-card-titles">
-          <h3 class="rb-card-name rb-truncate">
-            {props.title || entity()?.friendlyName || "Weather"}
-          </h3>
-          <span class="rb-card-verdict rb-truncate">{conditionLabel(entity()?.state)}</span>
-        </div>
-
-        <span class="rb-wx-now">{temp(tempOf(entity()))}</span>
-      </header>
-
-      {/* Rows, not columns.
-       *
-       * A column has to stack the day, the sky, a bar and two temperatures in
-       * a card that is wider than it is tall — five of them left every number
-       * clipped. Turned on its side the same information has the card's width
-       * to spread into: the day, the sky, the span drawn against the week, and
-       * the two figures at the end where there is room for them. */}
-      <Show when={days().length}>
-        <div class="rb-wx-strip rb-wx-wide">
-          <For each={days()}>
-            {(day) => (
-              <span
-                class="rb-wx-day"
-                title={forecastTitle(day)}
-              >
-                <span class="rb-wx-day-name">{dayLabel(day)}</span>
-                <WeatherScene scene={sceneFor(day.condition)} size="1.1rem" />
-
-                {/* The bar is the first thing to go when the card is narrow:
-                    it is the luxury in the row, and the two numbers are not. */}
-                <span class="rb-wx-bar">
-                  <i
-                    style={{
-                      left: bar(day, range()).from_pct,
-                      right: bar(day, range()).to_pct,
-                      background: `linear-gradient(90deg, ${bar(day, range()).from}, ${bar(day, range()).to})`,
-                    }}
-                  />
-                </span>
-
-                <span class="rb-wx-temps">
-                  <b>{temp(day.temperature)}</b>
-                  <span>{temp(day.templow)}</span>
-                </span>
-              </span>
-            )}
-          </For>
-        </div>
+      <Show when={!props.compact && hours().length}>
+        <span class="rb-scene-wx-hours">
+          <ForecastColumn
+            label="Next hours"
+            entries={hours()}
+            name={(entry, index) => (index === 0 ? "Now" : hourLabel(entry))}
+          />
+        </span>
       </Show>
-
-      {/* Standing, the card has the height for two forecasts, one over the
-          other: the next hours, then the next days, each running left to
-          right under its own small-caps head, each with a hairline along its
-          foot coloured by the temperatures above it. */}
-      <Show when={hours().length || days().length}>
-        <div class="rb-wx-cols">
-          <Show when={hours().length}>
-            <ForecastColumn
-              label="Hourly"
-              entries={hours()}
-              name={(entry, index) => (index === 0 ? "Now" : hourLabel(entry))}
-            />
-          </Show>
-          <Show when={days().length}>
-            <ForecastColumn
-              label="Daily"
-              entries={daily().slice(0, 7)}
-              name={(entry, index) => (index === 0 ? "Today" : dayLabel(entry))}
-              low
-            />
-          </Show>
-        </div>
-      </Show>
-      <Half art={<WeatherScene scene={scene()} size="3.4rem" animate night={night()} />} icon="mdi:weather-partly-cloudy" name={props.title || entity()?.friendlyName || "Weather"} status={conditionLabel(entity()?.state)} tone="#38bdf8" value={temp(tempOf(entity()))} />
-    </article>
+    </button>
   );
 }
 
@@ -485,7 +419,7 @@ export function WeatherPanel(props: {
  * transform cost the browser next to nothing, keep running when the widget
  * does not, and stop for anyone who asked for less motion.
  */
-export function WeatherSky(props: { entityId: string }) {
+export function WeatherSky(props: { entityId: string; fill?: boolean }) {
   const weather = useEntity(() => props.entityId);
   const sun = useEntity(() => "sun.sun");
   const scene = () => sceneFor(weather()?.state);
@@ -498,6 +432,7 @@ export function WeatherSky(props: { entityId: string }) {
       data-scene={scene()}
       data-night={night()}
       data-heavy={heavy()}
+      data-fill={!!props.fill}
     >
       <i class="rb-sky-stars" />
       <i class="rb-sky-orb" />

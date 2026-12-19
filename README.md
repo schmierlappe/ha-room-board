@@ -73,6 +73,12 @@ The board fills the screen below whatever Home Assistant shows above it. For the
 
 On a screen taller than it is wide — a wall display such as the Shelly Wall Display, or a tablet stood upright — the board lays itself out as on a phone: the room's photo across the top, the cards below it, as many columns as keep each tile about a phone's size (three or four), and the activity at the foot. Landscape screens keep the side-by-side layout.
 
+On a phone (and a portrait screen) the rooms are in the bar at the foot: the button at its left shows the room you're in, and a tap opens every room as a tile with what's going on in it (lights on, music, a machine running, the temperature). Tap one to go there.
+
+### The weather in the header
+
+A room whose area has a `weather` entity (usually Home) shows the weather where the photo would be: the sky for the hour and the condition, with the rain, snow, clouds or stars moving in it. Over it are the clock and date, the temperature now with the condition and today's high and low, and what it feels like, the humidity, the wind and the chance of rain. On a tablet the next hours are there as well. Tap the weather for the full forecast. The weather is no longer a card of its own.
+
 ### Arranging cards
 
 **Arrange** in the Overview line lets you move cards, remove them, and pick a size for each. Drag a card onto another to put it there: with a mouse just drag it, on a touch screen hold it for a moment and then drag (a quick swipe still scrolls). The arrows move a card one place at a time. Sizes:
@@ -123,7 +129,7 @@ They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/inte
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `rooms` | `[]` | The rooms, each `kind: room` with an `area` (its area id), and optionally `label`, `icon` and `image` (a photo, e.g. `/local/rooms/living.jpg`; without one, the area's own picture from Home Assistant is used). The room picker at the foot of the photo switches between them. |
+| `rooms` | `[]` | The rooms, each `kind: room` with an `area` (its area id), and optionally `label`, `icon` and `image` (a photo, e.g. `/local/rooms/living.jpg`; without one, the area's own picture from Home Assistant is used). The room picker at the foot of the photo switches between them (on a phone, the rooms button at the left of the bar at the foot). |
 | `subtitle` | `My Home` | A line under the room's name. |
 | `clock` | `24h` | `24h`, `12h` or `off`: the clock on the photo. |
 | `clockStyle` | `bold` | `bold`, `thin`, `hairline`, `mono`, `frosted` or `gradient`: how the digits look. |

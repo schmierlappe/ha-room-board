@@ -78,7 +78,7 @@ import { WasteCard, WastePanel, looksLikeWaste } from "./waste";
 import { MatchBar, MatchPanel, SportCard, barMatch, isFootball, looksLikeTeamTracker } from "./sport";
 import { hass, state as haStore } from "../ha/store";
 import { sameIds } from "../domains";
-import { WeatherCard, WeatherPanel, WeatherSky } from "./weather";
+import { SceneWeather, WeatherPanel, WeatherSky } from "./weather";
 import { UptimeBar, UptimeCard, UptimeBoardPanel } from "./uptime";
 import { UnifiBoardPanel, UnifiCard, usePingList } from "./unifi";
 import { ProxmoxBoardPanel, ProxmoxCard } from "./proxmox";
@@ -1796,6 +1796,31 @@ function RoomBoard(props: { config: Config }) {
     return currentOf(climates()[0]) ?? targetOf(climates()[0]);
   };
 
+  /* The areas, on a phone: a key at the left of the bar along the foot —
+     where a thumb rests — with the area you are in on it. It opens the areas
+     as a sheet from the bottom (or, on a slow screen, the Lite grid). */
+  const currentName = () => current()?.label || current()?.area || "Room";
+  const AreasKey = () => (
+    <Show when={rooms().length > 1}>
+      <button
+        type="button"
+        class="rb-areas-key"
+        data-open={roomsOpen()}
+        aria-haspopup="dialog"
+        aria-expanded={roomsOpen()}
+        aria-label={`Areas: ${currentName()}`}
+        onPointerDown={swallow}
+        onClick={() => setRoomsOpen((was) => !was)}
+      >
+        <span class="rb-areas-key-icon">
+          <Icon icon={safeIcon(current()?.icon, roomIcon(currentName()))} width="18" />
+        </span>
+        <span class="rb-areas-key-name rb-truncate">{currentName()}</span>
+        <Icon class="rb-areas-key-caret" icon="mdi:unfold-more-horizontal" width="15" />
+      </button>
+    </Show>
+  );
+
   /* Whether the photo has a clock, which then stands in for its titles. */
   const clockOn = () => (props.config.clock ?? "24h") !== "off";
 
@@ -1857,10 +1882,68 @@ function RoomBoard(props: { config: Config }) {
               </div>
             </Show>
 
+            {/* The areas on a phone: a sheet up from the foot, every area a
+                tile saying what is going on in it, over a dimmed board. */}
+            <Show when={roomsOpen() && narrow() && !lite()}>
+              <div class="rb-areasheet" onPointerDown={swallow}>
+                <button
+                  type="button"
+                  class="rb-areasheet-scrim"
+                  tabIndex={-1}
+                  aria-label="Close"
+                  onClick={() => setRoomsOpen(false)}
+                />
+                <div class="rb-areasheet-panel" role="dialog" aria-label="Areas">
+                  <span class="rb-areasheet-grip" />
+                  <header class="rb-areasheet-head">
+                    <h2>Areas</h2>
+                    <span>{rooms().length}</span>
+                    <button
+                      type="button"
+                      class="rb-areasheet-close"
+                      aria-label="Close"
+                      onClick={() => setRoomsOpen(false)}
+                    >
+                      <Icon icon="mdi:close" width="18" />
+                    </button>
+                  </header>
+                  <div class="rb-areasheet-tiles">
+                    <Index each={rooms()}>
+                      {(room, position) => {
+                        const name = () => room().label || room().area || "Room";
+                        return (
+                          <RoomMenuRow
+                            area={room().area ?? ""}
+                            name={name()}
+                            icon={safeIcon(room().icon, roomIcon(name()))}
+                            active={position === index()}
+                            entities={position === index() ? entities() : undefined}
+                            hidden={hidden()}
+                            onPick={() => goToRoom(position)}
+                            tile
+                          />
+                        );
+                      }}
+                    </Index>
+                  </div>
+                </div>
+              </div>
+            </Show>
+
             {/* Left: the room itself. */}
-            <aside class="rb-scene">
-              <Show when={photo()}>
-                <div class="rb-scene-photo" style={{ "background-image": `url("${photo()}")` }} />
+            <aside class="rb-scene" data-weather={!!weathers().length}>
+              {/* The area with the weather (Home) has its sky in the header
+                  instead of a photo: the hour and the condition, with what is
+                  happening moving in it, and the figures over it (below). */}
+              <Show
+                when={weathers().length}
+                fallback={
+                  <Show when={photo()}>
+                    <div class="rb-scene-photo" style={{ "background-image": `url("${photo()}")` }} />
+                  </Show>
+                }
+              >
+                <WeatherSky entityId={weathers()[0]!.id} fill />
               </Show>
               <div class="rb-scene-veil" />
 
@@ -1932,13 +2015,23 @@ function RoomBoard(props: { config: Config }) {
                   button says where you are; the list says where else. */}
               {/* The guest Wi-Fi, on a tablet: over the floor of the photo,
                   above the room picker. */}
+              <Show when={weathers().length}>
+                <Guard name="Weather">
+                  <SceneWeather
+                    entityId={weathers()[0]!.id}
+                    compact={narrow()}
+                    onOpen={() => openPanel("weather")}
+                  />
+                </Guard>
+              </Show>
+
               <Show when={wifiQrId()}>
                 <div class="rb-scene-wifi">
                   <WifiQr entityId={wifiQrId()} />
                 </div>
               </Show>
 
-              <Show when={rooms().length > 1}>
+              <Show when={rooms().length > 1 && !narrow()}>
                 <div class="rb-roompick" onPointerDown={swallow}>
                   <Show when={roomsOpen() && !lite()}>
                     {/* Inside the photo rather than over the page: a fixed,
@@ -2088,7 +2181,6 @@ function RoomBoard(props: { config: Config }) {
                   openings().length ||
                   locks().length ||
                   !!plex() ||
-                  weathers().length ||
                   !!wasteId() ||
                   teams().length ||
                   covers().length ||
@@ -2182,17 +2274,6 @@ function RoomBoard(props: { config: Config }) {
 
                   <Show when={routes().length}>
                     <Guard name="Routes"><RoutesSummary routes={routes()} onOpen={() => openPanel("routes")} /></Guard>
-                  </Show>
-
-                  <Show when={weathers().length}>
-                    <Guard name="Weather"><WeatherCard
-                      entityId={weathers()[0]!.id}
-                      /* The area's name rather than the provider's: "Home"
-                         says where this weather is, "Tomorrow.io Home" says
-                         who sells it and then runs out of room. */
-                      title={area()?.name ?? ""}
-                      onOpen={() => openPanel("weather")}
-                    /></Guard>
                   </Show>
 
                   <Show when={covers().length}>
@@ -2320,18 +2401,10 @@ function RoomBoard(props: { config: Config }) {
                   when={serverRoom() && monitors().length}
                   fallback={
                     <Show when={!narrow()} fallback={
-                      <Show
-                        when={homeDock() || matchToday()}
-                        fallback={
-                          <Guard name="Activity">
-                            <ActivityBar entities={entities()} onOpen={() => openPanel("activity")} />
-                          </Guard>
-                        }
-                      >
-                        {/* Docked at the foot of the screen, over the
-                            activity line: the match on game day, in every
-                            room, and the Home room's player. */}
-                        <div class="rb-dock" data-match={!!matchToday()} data-player={homeDock()}>
+                      /* Docked at the foot of the screen: the match on game
+                         day, the Home room's player, and along the bottom the
+                         areas and the activity line. */
+                      <div class="rb-dock" data-match={!!matchToday()} data-player={homeDock()}>
                           <Show when={matchToday()}>
                             {(team) => (
                               <Guard name="Match">
@@ -2355,11 +2428,13 @@ function RoomBoard(props: { config: Config }) {
                               />
                             </Guard>
                           </Show>
-                          <Guard name="Activity">
-                            <ActivityBar entities={entities()} onOpen={() => openPanel("activity")} />
-                          </Guard>
-                        </div>
-                      </Show>
+                          <div class="rb-dock-foot">
+                            <AreasKey />
+                            <Guard name="Activity">
+                              <ActivityBar entities={entities()} onOpen={() => openPanel("activity")} />
+                            </Guard>
+                          </div>
+                      </div>
                     }>
                       <Guard name="Activity"><ActivityCard entities={entities()} onOpen={() => openPanel("activity")} /></Guard>
                     </Show>
@@ -2370,9 +2445,14 @@ function RoomBoard(props: { config: Config }) {
                   <Show
                     when={!narrow()}
                     fallback={
-                      <Guard name="Uptime">
-                        <UptimeBar monitors={monitors()} onOpen={() => openUptime(null)} />
-                      </Guard>
+                      <div class="rb-dock">
+                        <div class="rb-dock-foot">
+                          <AreasKey />
+                          <Guard name="Uptime">
+                            <UptimeBar monitors={monitors()} onOpen={() => openUptime(null)} />
+                          </Guard>
+                        </div>
+                      </div>
                     }
                   >
                     <Guard name="Uptime">
