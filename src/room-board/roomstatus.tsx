@@ -237,6 +237,9 @@ export function RoomMenuRow(props: {
   entities?: EntityView[];
   hidden: string[];
   onPick: () => void;
+  /** A tile in the phone's areas sheet: the room showing is marked as
+      `data-current`, not as the menu's white row. */
+  tile?: boolean;
 }) {
   /* The menu opens first and the rooms are asked about just after: each
      row's area subscription registers every entity in that room, and doing
@@ -261,7 +264,14 @@ export function RoomMenuRow(props: {
   const alert = () => status().marks.some((mark) => mark.kind === "alert");
 
   return (
-    <button class="rb-roommenu-item rb-rs-row" data-active={props.active} data-alert={alert()} onClick={props.onPick}>
+    <button
+      class="rb-roommenu-item rb-rs-row"
+      data-active={props.tile ? undefined : props.active}
+      data-current={props.tile ? props.active : undefined}
+      data-alert={alert()}
+      aria-current={props.active ? "true" : undefined}
+      onClick={props.onPick}
+    >
       <span class="rb-rs-icon" data-occupied={status().occupied}>
         <Icon icon={props.icon} width="17" />
       </span>
