@@ -36,6 +36,8 @@ export type RoomStatus = {
   marks: Mark[];
   /** The room's temperature, where it has a thermostat or a sensor. */
   temp?: number;
+  /** Its humidity, from a humidity sensor in it. */
+  humidity?: number;
   /** Someone is there: a motion, occupancy or presence sensor is on. */
   occupied: boolean;
 };
@@ -143,7 +145,10 @@ export function roomStatus(entities: EntityView[]): RoomStatus {
     anyOf(shown, "vacuum", isCleaning) ? ({ kind: "cleaning", icon: "mdi:robot-vacuum", text: "Cleaning" } as Mark) : undefined,
     lightsMark(shown),
   ].filter((mark): mark is Mark => !!mark);
-  return { marks, temp: roomTemp(shown), occupied: isOccupied(shown) };
+  const humid = shown.find(
+    (entity) => entity.domain === "sensor" && entity.deviceClass === "humidity" && numeric(entity) !== undefined,
+  );
+  return { marks, temp: roomTemp(shown), humidity: numeric(humid), occupied: isOccupied(shown) };
 }
 
 /** The meter, for the chip that is playing: it moves, as the room does. */
@@ -228,19 +233,11 @@ export function StatusChips(props: { marks: Mark[]; compact?: boolean; limit?: n
 const lastStatus = new Map<string, RoomStatus>();
 const EMPTY: RoomStatus = { marks: [], occupied: false };
 
-export function RoomMenuRow(props: {
-  area: string;
-  name: string;
-  icon: string;
-  active: boolean;
-  /** The board's own entities, for the room on screen. */
-  entities?: EntityView[];
-  hidden: string[];
-  onPick: () => void;
-  /** A tile in the phone's areas sheet: the room showing is marked as
-      `data-current`, not as the menu's white row. */
-  tile?: boolean;
-}) {
+/**
+ * A room's status while a picker is open: the room on screen from the
+ * board's own entities, every other one from its own area.
+ */
+function useRoomStatus(props: { area: string; entities?: EntityView[]; hidden: string[] }) {
   /* The menu opens first and the rooms are asked about just after: each
      row's area subscription registers every entity in that room, and doing
      all of them in the same frame as the menu made it open late. Until a
@@ -261,17 +258,24 @@ export function RoomMenuRow(props: {
     lastStatus.set(props.area, now);
     return now;
   });
+  return status;
+}
+
+export function RoomMenuRow(props: {
+  area: string;
+  name: string;
+  icon: string;
+  active: boolean;
+  /** The board's own entities, for the room on screen. */
+  entities?: EntityView[];
+  hidden: string[];
+  onPick: () => void;
+}) {
+  const status = useRoomStatus(props);
   const alert = () => status().marks.some((mark) => mark.kind === "alert");
 
   return (
-    <button
-      class="rb-roommenu-item rb-rs-row"
-      data-active={props.tile ? undefined : props.active}
-      data-current={props.tile ? props.active : undefined}
-      data-alert={alert()}
-      aria-current={props.active ? "true" : undefined}
-      onClick={props.onPick}
-    >
+    <button class="rb-roommenu-item rb-rs-row" data-active={props.active} data-alert={alert()} onClick={props.onPick}>
       <span class="rb-rs-icon" data-occupied={status().occupied}>
         <Icon icon={props.icon} width="17" />
       </span>
@@ -290,6 +294,93 @@ export function RoomMenuRow(props: {
       <Show when={props.active}>
         <Icon class="rb-rs-check" icon="mdi:check" width="15" />
       </Show>
+    </button>
+  );
+}
+
+/** A colour of the room's own, from its name, for a tile without a photo. */
+const hueOf = (name: string) => {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 360;
+};
+
+const degrees = (value: number) => value.toFixed(1).replace(/\.0$/, "");
+
+/**
+ * A room in the phone's areas sheet: a small card rather than a row.
+ *
+ * The room's photo behind it (or a colour of its own with its icon large and
+ * faint), its icon and temperature along the top, and its name over what it
+ * is doing at the foot — or "All quiet" when nothing is. Lights on warm the
+ * tile, somebody in the room is a green bead by the name, an alarm rings it
+ * red, and the room on screen is ringed in the primary colour.
+ */
+export function AreaTile(props: {
+  area: string;
+  name: string;
+  icon: string;
+  image?: string;
+  active: boolean;
+  entities?: EntityView[];
+  hidden: string[];
+  onPick: () => void;
+}) {
+  const status = useRoomStatus(props);
+  const alert = () => status().marks.some((mark) => mark.kind === "alert");
+  const lit = () => status().marks.some((mark) => mark.kind === "lights");
+
+  return (
+    <button
+      type="button"
+      class="rb-areatile"
+      data-current={props.active}
+      data-alert={alert()}
+      data-lit={lit()}
+      data-photo={!!props.image}
+      aria-current={props.active ? "true" : undefined}
+      style={{ "--rb-at-hue": String(hueOf(props.name)) }}
+      onClick={props.onPick}
+    >
+      <Show
+        when={props.image}
+        fallback={<Icon class="rb-areatile-mark" icon={props.icon} width="88" />}
+      >
+        <span class="rb-areatile-photo" style={{ "background-image": `url("${props.image}")` }} />
+      </Show>
+      <span class="rb-areatile-shade" />
+
+      <span class="rb-areatile-top">
+        <span class="rb-areatile-icon">
+          <Icon icon={props.icon} width="18" />
+        </span>
+        <Show when={status().temp !== undefined}>
+          <span class="rb-areatile-climate">
+            <b>{degrees(status().temp!)}°</b>
+            <Show when={status().humidity !== undefined}>
+              <span>
+                <Icon icon="mdi:water-percent" width="11" />
+                {Math.round(status().humidity!)}%
+              </span>
+            </Show>
+          </span>
+        </Show>
+      </span>
+
+      <span class="rb-areatile-foot">
+        <span class="rb-areatile-name">
+          <span class="rb-truncate">{props.name}</span>
+          <Show when={status().occupied}>
+            <i class="rb-areatile-here" title="Somebody is here" />
+          </Show>
+        </span>
+        <Show
+          when={status().marks.length}
+          fallback={<span class="rb-areatile-quiet">{props.active ? "You're here" : "All quiet"}</span>}
+        >
+          <StatusChips marks={status().marks} limit={2} />
+        </Show>
+      </span>
     </button>
   );
 }
