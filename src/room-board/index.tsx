@@ -2565,6 +2565,7 @@ function RoomBoard(props: { config: Config }) {
                         <WeatherPanel
                           entityId={weathers()[0]?.id ?? ""}
                           title={area()?.name ?? ""}
+                          hideNow={narrow()}
                           /* Warnings and pollen are read off the area's own
                              sensors. The unfiltered list on purpose: these are
                              readings the panel quotes rather than cards the

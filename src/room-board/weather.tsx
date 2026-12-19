@@ -281,6 +281,9 @@ export function WeatherPanel(props: {
   entityId: string;
   title: string;
   entities?: EntityView[];
+  /** Leave out the temperature and condition at the top: on a phone the
+      board's header right above the sheet already shows them. */
+  hideNow?: boolean;
 }) {
   const { entity, daily } = useForecast(() => props.entityId);
   const panelSun = useEntity(() => "sun.sun");
@@ -321,24 +324,26 @@ export function WeatherPanel(props: {
 
   return (
     <div class="rb-wx-panel">
-      <div class="rb-wx-hero">
-        <WeatherScene
-          scene={sceneFor(entity()?.state)}
-          size="4.5rem"
-          animate
-          night={isNight(panelSun(), entity()?.state)}
-        />
+      <Show when={!props.hideNow}>
+        <div class="rb-wx-hero">
+          <WeatherScene
+            scene={sceneFor(entity()?.state)}
+            size="4.5rem"
+            animate
+            night={isNight(panelSun(), entity()?.state)}
+          />
 
-        <div class="rb-wx-hero-meta">
-          <span class="rb-wx-hero-temp">{temp(tempOf(entity()))}</span>
-          <span class="rb-wx-hero-name">
-            {conditionLabel(entity()?.state)}
-            <Show when={props.title || entity()?.friendlyName}>
-              {` · ${props.title || entity()?.friendlyName}`}
-            </Show>
-          </span>
+          <div class="rb-wx-hero-meta">
+            <span class="rb-wx-hero-temp">{temp(tempOf(entity()))}</span>
+            <span class="rb-wx-hero-name">
+              {conditionLabel(entity()?.state)}
+              <Show when={props.title || entity()?.friendlyName}>
+                {` · ${props.title || entity()?.friendlyName}`}
+              </Show>
+            </span>
+          </div>
         </div>
-      </div>
+      </Show>
 
       <Show when={tabs().length > 1}>
         <Tabs items={tabs()} active={active()} onPick={setTab} />
