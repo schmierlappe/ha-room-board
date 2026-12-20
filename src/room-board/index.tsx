@@ -38,7 +38,7 @@ import {
   remoteHoldRepeatsField,
   remoteProfilesField,
 } from "../media-player/remote-config";
-import { ActivityBar, ActivityCard, ActivityPanel } from "./activity";
+import { ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, LaundryButton, appliancesOf, canUnload, isRunning } from "./appliance";
 import { RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
@@ -75,11 +75,11 @@ import { roomIcon } from "../vacuum/util";
 import { SetupPanel } from "./setup";
 import { SwitchCard, SwitchPanel } from "./switches";
 import { WasteCard, WastePanel, looksLikeWaste } from "./waste";
-import { MatchBar, MatchPanel, SportCard, barMatch, isFootball, looksLikeTeamTracker } from "./sport";
+import { MatchPanel, SportCard, barMatch, isFootball, looksLikeTeamTracker } from "./sport";
 import { hass, state as haStore } from "../ha/store";
 import { sameIds } from "../domains";
 import { SceneWeather, WeatherPanel, WeatherSky, useForecast } from "./weather";
-import { UptimeBar, UptimeCard, UptimeBoardPanel } from "./uptime";
+import { UptimeCard, UptimeBoardPanel } from "./uptime";
 import { UnifiBoardPanel, UnifiCard, usePingList } from "./unifi";
 import { ProxmoxBoardPanel, ProxmoxCard } from "./proxmox";
 import { SynologyCard, SynologyPanel } from "./synology";
@@ -1796,98 +1796,122 @@ function RoomBoard(props: { config: Config }) {
     return currentOf(climates()[0]) ?? targetOf(climates()[0]);
   };
 
-  /* The phone's foot bar shows one thing beside the areas key: a match being
-     played first, then something playing, then a match before or after, the
-     paused player, and the activity line — every one a dot or a swipe away. */
-  type DockPage = "match" | "player" | "activity";
-  const dockPages = createMemo<DockPage[]>(
-    () => {
-      const team = matchToday();
-      const live = !!team && String(team.state ?? "").toUpperCase() === "IN";
-      const player = homeDock();
-      const sounding = player && cardPlayers().some(isPlaying);
-      const pages: DockPage[] = [];
-      if (live) pages.push("match");
-      if (sounding) pages.push("player");
-      if (team && !live) pages.push("match");
-      if (player && !sounding) pages.push("player");
-      pages.push("activity");
-      return pages;
-    },
-    [],
-    { equals: (a, b) => a.length === b.length && a.every((page, i) => page === b[i]) },
-  );
-  const [dockPick, setDockPick] = createSignal<DockPage>();
-  const dockPage = (): DockPage => {
-    const pick = dockPick();
-    return pick && dockPages().includes(pick) ? pick : dockPages()[0]!;
-  };
-  const stepDock = (by: 1 | -1) => {
-    const pages = dockPages();
-    const at = pages.indexOf(dockPage());
-    setDockPick(pages[(at + by + pages.length) % pages.length]);
-  };
-  /* A sideways swipe across the bar steps it, and the tap that ends the
-     swipe does not also open what was under the finger. */
-  const swipeDock = (el: HTMLElement) => {
-    let from: { x: number; y: number } | undefined;
-    let swiped = false;
-    el.addEventListener("pointerdown", (event) => {
-      from = { x: event.clientX, y: event.clientY };
-      swiped = false;
-    });
-    el.addEventListener("pointerup", (event) => {
-      if (!from || dockPages().length < 2) return;
-      const dx = event.clientX - from.x;
-      const dy = event.clientY - from.y;
-      from = undefined;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        swiped = true;
-        stepDock(dx < 0 ? 1 : -1);
-      }
-    });
-    el.addEventListener(
-      "click",
-      (event) => {
-        if (!swiped) return;
-        swiped = false;
-        event.preventDefault();
-        event.stopPropagation();
-      },
-      true,
-    );
-  };
-
-  /* The areas, on a phone: a key at the left of the bar along the foot —
-     where a thumb rests — with the area you are in on it. It opens the areas
-     as a sheet from the bottom (or, on a slow screen, the Lite grid). */
+  /* The phone's navigation bar along the foot: the areas (the room you are
+     in), the match on game day, the player, the activity (Uptime Kuma in the
+     server room) and what the room shows. Each opens its sheet; the one open
+     is lit. While something is playing, a slim player floats above it. */
   const currentName = () => current()?.label || current()?.area || "Room";
-  const AreasKey = (keyProps: { compact?: boolean }) => (
-    <Show when={rooms().length > 1}>
-      <button
-        type="button"
-        class="rb-areas-key"
-        data-compact={!!keyProps.compact}
-        data-open={roomsOpen()}
-        aria-haspopup="dialog"
-        aria-expanded={roomsOpen()}
-        aria-label={`Areas: ${currentName()}`}
-        onPointerDown={swallow}
-        onClick={() => setRoomsOpen((was) => !was)}
-      >
-        <span class="rb-areas-key-icon">
-          <Icon icon={safeIcon(current()?.icon, roomIcon(currentName()))} width="18" />
-        </span>
-        <span class="rb-areas-key-name rb-truncate">{currentName()}</span>
-        <Icon class="rb-areas-key-caret" icon="mdi:unfold-more-horizontal" width="15" />
-      </button>
-    </Show>
+  const matchLive = () => String(matchToday()?.state ?? "").toUpperCase() === "IN";
+  const matchScore = () => {
+    const team = matchToday();
+    if (!team || String(team.state ?? "").toUpperCase() === "PRE") return "Match";
+    return `${team.attributes?.team_score ?? 0}:${team.attributes?.opponent_score ?? 0}`;
+  };
+  const sounding = () => homeDock() && cardPlayers().some(isPlaying);
+  /* The floating player: something playing, or paused with a title on it. */
+  const playerUp = () =>
+    homeDock() &&
+    cardPlayers().some((player) => isPlaying(player) || (player.state === "paused" && !!player.attributes?.media_title));
+
+  const NavItem = (item: {
+    icon: string;
+    label: string;
+    active?: boolean;
+    badge?: "live" | "on" | "alert";
+    onClick: () => void;
+  }) => (
+    <button
+      type="button"
+      class="rb-tab-item"
+      data-active={!!item.active}
+      aria-current={item.active ? "true" : undefined}
+      onPointerDown={swallow}
+      onClick={item.onClick}
+    >
+      <span class="rb-tab-icon">
+        <Icon icon={item.icon} width="22" />
+        <Show when={item.badge}>
+          <i class="rb-tab-badge" data-kind={item.badge} />
+        </Show>
+      </span>
+      <span class="rb-tab-label">{item.label}</span>
+    </button>
   );
 
-  /* The weather of the room showing, fetched once for the header's two parts
-     on a phone (what it is now beside the clock, the figures at the foot). */
+  const PhoneNav = (nav: { uptime?: boolean }) => (
+    <div class="rb-dock rb-navdock">
+      <Show when={playerUp()}>
+        <div class="rb-navdock-player">
+          <Guard name="Media">
+            <MiniPlayer
+              players={cardPlayers()}
+              haBaseUrl={NO_ADDRESS}
+              artworkProxy={NO_ADDRESS}
+              chosen={chosenPlayer()}
+              onOpen={() => openPanel("media")}
+            />
+          </Guard>
+        </div>
+      </Show>
+      <nav class="rb-tabbar" aria-label="Board">
+        <Show when={rooms().length > 1}>
+          <NavItem
+            icon={safeIcon(current()?.icon, roomIcon(currentName()))}
+            label={currentName()}
+            active={roomsOpen()}
+            onClick={() => setRoomsOpen((was) => !was)}
+          />
+        </Show>
+        <Show when={matchToday()}>
+          {(team) => (
+            <NavItem
+              icon="mdi:scoreboard-outline"
+              label={matchScore()}
+              badge={matchLive() ? "live" : undefined}
+              onClick={() => openFor(team())?.()}
+            />
+          )}
+        </Show>
+        <Show when={homeDock()}>
+          <NavItem
+            icon="mdi:play-circle-outline"
+            label="Media"
+            active={panel() === "media"}
+            badge={sounding() ? "on" : undefined}
+            onClick={() => openPanel("media")}
+          />
+        </Show>
+        <Show
+          when={nav.uptime}
+          fallback={
+            <NavItem
+              icon="mdi:history"
+              label="Activity"
+              active={panel() === "activity"}
+              onClick={() => openPanel("activity")}
+            />
+          }
+        >
+          <NavItem
+            icon="mdi:server-network"
+            label="Uptime"
+            active={panel() === "uptime"}
+            badge={monitors().some((monitor) => monitor.status === "down") ? "alert" : undefined}
+            onClick={() => openUptime(null)}
+          />
+        </Show>
+        <NavItem
+          icon="mdi:tune-variant"
+          label="Edit"
+          active={panel() === "setup"}
+          onClick={() => openPanel("setup")}
+        />
+      </nav>
+    </div>
+  );
+
+  /* The weather of the room showing, for the header. */
   const forecast = useForecast(() => weathers()[0]?.id ?? "");
-  const phoneWeather = () => narrow() && weathers().length > 0;
 
   /* Whether the photo has a clock, which then stands in for its titles. */
   const clockOn = () => (props.config.clock ?? "24h") !== "off";
@@ -2039,7 +2063,6 @@ function RoomBoard(props: { config: Config }) {
                     format={props.config.clock === "12h" ? "12h" : "24h"}
                     look={props.config.clockStyle ?? "bold"}
                     room={name()}
-                    short={phoneWeather()}
                   />
                 </Show>
 
@@ -2053,14 +2076,6 @@ function RoomBoard(props: { config: Config }) {
                 <Show
                   when={!narrow()}
                   fallback={
-                    <Show
-                      when={!phoneWeather()}
-                      fallback={
-                        <Guard name="Weather">
-                          <SceneWeather forecast={forecast} part="now" onOpen={() => openPanel("weather")} />
-                        </Guard>
-                      }
-                    >
                     <Show when={roomTemp() !== undefined}>
                       <button
                         class="rb-scene-temp"
@@ -2073,7 +2088,6 @@ function RoomBoard(props: { config: Config }) {
                         <Icon icon="mdi:thermometer" width="11" />
                         <span>{roomTemp()}°</span>
                       </button>
-                    </Show>
                     </Show>
                   }
                 >
@@ -2100,8 +2114,7 @@ function RoomBoard(props: { config: Config }) {
                 <Guard name="Weather">
                   <SceneWeather
                     forecast={forecast}
-                    part={narrow() ? "facts" : "all"}
-                    indoor={phoneWeather() ? roomTemp() : undefined}
+                    part={narrow() ? "stack" : "all"}
                     onOpen={() => openPanel("weather")}
                   />
                 </Guard>
@@ -2193,20 +2206,6 @@ function RoomBoard(props: { config: Config }) {
                 </div>
               </Show>
 
-              {/* The menu, on a phone: bottom right, opposite the room picker
-                  and dressed like it, so the photo's two controls read as a
-                  pair along its foot. */}
-              <Show when={narrow()}>
-                <button
-                  class="rb-scene-menu rb-scene-menu--foot"
-                  aria-label="Choose what this room shows"
-                  title="Choose what this room shows"
-                  onPointerDown={swallow}
-                  onClick={() => openPanel("setup")}
-                >
-                  <Icon icon="mdi:menu" width="18" />
-                </button>
-              </Show>
             </aside>
 
             {/* Right: whatever that area is measuring. */}
@@ -2276,14 +2275,23 @@ function RoomBoard(props: { config: Config }) {
                   monitors().length > 0
                 }
                 fallback={
-                  <div class="rb-empty">
-                    <Icon icon="mdi:gauge-empty" width="30" />
-                    <span>
-                      {current()?.area
-                        ? "This area has no sensors the board can chart yet."
-                        : "Pick an area for this room in settings."}
-                    </span>
-                  </div>
+                  <>
+                    <div class="rb-empty">
+                      <Icon icon="mdi:gauge-empty" width="30" />
+                      <span>
+                        {current()?.area
+                          ? "This area has no sensors the board can chart yet."
+                          : "Pick an area for this room in settings."}
+                      </span>
+                    </div>
+                    {/* The bar along the foot on a phone even here: without
+                        it an empty room is one you cannot leave. */}
+                    <Show when={narrow()}>
+                      <div class="rb-panel-body rb-panel-body--bare">
+                        <PhoneNav />
+                      </div>
+                    </Show>
+                  </>
                 }
               >
                 <div
@@ -2292,7 +2300,7 @@ function RoomBoard(props: { config: Config }) {
                     /* How tall the dock at a phone's foot is, so the tiles
                        can scroll clear of it: the activity line, and a row
                        for each of the match, the player and the updates. */
-                    "--rb-dock-h": dockPage() === "activity" ? "3.9rem" : "4.4rem",
+                    "--rb-dock-h": playerUp() ? "8.4rem" : "4.4rem",
                   }}
                 >
                 <Show when={arranging() && offBoard().length}>
@@ -2483,56 +2491,7 @@ function RoomBoard(props: { config: Config }) {
                   when={serverRoom() && monitors().length}
                   fallback={
                     <Show when={!narrow()} fallback={
-                      /* Docked at the foot of the screen, one row: the
-                         areas key, and beside it one thing at a time — a
-                         live match, what is playing, or the activity line —
-                         with dots to step (or a swipe) to the others. */
-                      <div class="rb-dock" data-page={dockPage()} data-pages={dockPages().length}>
-                        <div class="rb-dock-foot">
-                          <AreasKey compact={dockPage() !== "activity"} />
-                          <div class="rb-dock-live" ref={swipeDock}>
-                            <Show when={dockPage() === "match" && matchToday()}>
-                              {(team) => (
-                                <Guard name="Match">
-                                  <MatchBar
-                                    entity={team()}
-                                    proxy={NO_ADDRESS}
-                                    haBase={NO_ADDRESS}
-                                    onOpen={openFor(team())}
-                                  />
-                                </Guard>
-                              )}
-                            </Show>
-                            <Show when={dockPage() === "player"}>
-                              <Guard name="Media">
-                                <MiniPlayer
-                                  players={cardPlayers()}
-                                  haBaseUrl={NO_ADDRESS}
-                                  artworkProxy={NO_ADDRESS}
-                                  chosen={chosenPlayer()}
-                                  onOpen={() => openPanel("media")}
-                                />
-                              </Guard>
-                            </Show>
-                            <Show when={dockPage() === "activity"}>
-                              <Guard name="Activity">
-                                <ActivityBar entities={entities()} onOpen={() => openPanel("activity")} />
-                              </Guard>
-                            </Show>
-                          </div>
-                        </div>
-                        <Show when={dockPages().length > 1}>
-                          <button
-                            type="button"
-                            class="rb-dock-dots"
-                            aria-label="Show the next one"
-                            onPointerDown={swallow}
-                            onClick={() => stepDock(1)}
-                          >
-                            <For each={dockPages()}>{(page) => <i data-on={page === dockPage()} />}</For>
-                          </button>
-                        </Show>
-                      </div>
+                      <PhoneNav />
                     }>
                       <Guard name="Activity"><ActivityCard entities={entities()} onOpen={() => openPanel("activity")} /></Guard>
                     </Show>
@@ -2543,14 +2502,7 @@ function RoomBoard(props: { config: Config }) {
                   <Show
                     when={!narrow()}
                     fallback={
-                      <div class="rb-dock">
-                        <div class="rb-dock-foot">
-                          <AreasKey />
-                          <Guard name="Uptime">
-                            <UptimeBar monitors={monitors()} onOpen={() => openUptime(null)} />
-                          </Guard>
-                        </div>
-                      </div>
+                      <PhoneNav uptime />
                     }
                   >
                     <Guard name="Uptime">
