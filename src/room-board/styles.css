@@ -1285,6 +1285,7 @@
 .rb-mini-text { display: flex; flex-direction: column; gap: 0.05rem; flex: 1 1 0; min-width: 0; }
 .rb-mini-text > b { font-size: 0.86rem; font-weight: 650; }
 .rb-mini-text > span { font-size: 0.72rem; opacity: 0.6; }
+.rb-mini-src { display: none; }
 .rb-mini-key { display: grid; place-items: center; flex: none; width: 2.3rem; height: 2.3rem; padding: 0; border: 0; border-radius: 999px; color: inherit; background: transparent; cursor: pointer; }
 .rb-mini :is(.rb-mini-open, .rb-mini-key):focus-visible { outline: 2px solid var(--rb-primary, #3b82f6); outline-offset: 2px; }
 .rb-mini-key:active { transform: scale(0.92); }
@@ -17888,11 +17889,39 @@
 @media (prefers-reduced-motion: reduce) { .rb-navnow-page { animation: none; } }
 :host([data-lite]) .rb-navnow-page { animation: none; }
 
-.rb-navnow .rb-mini { padding: 0.6rem var(--rb-pad) 0.7rem; }
+/* The player in the bar: a big rounded cover, the device as a dark chip over
+   the title, a soft square play key. */
+.rb-navnow .rb-mini { gap: 0.6rem; padding: 0.85rem var(--rb-pad) 0.9rem; }
+.rb-navnow .rb-mini-open { gap: 0.85rem; }
+.rb-navnow .rb-mini-text { gap: 0.3rem; }
+.rb-navnow .rb-mini-src {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.22rem 0.55rem 0.22rem 0.45rem;
+  border-radius: 0.55rem;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  background: rgb(0 0 0 / 0.85);
+}
+.rb-board[data-scheme="light"] .rb-navnow .rb-mini-src { background: rgb(15 23 42 / 0.88); }
+.rb-navnow .rb-mini-src > svg { flex: none; }
+.rb-navnow .rb-mini-text > b { font-size: 0.95rem; font-weight: 600; }
+.rb-navnow .rb-mini-text > span[data-name="true"] { display: none; }
+.rb-navnow .rb-mini-key { width: 2.9rem; height: 2.9rem; border-radius: 0.95rem; }
+.rb-navnow .rb-mini-play {
+  color: var(--rb-ink);
+  background: color-mix(in srgb, var(--rb-ink) 14%, transparent);
+  box-shadow: none;
+}
 /* Two pages: room above for the dots, so they don't sit on the card's rim. */
 .rb-navnow:has(> .rb-navnow-dots) .rb-mini { padding-top: 0.95rem; }
 .rb-navnow:has(> .rb-navnow-dots) .rb-matchbar { padding-top: 1.05rem; }
-.rb-navnow .rb-mini-art { width: 2.5rem; height: 2.5rem; }
+.rb-navnow .rb-mini-art { width: 3.7rem; height: 3.7rem; border-radius: 0.95rem; }
 /* The progress is the divider: full width along the seam, a little glow. */
 .rb-navnow .rb-mini-bar {
   z-index: 1;

@@ -496,8 +496,15 @@ export function MiniPlayer(props: {
           </Show>
         </span>
         <span class="rb-mini-text">
+          {/* Which device it plays on, as a chip (shown in the phone's bar). */}
+          <Show when={player()?.friendlyName}>
+            <small class="rb-mini-src">
+              <Icon icon={player()?.attributes?.device_class === "speaker" ? "mdi:speaker" : "mdi:television"} width="14" />
+              <span class="rb-truncate">{player()?.friendlyName}</span>
+            </small>
+          </Show>
           <b class="rb-truncate">{now().heading}</b>
-          <span class="rb-truncate">
+          <span class="rb-truncate" data-name={!now().sub}>
             {now().sub || (player()?.friendlyName !== now().heading ? player()?.friendlyName : "") || ""}
           </span>
         </span>
