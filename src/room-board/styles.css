@@ -17983,7 +17983,26 @@
 .rb-tab-item:focus-visible .rb-tab-icon { box-shadow: 0 0 0 2px var(--rb-primary, #3b82f6); }
 /* The room you are in leads the bar: a chip in the button colour, its icon
    and name side by side, a caret for the list of rooms. */
-.rb-tabbar:has(> .rb-tab-item[data-room]) { grid-template-columns: minmax(0, 1.7fr); padding-left: var(--rb-pad); }
+/* With the chip: it leads on the left, the other items sit together on the
+   right at one width each, all on one centre line, edges in line with the
+   player above. */
+.rb-tabbar:has(> .rb-tab-item[data-room]) {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  padding-left: var(--rb-pad);
+  padding-right: calc(var(--rb-pad) * 0.6);
+}
+.rb-tabbar:has(> .rb-tab-item[data-room]) > .rb-tab-item:not([data-room]) {
+  flex: none;
+  width: 3.9rem;
+}
+.rb-tabbar > .rb-tab-item[data-room] {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+}
+.rb-tab-item[data-room] .rb-tab-label { min-width: 0; }
 .rb-tab-item[data-room] {
   flex-direction: row;
   justify-self: start;
@@ -18265,3 +18284,9 @@
 /* An empty room on a phone: no tiles, only the bar at the foot. */
 .rb-board[data-narrow="true"] .rb-panel-body--bare { flex: none; min-height: calc(4.4rem + var(--rb-safe-foot, 0px)); }
 .rb-board[data-narrow="true"] .rb-panel:has(> .rb-panel-body--bare) > .rb-empty { margin-bottom: 0.4rem; }
+
+/* An overlay open on a phone: the bar steps aside (the bar's own display
+   rule above otherwise outweighs the general one for docks). */
+.rb-board[data-narrow="true"][data-overlay="true"] .rb-panel-body > .rb-dock.rb-navdock {
+  display: none;
+}
