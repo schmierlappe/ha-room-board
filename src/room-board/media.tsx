@@ -516,7 +516,7 @@ export function MiniPlayer(props: {
         </button>
       </Show>
       <Show when={progress() !== undefined}>
-        <i class="rb-mini-bar" style={{ width: `${(progress() ?? 0) * 100}%` }} />
+        <i class="rb-mini-bar" style={{ "--rb-progress": String(progress() ?? 0) }} />
       </Show>
     </div>
   );
