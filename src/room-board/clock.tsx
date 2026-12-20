@@ -20,7 +20,14 @@ const pad = (value: number) => String(value).padStart(2, "0");
  * the blurred glass. The timer is set to the next full minute each time, so
  * it stays on the minute however long the board is up.
  */
-export function SceneClock(props: { format: ClockFormat; look: ClockStyle; room: string }) {
+export function SceneClock(props: {
+  format: ClockFormat;
+  look: ClockStyle;
+  room: string;
+  /** The room and a short day on one line under the time ("Home · Sun 20
+      Dec"): on a phone, where the weather shares the header. */
+  short?: boolean;
+}) {
   const [now, setNow] = createSignal(new Date());
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,10 +48,16 @@ export function SceneClock(props: { format: ClockFormat; look: ClockStyle; room:
     return props.format === "12h" ? String(h % 12 || 12) : pad(h);
   };
   const half = () => (now().getHours() < 12 ? "AM" : "PM");
-  const day = () => now().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const day = () =>
+    now().toLocaleDateString(
+      undefined,
+      props.short
+        ? { weekday: "short", day: "numeric", month: "short" }
+        : { weekday: "long", day: "numeric", month: "long" },
+    );
 
   return (
-    <div class="rb-scene-clock" data-look={props.look}>
+    <div class="rb-scene-clock" data-look={props.look} data-short={!!props.short}>
       <time class="rb-clock-time" dateTime={now().toISOString()}>
         <span class="rb-clock-h">{hours()}</span>
         <span class="rb-clock-colon">:</span>

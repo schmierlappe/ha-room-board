@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { Icon, useEntity, useService, type EntityView } from "@glasshome/widget-sdk";
 /* What the DWD publishes beside the forecast: what it is warning about, and
    what is in the air. Both come off the area's own sensors. */
@@ -41,7 +41,7 @@ const dayLabel = (entry: ForecastEntry) => {
  * hour after: a forecast that refreshes on every state change would call the
  * provider dozens of times an hour for a figure that changes twice a day.
  */
-function useForecast(entityId: () => string) {
+export function useForecast(entityId: () => string) {
   const { callService } = useService();
   const entity = useEntity(entityId);
   const [daily, setDaily] = createSignal<ForecastEntry[]>([]);
@@ -71,8 +71,15 @@ function useForecast(entityId: () => string) {
     setHourly(await ask("hourly"));
   };
 
+  /* Again whenever the entity changes (the board holds one of these for
+     whichever room is showing) or first says what it can forecast. */
+  createEffect(
+    on(
+      () => `${entityId()}|${supportsForecast(entity(), "daily")}|${supportsForecast(entity(), "hourly")}`,
+      () => void load(),
+    ),
+  );
   onMount(() => {
-    void load();
     const timer = setInterval(() => void load(), 30 * 60_000);
     onCleanup(() => clearInterval(timer));
   });
@@ -124,8 +131,20 @@ const forecastTitle = (entry: ForecastEntry) => {
  *
  * One button: a tap anywhere on it opens the forecast, as the card did.
  */
-export function SceneWeather(props: { entityId: string; compact: boolean; onOpen: () => void }) {
-  const { entity, daily, hourly } = useForecast(() => props.entityId);
+export type Forecast = ReturnType<typeof useForecast>;
+
+export function SceneWeather(props: {
+  forecast: Forecast;
+  /** All of it (a tablet), or on a phone either what it is now — beside the
+      clock — or the place and the figures along the header's foot. */
+  part: "all" | "now" | "facts";
+  /** The room's own temperature, as a figure among the others on a phone. */
+  indoor?: number;
+  onOpen: () => void;
+}) {
+  const entity = () => props.forecast.entity();
+  const daily = () => props.forecast.daily();
+  const hourly = () => props.forecast.hourly();
   const sun = useEntity(() => "sun.sun");
   const night = () => isNight(sun(), entity()?.state);
   const today = () => daily()[0];
@@ -150,21 +169,22 @@ export function SceneWeather(props: { entityId: string; compact: boolean; onOpen
     <button
       type="button"
       class="rb-scene-wx"
-      data-compact={props.compact}
+      data-part={props.part}
       aria-label={`Weather${place() ? ` in ${place()}` : ""}: ${conditionLabel(entity()?.state)}, ${temp(tempOf(entity()))}`}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={props.onOpen}
     >
-      <Show when={place()}>
+      <Show when={place() && props.part !== "now"}>
         <span class="rb-scene-wx-place">
           <Icon icon="mdi:map-marker" width="13" />
           <span class="rb-truncate">{place()}</span>
         </span>
       </Show>
 
+      <Show when={props.part !== "facts"}>
       <span class="rb-scene-wx-now">
         <span class="rb-scene-wx-art">
-          <WeatherScene scene={sceneFor(entity()?.state)} size={props.compact ? "2.2rem" : "3rem"} animate night={night()} />
+          <WeatherScene scene={sceneFor(entity()?.state)} size={props.part === "now" ? "2.1rem" : "3rem"} animate night={night()} />
         </span>
         <span class="rb-scene-wx-temp">{temp(tempOf(entity()))}</span>
         <span class="rb-scene-wx-text">
@@ -179,8 +199,13 @@ export function SceneWeather(props: { entityId: string; compact: boolean; onOpen
           </Show>
         </span>
       </span>
+      </Show>
 
+      <Show when={props.part !== "now"}>
       <span class="rb-scene-wx-facts">
+        <Show when={props.indoor !== undefined}>
+          <span title="Inside"><Icon icon="mdi:home-thermometer-outline" width="12" />{Math.round(props.indoor! * 10) / 10}°</span>
+        </Show>
         <Show when={feels() !== undefined}>
           <span title="Feels like"><Icon icon="mdi:thermometer" width="12" />{temp(feels())}</span>
         </Show>
@@ -194,8 +219,9 @@ export function SceneWeather(props: { entityId: string; compact: boolean; onOpen
           <span title="Chance of rain today"><Icon icon="mdi:umbrella-outline" width="12" />{rain()}%</span>
         </Show>
       </span>
+      </Show>
 
-      <Show when={!props.compact && hours().length}>
+      <Show when={props.part === "all" && hours().length}>
         <span class="rb-scene-wx-hours">
           <ForecastColumn
             label="Next hours"
