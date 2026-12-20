@@ -17865,6 +17865,12 @@
     inset 0 1px 0 rgb(15 23 42 / 0.06),
     0 -10px 28px -16px rgb(15 23 42 / 0.28);
 }
+/* One inset for the player and the pill, so their edges line up, set in
+   from the screen's edges as in a phone's own bar. */
+.rb-navdock {
+  --rb-nav-x: 1.5rem;
+  --rb-now-x: calc(var(--rb-nav-x) + 0.4rem);
+}
 .rb-navnow {
   position: relative;
   touch-action: pan-y;
@@ -17874,8 +17880,8 @@
 .rb-navnow::after {
   content: "";
   position: absolute;
-  left: var(--rb-pad);
-  right: var(--rb-pad);
+  left: var(--rb-now-x);
+  right: var(--rb-now-x);
   bottom: 0;
   height: 3px;
   border-radius: 999px;
@@ -17891,7 +17897,7 @@
 
 /* The player in the bar: a big rounded cover, the device as a dark chip over
    the title, a soft square play key. */
-.rb-navnow .rb-mini { gap: 0.6rem; padding: 0.85rem var(--rb-pad) 0.9rem; }
+.rb-navnow .rb-mini { gap: 0.6rem; padding: 0.85rem var(--rb-now-x) 0.9rem; }
 .rb-navnow .rb-mini-open { gap: 0.85rem; }
 .rb-navnow .rb-mini-text { gap: 0.3rem; }
 .rb-navnow .rb-mini-src {
@@ -17925,13 +17931,13 @@
 /* The progress is the divider: full width along the seam, a little glow. */
 .rb-navnow .rb-mini-bar {
   z-index: 1;
-  left: var(--rb-pad);
-  width: calc(var(--rb-progress, 0) * (100% - var(--rb-pad) * 2));
+  left: var(--rb-now-x);
+  width: calc(var(--rb-progress, 0) * (100% - var(--rb-now-x) * 2));
   height: 3px;
   border-radius: 999px;
   box-shadow: 0 0 8px color-mix(in srgb, var(--rb-primary, #3b82f6) 70%, transparent);
 }
-.rb-navnow .rb-matchbar { padding: 0.75rem var(--rb-pad) 0.75rem; }
+.rb-navnow .rb-matchbar { padding: 0.75rem var(--rb-now-x) 0.75rem; }
 /* A match being played: the seam in its red. */
 .rb-navdock[data-now="match"] .rb-navnow:has(.rb-matchbar[data-state="in"])::after {
   background: rgb(239 68 68 / 0.75);
@@ -17967,11 +17973,8 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  /* As wide as its items, centred under the player. */
-  align-self: center;
-  width: max-content;
-  max-width: calc(100% - var(--rb-pad) * 2);
-  margin: 0.55rem auto calc(0.5rem + var(--rb-safe-foot, 0px) * 0.75);
+  /* Centred, in line with the player above; the items share its width. */
+  margin: 0.55rem var(--rb-nav-x) calc(0.5rem + var(--rb-safe-foot, 0px) * 0.75);
   padding: 0.4rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--rb-ink) 5%, var(--rb-popover, var(--rb-card, #14161c)));
@@ -17999,9 +18002,9 @@
 .rb-tab-item {
   position: relative;
   display: grid;
-  flex: none;
+  flex: 1 1 0;
   place-items: center;
-  width: 3.6rem;
+  min-width: 3.4rem;
   padding: 0;
   border: 0;
   color: var(--rb-dim, color-mix(in srgb, var(--rb-ink) 62%, transparent));
@@ -18014,7 +18017,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 3.3rem;
+  width: min(100%, 4.6rem);
   height: 2.6rem;
   border-radius: 1.05rem;
   transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease;
