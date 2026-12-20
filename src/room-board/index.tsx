@@ -75,7 +75,7 @@ import { roomIcon } from "../vacuum/util";
 import { SetupPanel } from "./setup";
 import { SwitchCard, SwitchPanel } from "./switches";
 import { WasteCard, WastePanel, looksLikeWaste } from "./waste";
-import { MatchPanel, SportCard, barMatch, isFootball, looksLikeTeamTracker } from "./sport";
+import { MatchBar, MatchPanel, SportCard, barMatch, isFootball, looksLikeTeamTracker } from "./sport";
 import { hass, state as haStore } from "../ha/store";
 import { sameIds } from "../domains";
 import { SceneWeather, WeatherPanel, WeatherSky, useForecast } from "./weather";
@@ -1796,22 +1796,74 @@ function RoomBoard(props: { config: Config }) {
     return currentOf(climates()[0]) ?? targetOf(climates()[0]);
   };
 
-  /* The phone's navigation bar along the foot: the areas (the room you are
-     in), the match on game day, the player, the activity (Uptime Kuma in the
-     server room) and what the room shows. Each opens its sheet; the one open
-     is lit. While something is playing, a slim player floats above it. */
+  /* The phone's navigation bar along the foot: the room you are in (it opens
+     the areas), the activity (Uptime Kuma in the server room) and what the
+     room shows. On top of it, in the same surface, what is on now — the
+     player, and the match on game day — one at a time, swiped (or dotted)
+     between, the player's progress drawn along the seam to the items. */
   const currentName = () => current()?.label || current()?.area || "Room";
-  const matchLive = () => String(matchToday()?.state ?? "").toUpperCase() === "IN";
-  const matchScore = () => {
-    const team = matchToday();
-    if (!team || String(team.state ?? "").toUpperCase() === "PRE") return "Match";
-    return `${team.attributes?.team_score ?? 0}:${team.attributes?.opponent_score ?? 0}`;
-  };
-  const sounding = () => homeDock() && cardPlayers().some(isPlaying);
-  /* The floating player: something playing, or paused with a title on it. */
+  /* The player is up: something playing, or paused with a title on it. */
   const playerUp = () =>
     homeDock() &&
     cardPlayers().some((player) => isPlaying(player) || (player.state === "paused" && !!player.attributes?.media_title));
+
+  type NowPage = "match" | "player";
+  /* A match being played first, then the player, then a match before or
+     after its game. */
+  const nowPages = createMemo<NowPage[]>(
+    () => {
+      const team = matchToday();
+      const live = !!team && String(team.state ?? "").toUpperCase() === "IN";
+      const pages: NowPage[] = [];
+      if (live) pages.push("match");
+      if (playerUp()) pages.push("player");
+      if (team && !live) pages.push("match");
+      return pages;
+    },
+    [],
+    { equals: (a, b) => a.length === b.length && a.every((page, i) => page === b[i]) },
+  );
+  const [nowPick, setNowPick] = createSignal<NowPage>();
+  const nowPage = (): NowPage | undefined => {
+    const pick = nowPick();
+    return pick && nowPages().includes(pick) ? pick : nowPages()[0];
+  };
+  const stepNow = (by: 1 | -1) => {
+    const pages = nowPages();
+    if (pages.length < 2) return;
+    const at = Math.max(0, pages.indexOf(nowPage()!));
+    setNowPick(pages[(at + by + pages.length) % pages.length]);
+  };
+  /* A sideways swipe steps it; the tap that ends a swipe opens nothing. */
+  const swipeNow = (el: HTMLElement) => {
+    let from: { x: number; y: number } | undefined;
+    let swiped = false;
+    el.addEventListener("pointerdown", (event) => {
+      from = { x: event.clientX, y: event.clientY };
+      swiped = false;
+    });
+    el.addEventListener("pointerup", (event) => {
+      if (!from) return;
+      const dx = event.clientX - from.x;
+      const dy = event.clientY - from.y;
+      from = undefined;
+      if (nowPages().length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        swiped = true;
+        el.dataset.dir = dx < 0 ? "next" : "back";
+        stepNow(dx < 0 ? 1 : -1);
+      }
+    });
+    el.addEventListener(
+      "click",
+      (event) => {
+        if (!swiped) return;
+        swiped = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      true,
+    );
+  };
 
   const NavItem = (item: {
     icon: string;
@@ -1839,18 +1891,42 @@ function RoomBoard(props: { config: Config }) {
   );
 
   const PhoneNav = (nav: { uptime?: boolean }) => (
-    <div class="rb-dock rb-navdock">
-      <Show when={playerUp()}>
-        <div class="rb-navdock-player">
-          <Guard name="Media">
-            <MiniPlayer
-              players={cardPlayers()}
-              haBaseUrl={NO_ADDRESS}
-              artworkProxy={NO_ADDRESS}
-              chosen={chosenPlayer()}
-              onOpen={() => openPanel("media")}
-            />
-          </Guard>
+    <div class="rb-dock rb-navdock" data-now={nowPage() ?? "none"}>
+      <Show when={nowPage()}>
+        <div class="rb-navnow" ref={swipeNow}>
+          <Show when={nowPage() === "player"}>
+            <div class="rb-navnow-page">
+              <Guard name="Media">
+                <MiniPlayer
+                  players={cardPlayers()}
+                  haBaseUrl={NO_ADDRESS}
+                  artworkProxy={NO_ADDRESS}
+                  chosen={chosenPlayer()}
+                  onOpen={() => openPanel("media")}
+                />
+              </Guard>
+            </div>
+          </Show>
+          <Show when={nowPage() === "match" && matchToday()}>
+            {(team) => (
+              <div class="rb-navnow-page">
+                <Guard name="Match">
+                  <MatchBar entity={team()} proxy={NO_ADDRESS} haBase={NO_ADDRESS} onOpen={openFor(team())} />
+                </Guard>
+              </div>
+            )}
+          </Show>
+          <Show when={nowPages().length > 1}>
+            <button
+              type="button"
+              class="rb-navnow-dots"
+              aria-label="Show the other one"
+              onPointerDown={swallow}
+              onClick={() => stepNow(1)}
+            >
+              <For each={nowPages()}>{(page) => <i data-on={page === nowPage()} />}</For>
+            </button>
+          </Show>
         </div>
       </Show>
       <nav class="rb-tabbar" aria-label="Board">
@@ -1862,22 +1938,12 @@ function RoomBoard(props: { config: Config }) {
             onClick={() => setRoomsOpen((was) => !was)}
           />
         </Show>
-        <Show when={matchToday()}>
-          {(team) => (
-            <NavItem
-              icon="mdi:scoreboard-outline"
-              label={matchScore()}
-              badge={matchLive() ? "live" : undefined}
-              onClick={() => openFor(team())?.()}
-            />
-          )}
-        </Show>
-        <Show when={homeDock()}>
+        {/* The player when nothing is playing: no row above to open it from. */}
+        <Show when={homeDock() && !playerUp()}>
           <NavItem
             icon="mdi:play-circle-outline"
             label="Media"
             active={panel() === "media"}
-            badge={sounding() ? "on" : undefined}
             onClick={() => openPanel("media")}
           />
         </Show>
@@ -2300,7 +2366,7 @@ function RoomBoard(props: { config: Config }) {
                     /* How tall the dock at a phone's foot is, so the tiles
                        can scroll clear of it: the activity line, and a row
                        for each of the match, the player and the updates. */
-                    "--rb-dock-h": playerUp() ? "8.4rem" : "4.4rem",
+                    "--rb-dock-h": nowPage() ? "8rem" : "4.4rem",
                   }}
                 >
                 <Show when={arranging() && offBoard().length}>
