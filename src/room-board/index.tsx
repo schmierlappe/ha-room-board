@@ -1870,11 +1870,13 @@ function RoomBoard(props: { config: Config }) {
     label: string;
     active?: boolean;
     badge?: "live" | "on" | "alert";
+    room?: boolean;
     onClick: () => void;
   }) => (
     <button
       type="button"
       class="rb-tab-item"
+      data-room={item.room ? "true" : undefined}
       data-active={!!item.active}
       aria-current={item.active ? "true" : undefined}
       onPointerDown={swallow}
@@ -1887,6 +1889,9 @@ function RoomBoard(props: { config: Config }) {
         </Show>
       </span>
       <span class="rb-tab-label">{item.label}</span>
+      <Show when={item.room}>
+        <Icon class="rb-tab-chev" icon="mdi:chevron-up" width="16" />
+      </Show>
     </button>
   );
 
@@ -1935,6 +1940,7 @@ function RoomBoard(props: { config: Config }) {
             icon={safeIcon(current()?.icon, roomIcon(currentName()))}
             label={currentName()}
             active={roomsOpen()}
+            room
             onClick={() => setRoomsOpen((was) => !was)}
           />
         </Show>
@@ -2366,7 +2372,7 @@ function RoomBoard(props: { config: Config }) {
                     /* How tall the dock at a phone's foot is, so the tiles
                        can scroll clear of it: the activity line, and a row
                        for each of the match, the player and the updates. */
-                    "--rb-dock-h": nowPage() ? "8.9rem" : "5.2rem",
+                    "--rb-dock-h": nowPage() ? "8.4rem" : "4.6rem",
                   }}
                 >
                 <Show when={arranging() && offBoard().length}>
