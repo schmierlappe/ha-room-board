@@ -78,7 +78,7 @@ import { WasteCard, WastePanel, looksLikeWaste } from "./waste";
 import { MatchBar, MatchPanel, SportCard, barMatch, isFootball, looksLikeTeamTracker } from "./sport";
 import { hass, state as haStore } from "../ha/store";
 import { sameIds } from "../domains";
-import { SceneWeather, WeatherPanel, WeatherSky } from "./weather";
+import { SceneWeather, WeatherPanel, WeatherSky, useForecast } from "./weather";
 import { UptimeBar, UptimeCard, UptimeBoardPanel } from "./uptime";
 import { UnifiBoardPanel, UnifiCard, usePingList } from "./unifi";
 import { ProxmoxBoardPanel, ProxmoxCard } from "./proxmox";
@@ -1796,15 +1796,78 @@ function RoomBoard(props: { config: Config }) {
     return currentOf(climates()[0]) ?? targetOf(climates()[0]);
   };
 
+  /* The phone's foot bar shows one thing beside the areas key: a match being
+     played first, then something playing, then a match before or after, the
+     paused player, and the activity line — every one a dot or a swipe away. */
+  type DockPage = "match" | "player" | "activity";
+  const dockPages = createMemo<DockPage[]>(
+    () => {
+      const team = matchToday();
+      const live = !!team && String(team.state ?? "").toUpperCase() === "IN";
+      const player = homeDock();
+      const sounding = player && cardPlayers().some(isPlaying);
+      const pages: DockPage[] = [];
+      if (live) pages.push("match");
+      if (sounding) pages.push("player");
+      if (team && !live) pages.push("match");
+      if (player && !sounding) pages.push("player");
+      pages.push("activity");
+      return pages;
+    },
+    [],
+    { equals: (a, b) => a.length === b.length && a.every((page, i) => page === b[i]) },
+  );
+  const [dockPick, setDockPick] = createSignal<DockPage>();
+  const dockPage = (): DockPage => {
+    const pick = dockPick();
+    return pick && dockPages().includes(pick) ? pick : dockPages()[0]!;
+  };
+  const stepDock = (by: 1 | -1) => {
+    const pages = dockPages();
+    const at = pages.indexOf(dockPage());
+    setDockPick(pages[(at + by + pages.length) % pages.length]);
+  };
+  /* A sideways swipe across the bar steps it, and the tap that ends the
+     swipe does not also open what was under the finger. */
+  const swipeDock = (el: HTMLElement) => {
+    let from: { x: number; y: number } | undefined;
+    let swiped = false;
+    el.addEventListener("pointerdown", (event) => {
+      from = { x: event.clientX, y: event.clientY };
+      swiped = false;
+    });
+    el.addEventListener("pointerup", (event) => {
+      if (!from || dockPages().length < 2) return;
+      const dx = event.clientX - from.x;
+      const dy = event.clientY - from.y;
+      from = undefined;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        swiped = true;
+        stepDock(dx < 0 ? 1 : -1);
+      }
+    });
+    el.addEventListener(
+      "click",
+      (event) => {
+        if (!swiped) return;
+        swiped = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      true,
+    );
+  };
+
   /* The areas, on a phone: a key at the left of the bar along the foot —
      where a thumb rests — with the area you are in on it. It opens the areas
      as a sheet from the bottom (or, on a slow screen, the Lite grid). */
   const currentName = () => current()?.label || current()?.area || "Room";
-  const AreasKey = () => (
+  const AreasKey = (keyProps: { compact?: boolean }) => (
     <Show when={rooms().length > 1}>
       <button
         type="button"
         class="rb-areas-key"
+        data-compact={!!keyProps.compact}
         data-open={roomsOpen()}
         aria-haspopup="dialog"
         aria-expanded={roomsOpen()}
@@ -1820,6 +1883,11 @@ function RoomBoard(props: { config: Config }) {
       </button>
     </Show>
   );
+
+  /* The weather of the room showing, fetched once for the header's two parts
+     on a phone (what it is now beside the clock, the figures at the foot). */
+  const forecast = useForecast(() => weathers()[0]?.id ?? "");
+  const phoneWeather = () => narrow() && weathers().length > 0;
 
   /* Whether the photo has a clock, which then stands in for its titles. */
   const clockOn = () => (props.config.clock ?? "24h") !== "off";
@@ -1971,6 +2039,7 @@ function RoomBoard(props: { config: Config }) {
                     format={props.config.clock === "12h" ? "12h" : "24h"}
                     look={props.config.clockStyle ?? "bold"}
                     room={name()}
+                    short={phoneWeather()}
                   />
                 </Show>
 
@@ -1984,6 +2053,14 @@ function RoomBoard(props: { config: Config }) {
                 <Show
                   when={!narrow()}
                   fallback={
+                    <Show
+                      when={!phoneWeather()}
+                      fallback={
+                        <Guard name="Weather">
+                          <SceneWeather forecast={forecast} part="now" onOpen={() => openPanel("weather")} />
+                        </Guard>
+                      }
+                    >
                     <Show when={roomTemp() !== undefined}>
                       <button
                         class="rb-scene-temp"
@@ -1996,6 +2073,7 @@ function RoomBoard(props: { config: Config }) {
                         <Icon icon="mdi:thermometer" width="11" />
                         <span>{roomTemp()}°</span>
                       </button>
+                    </Show>
                     </Show>
                   }
                 >
@@ -2021,8 +2099,9 @@ function RoomBoard(props: { config: Config }) {
               <Show when={weathers().length}>
                 <Guard name="Weather">
                   <SceneWeather
-                    entityId={weathers()[0]!.id}
-                    compact={narrow()}
+                    forecast={forecast}
+                    part={narrow() ? "facts" : "all"}
+                    indoor={phoneWeather() ? roomTemp() : undefined}
                     onOpen={() => openPanel("weather")}
                   />
                 </Guard>
@@ -2213,7 +2292,7 @@ function RoomBoard(props: { config: Config }) {
                     /* How tall the dock at a phone's foot is, so the tiles
                        can scroll clear of it: the activity line, and a row
                        for each of the match, the player and the updates. */
-                    "--rb-dock-h": `${3.6 + (matchToday() ? 3.4 : 0) + (homeDock() ? 3.5 : 0)}rem`,
+                    "--rb-dock-h": dockPage() === "activity" ? "3.9rem" : "4.4rem",
                   }}
                 >
                 <Show when={arranging() && offBoard().length}>
@@ -2404,39 +2483,55 @@ function RoomBoard(props: { config: Config }) {
                   when={serverRoom() && monitors().length}
                   fallback={
                     <Show when={!narrow()} fallback={
-                      /* Docked at the foot of the screen: the match on game
-                         day, the Home room's player, and along the bottom the
-                         areas and the activity line. */
-                      <div class="rb-dock" data-match={!!matchToday()} data-player={homeDock()}>
-                          <Show when={matchToday()}>
-                            {(team) => (
-                              <Guard name="Match">
-                                <MatchBar
-                                  entity={team()}
-                                  proxy={NO_ADDRESS}
-                                  haBase={NO_ADDRESS}
-                                  onOpen={openFor(team())}
+                      /* Docked at the foot of the screen, one row: the
+                         areas key, and beside it one thing at a time — a
+                         live match, what is playing, or the activity line —
+                         with dots to step (or a swipe) to the others. */
+                      <div class="rb-dock" data-page={dockPage()} data-pages={dockPages().length}>
+                        <div class="rb-dock-foot">
+                          <AreasKey compact={dockPage() !== "activity"} />
+                          <div class="rb-dock-live" ref={swipeDock}>
+                            <Show when={dockPage() === "match" && matchToday()}>
+                              {(team) => (
+                                <Guard name="Match">
+                                  <MatchBar
+                                    entity={team()}
+                                    proxy={NO_ADDRESS}
+                                    haBase={NO_ADDRESS}
+                                    onOpen={openFor(team())}
+                                  />
+                                </Guard>
+                              )}
+                            </Show>
+                            <Show when={dockPage() === "player"}>
+                              <Guard name="Media">
+                                <MiniPlayer
+                                  players={cardPlayers()}
+                                  haBaseUrl={NO_ADDRESS}
+                                  artworkProxy={NO_ADDRESS}
+                                  chosen={chosenPlayer()}
+                                  onOpen={() => openPanel("media")}
                                 />
                               </Guard>
-                            )}
-                          </Show>
-                          <Show when={homeDock()}>
-                            <Guard name="Media">
-                              <MiniPlayer
-                                players={cardPlayers()}
-                                haBaseUrl={NO_ADDRESS}
-                                artworkProxy={NO_ADDRESS}
-                                chosen={chosenPlayer()}
-                                onOpen={() => openPanel("media")}
-                              />
-                            </Guard>
-                          </Show>
-                          <div class="rb-dock-foot">
-                            <AreasKey />
-                            <Guard name="Activity">
-                              <ActivityBar entities={entities()} onOpen={() => openPanel("activity")} />
-                            </Guard>
+                            </Show>
+                            <Show when={dockPage() === "activity"}>
+                              <Guard name="Activity">
+                                <ActivityBar entities={entities()} onOpen={() => openPanel("activity")} />
+                              </Guard>
+                            </Show>
                           </div>
+                        </div>
+                        <Show when={dockPages().length > 1}>
+                          <button
+                            type="button"
+                            class="rb-dock-dots"
+                            aria-label="Show the next one"
+                            onPointerDown={swallow}
+                            onClick={() => stepDock(1)}
+                          >
+                            <For each={dockPages()}>{(page) => <i data-on={page === dockPage()} />}</For>
+                          </button>
+                        </Show>
                       </div>
                     }>
                       <Guard name="Activity"><ActivityCard entities={entities()} onOpen={() => openPanel("activity")} /></Guard>

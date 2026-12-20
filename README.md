@@ -73,11 +73,11 @@ The board fills the screen below whatever Home Assistant shows above it. For the
 
 On a screen taller than it is wide — a wall display such as the Shelly Wall Display, or a tablet stood upright — the board lays itself out as on a phone: the room's photo across the top, the cards below it, as many columns as keep each tile about a phone's size (three or four), and the activity at the foot. Landscape screens keep the side-by-side layout.
 
-On a phone (and a portrait screen) the rooms are in the bar at the foot: the button at its left shows the room you're in, and a tap opens every room as a card: its photo (or a colour of its own), its temperature and humidity, a green dot when somebody is there, and what's going on in it (lights on, music, a machine running, an alarm). The room you're in is ringed. Tap one to go there.
+On a phone (and a portrait screen) the bar at the foot is one row. Beside the rooms button it shows one thing at a time: a match being played, then what's playing in the Home room, then the activity line. Dots over the bar say there's more; tap them or swipe the bar sideways to step through. The rooms button at its left shows the room you're in (just its icon while a match or the player is beside it), and a tap opens every room as a card: its photo (or a colour of its own), its temperature and humidity, a green dot when somebody is there, and what's going on in it (lights on, music, a machine running, an alarm). The room you're in is ringed. Tap one to go there.
 
 ### The weather in the header
 
-A room whose area has a `weather` entity (usually Home) shows the weather where the photo would be: the sky for the hour and the condition, with the rain, snow, clouds or stars moving in it. Over it are the clock and date, the place (the weather entity's name, e.g. your town), the temperature now with the condition and today's high and low, and what it feels like, the humidity, the wind and the chance of rain. On a tablet the next hours are there as well. Tap the weather for the full forecast. The weather is no longer a card of its own.
+A room whose area has a `weather` entity (usually Home) shows the weather where the photo would be: the sky for the hour and the condition, with the rain, snow, clouds or stars moving in it. Over it (on a phone, the conditions now beside the clock and the rest along the foot) are the clock and date, the place (the weather entity's name, e.g. your town), the temperature now with the condition and today's high and low, and what it feels like, the humidity, the wind and the chance of rain. On a tablet the next hours are there as well. Tap the weather for the full forecast. The weather is no longer a card of its own. On a phone the Overview line also drops its entity count and Arrange shows just its icon, and the calendar card leaves out the date block (the header has the date) and starts with what's coming.
 
 ### Arranging cards
 
@@ -99,7 +99,7 @@ Each is kept in Home Assistant under your user, and the screen is recognised by 
 
 ### Match bar on game day
 
-On a phone, on the day a team you follow with [TeamTracker](https://github.com/vasqued2/ha-teamtracker) plays, the match is docked at the foot of the screen in every room, above the activity line. It shows the kick-off time before the match, the live score and minute during it (the score flashes when a goal goes in), and the result afterwards until midnight. Tap it for the matchday, table and news. If two teams play on the same day, a live match comes first. Set `matchBar: false` to leave it out.
+On a phone, on the day a team you follow with [TeamTracker](https://github.com/vasqued2/ha-teamtracker) plays, the match is in the bar at the foot of the screen in every room. It shows the kick-off time before the match, the live score and minute during it (the score flashes when a goal goes in), and the result afterwards until midnight. Tap it for the matchday, table and news. If two teams play on the same day, a live match comes first. Set `matchBar: false` to leave it out.
 
 ### TV channel logos
 

@@ -17737,7 +17737,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 /* Clear of the panel that overlaps the header on a tablet, as the title row is. */
-.rb-scene-wx:not([data-compact="true"]) { padding-right: calc(var(--rb-overlap, 0px) + 0.35rem); }
+.rb-scene-wx[data-part="all"] { padding-right: calc(var(--rb-overlap, 0px) + 0.35rem); }
 .rb-scene-wx:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 1rem; }
 /* The room picker under it on a tablet: a gap, not the floor. */
 .rb-scene-wx + * .rb-roompick, .rb-scene-wx ~ .rb-roompick { margin-top: 0.9rem; }
@@ -17756,7 +17756,7 @@
   color: var(--rb-dim);
 }
 .rb-scene-wx-place > svg { flex: none; color: #fff; opacity: 0.85; }
-.rb-scene-wx[data-compact="true"] .rb-scene-wx-place { font-size: 0.68rem; margin-bottom: -0.1rem; }
+.rb-scene-wx[data-part="facts"] .rb-scene-wx-place { font-size: 0.66rem; }
 .rb-scene-wx-now { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
 .rb-scene-wx-art {
   display: grid;
@@ -17813,21 +17813,38 @@
 .rb-scene-wx-hours .rb-wx-tick-sky { width: 1.4rem; height: 1.4rem; }
 .rb-scene-wx-hours .rb-wx-tick-temp > b { font-size: 0.86rem; }
 
-/* On a phone: one line for now and one for the rest, clear of the menu key in
-   the corner, and the header a little taller to hold them under the clock. */
-.rb-scene-wx[data-compact="true"] { gap: 0.45rem; padding-right: 2.9rem; margin-bottom: 0.9rem; }
-.rb-scene-wx[data-compact="true"] .rb-scene-wx-now { gap: 0.5rem; }
-.rb-scene-wx[data-compact="true"] .rb-scene-wx-temp { font-size: 2.3rem; }
-.rb-scene-wx[data-compact="true"] .rb-scene-wx-text > b { font-size: 0.86rem; }
-.rb-scene-wx[data-compact="true"] .rb-scene-wx-hilo { font-size: 0.72rem; }
-.rb-scene-wx[data-compact="true"] .rb-scene-wx-facts { flex-wrap: nowrap; overflow: hidden; }
-.rb-scene-wx[data-compact="true"] .rb-scene-wx-facts > span { padding: 0.18rem 0.5rem 0.18rem 0.38rem; font-size: 0.68rem; }
+/* On a phone the header is a band: the clock with the room and the day on
+   one line at the left, what it is now opposite it, and the place and the
+   figures along its foot, clear of the menu key in the corner. */
 .rb-board[data-narrow="true"]:has(> .rb-scene[data-weather="true"]) {
-  grid-template-rows: clamp(17rem, 42%, 22rem) 1fr;
+  grid-template-rows: clamp(11rem, 23%, 12.5rem) 1fr;
 }
-/* The clock gives a line back to the weather on a phone: the room's name
-   and the day share one. */
-.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-scene-clock { row-gap: 0; }
+.rb-scene-wx[data-part="now"] {
+  flex: none;
+  width: auto;
+  max-width: 55%;
+  margin: 0;
+  align-items: flex-end;
+}
+.rb-scene-wx[data-part="now"] .rb-scene-wx-now { gap: 0.4rem; }
+.rb-scene-wx[data-part="now"] .rb-scene-wx-temp { font-size: 2.6rem; }
+.rb-scene-wx[data-part="now"] .rb-scene-wx-text > b { font-size: 0.86rem; }
+.rb-scene-wx[data-part="now"] .rb-scene-wx-hilo { font-size: 0.72rem; }
+.rb-scene-wx[data-part="facts"] { gap: 0.35rem; padding-right: 2.9rem; margin-bottom: 0.9rem; }
+.rb-scene-wx[data-part="facts"] .rb-scene-wx-facts { flex-wrap: nowrap; overflow: hidden; }
+.rb-scene-wx[data-part="facts"] .rb-scene-wx-facts > span { padding: 0.18rem 0.5rem 0.18rem 0.38rem; font-size: 0.68rem; }
+
+.rb-scene-clock[data-short="true"] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.45rem;
+  row-gap: 0;
+}
+.rb-scene-clock[data-short="true"] > .rb-clock-time { flex-basis: 100%; }
+.rb-scene-clock[data-short="true"] > .rb-clock-room { flex: none; max-width: 55%; font-size: 0.95rem; }
+.rb-scene-clock[data-short="true"] > .rb-clock-day { flex: 1 1 0; min-width: 0; font-size: 0.8rem; }
+.rb-scene-clock[data-short="true"] > .rb-clock-day::before { content: "· "; opacity: 0.7; }
 
 :host([data-lite]) .rb-sky[data-fill="true"] *,
 :host([data-lite]) .rb-scene-wx * { animation: none !important; }
@@ -17840,14 +17857,54 @@
 .rb-dock-foot {
   display: flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: 0.35rem;
   min-width: 0;
   padding-left: 0.4rem;
 }
+/* What sits beside the key: one at a time, the whole rest of the row. */
+.rb-dock-live { display: flex; flex: 1 1 auto; min-width: 0; touch-action: pan-y; }
+.rb-dock-live > * { flex: 1 1 auto; min-width: 0; }
+.rb-dock-live .rb-mini { padding: 0.5rem 0.15rem 0.55rem 0; }
+.rb-dock-live .rb-mini-art { width: 2.4rem; height: 2.4rem; }
+.rb-dock-live .rb-matchbar { padding: 0.55rem 0.15rem 0.5rem 0; grid-template-columns: auto minmax(0, 1fr) 0.9rem; }
+.rb-dock-live .rb-matchbar-caret { opacity: 0.35; }
+/* Beside the key there is room for the crests, not the names: the crest says
+   who it is (its initials where there is no logo). */
+.rb-dock-live .rb-matchbar-side > .rb-truncate { display: none; }
+.rb-dock-live .rb-matchbar-fixture { justify-content: center; grid-template-columns: auto auto auto; }
+.rb-dock-live > .rb-act-bar { padding-left: 0.2rem; }
+
+/* The pager: a dot for each, the one showing long, over the bar's top edge. */
+.rb-dock-dots {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.3rem 0.7rem 0.4rem;
+  border: 0;
+  cursor: pointer;
+  background: transparent;
+  transform: translateX(-50%);
+  -webkit-tap-highlight-color: transparent;
+}
+.rb-dock-dots > i {
+  width: 0.32rem;
+  height: 0.32rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rb-ink) 28%, transparent);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.rb-dock-dots > i[data-on="true"] { width: 0.9rem; background: var(--rb-primary, #3b82f6); }
+.rb-board[data-narrow="true"] .rb-panel-body > .rb-dock[data-pages]:not([data-pages="1"]) { padding-top: 0.55rem; }
+
+/* Beside the match or the player, the key gives up its name. */
+.rb-areas-key[data-compact="true"] { padding: 0.28rem; gap: 0; }
+.rb-areas-key[data-compact="true"] > :is(.rb-areas-key-name, .rb-areas-key-caret) { display: none; }
 .rb-dock > .rb-dock-foot:not(:first-child) {
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rb-ink) 8%, transparent);
 }
-.rb-dock-foot > .rb-act-bar {
+.rb-dock-foot .rb-act-bar {
   position: static;
   flex: 1 1 auto;
   margin: 0;
@@ -18116,3 +18173,15 @@
 @media (prefers-reduced-motion: reduce) {
   .rb-areasheet-panel, .rb-areasheet-scrim, .rb-areatile { animation: none; }
 }
+
+/* ---------- a quieter phone board ---------- */
+
+/* The Overview line: no entity count, and Arrange as its icon alone (its
+   words come back as "Done" while arranging). */
+.rb-board[data-narrow="true"] .rb-panel-head > .rb-panel-meta { display: none; }
+.rb-board[data-narrow="true"] .rb-arrange-toggle:not([data-on="true"]) { gap: 0; padding: 0.45rem; margin-left: auto; }
+.rb-board[data-narrow="true"] .rb-arrange-toggle:not([data-on="true"]) > span { display: none; }
+
+/* The calendar card without its date block on a phone: the header right
+   above says what day it is, and the card starts with what is coming. */
+.rb-board[data-narrow="true"] .rb-cal-date { display: none; }
