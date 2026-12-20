@@ -451,6 +451,20 @@ export function WeatherPanel(props: {
  * transform cost the browser next to nothing, keep running when the widget
  * does not, and stop for anyone who asked for less motion.
  */
+/* The clouds: three depths — far ones small, high, hazy and slow, near ones
+   big, lower and quicker — each at its own height (t, % of the sky) and
+   start along its pass (p). The extra ones only fill an overcast sky. */
+const CLOUDS: { t: number; d: 0 | 1 | 2; p: number; extra?: boolean }[] = [
+  { t: 6, d: 0, p: 0.12 },
+  { t: 15, d: 0, p: 0.62 },
+  { t: 22, d: 1, p: 0.36 },
+  { t: 36, d: 1, p: 0.86 },
+  { t: 44, d: 2, p: 0.18 },
+  { t: 10, d: 0, p: 0.9, extra: true },
+  { t: 28, d: 1, p: 0.58, extra: true },
+  { t: 52, d: 2, p: 0.68, extra: true },
+];
+
 export function WeatherSky(props: { entityId: string; fill?: boolean }) {
   const weather = useEntity(() => props.entityId);
   const sun = useEntity(() => "sun.sun");
@@ -469,7 +483,17 @@ export function WeatherSky(props: { entityId: string; fill?: boolean }) {
       <i class="rb-sky-stars" />
       <i class="rb-sky-orb" />
       <i class="rb-sky-rays" />
-      <For each={[0, 1, 2, 3, 4]}>{(index) => <i class="rb-sky-cloud" style={{ "--i": index }} />}</For>
+      <i class="rb-sky-deck" />
+      <For each={CLOUDS}>
+        {(cloud) => (
+          <i
+            class="rb-sky-cloud"
+            data-d={cloud.d}
+            data-extra={!!cloud.extra}
+            style={{ "--t": cloud.t, "--p": cloud.p }}
+          />
+        )}
+      </For>
       <For each={[0, 1, 2]}>{(index) => <i class="rb-sky-fog" style={{ "--i": index }} />}</For>
       <i class="rb-sky-rain" data-layer="far" />
       <i class="rb-sky-rain" data-layer="near" />
