@@ -2366,7 +2366,7 @@ function RoomBoard(props: { config: Config }) {
                     /* How tall the dock at a phone's foot is, so the tiles
                        can scroll clear of it: the activity line, and a row
                        for each of the match, the player and the updates. */
-                    "--rb-dock-h": nowPage() ? "8rem" : "4.4rem",
+                    "--rb-dock-h": nowPage() ? "8.9rem" : "5.2rem",
                   }}
                 >
                 <Show when={arranging() && offBoard().length}>
