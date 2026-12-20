@@ -1870,6 +1870,7 @@ function RoomBoard(props: { config: Config }) {
     label: string;
     active?: boolean;
     badge?: "live" | "on" | "alert";
+    count?: number;
     room?: boolean;
     onClick: () => void;
   }) => (
@@ -1888,6 +1889,9 @@ function RoomBoard(props: { config: Config }) {
         <Icon icon={item.icon} width="22" />
         <Show when={item.badge}>
           <i class="rb-tab-badge" data-kind={item.badge} />
+        </Show>
+        <Show when={item.count}>
+          <b class="rb-tab-count">{item.count}</b>
         </Show>
       </span>
       <span class="rb-tab-label">{item.label}</span>
@@ -1972,6 +1976,23 @@ function RoomBoard(props: { config: Config }) {
             active={panel() === "uptime"}
             badge={monitors().some((monitor) => monitor.status === "down") ? "alert" : undefined}
             onClick={() => openUptime(null)}
+          />
+        </Show>
+        {/* Waiting updates (or a restart they need), with how many. */}
+        <Show when={updates().length || restartNeeded()}>
+          <NavItem
+            icon={
+              updates().some((u) => u.attributes?.in_progress)
+                ? "mdi:progress-download"
+                : !updates().length
+                  ? "mdi:restart-alert"
+                  : "mdi:arrow-up-bold-circle-outline"
+            }
+            label={!updates().length ? "Restart" : "Updates"}
+            active={panel() === "updates"}
+            count={updates().length || undefined}
+            badge={!updates().length ? "alert" : undefined}
+            onClick={() => openPanel("updates")}
           />
         </Show>
         <NavItem
@@ -2150,6 +2171,13 @@ function RoomBoard(props: { config: Config }) {
                 <Show
                   when={!narrow()}
                   fallback={
+                    <div class="rb-scene-corner">
+                    {/* Who is home, up in the photo's corner beside the temperature. */}
+                    <Show when={people().length}>
+                      <div class="rb-scene-faces" onPointerDown={swallow}>
+                        <PersonRow people={people()} haBaseUrl={NO_ADDRESS} onOpen={() => openPanel("people")} />
+                      </div>
+                    </Show>
                     <Show when={roomTemp() !== undefined}>
                       <button
                         class="rb-scene-temp"
@@ -2163,6 +2191,7 @@ function RoomBoard(props: { config: Config }) {
                         <span>{roomTemp()}°</span>
                       </button>
                     </Show>
+                    </div>
                   }
                 >
                   <button
@@ -2297,7 +2326,7 @@ function RoomBoard(props: { config: Config }) {
                   <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
                 </Show>
 
-                <Show when={updates().length || restartNeeded()}>
+                <Show when={!narrow() && (updates().length || restartNeeded())}>
                   <UpdatesButton updates={updates()} restart={restartNeeded()} onOpen={() => openPanel("updates")} />
                 </Show>
 
@@ -2317,7 +2346,7 @@ function RoomBoard(props: { config: Config }) {
                   <span>{arranging() ? "Done" : "Arrange"}</span>
                 </button>
 
-                <Show when={people().length}>
+                <Show when={!narrow() && people().length}>
                   <PersonRow
                     people={people()}
                     haBaseUrl={NO_ADDRESS}
