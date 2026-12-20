@@ -1878,6 +1878,8 @@ function RoomBoard(props: { config: Config }) {
       class="rb-tab-item"
       data-room={item.room ? "true" : undefined}
       data-active={!!item.active}
+      aria-label={item.label}
+      title={item.label}
       aria-current={item.active ? "true" : undefined}
       onPointerDown={swallow}
       onClick={item.onClick}
@@ -2372,7 +2374,7 @@ function RoomBoard(props: { config: Config }) {
                     /* How tall the dock at a phone's foot is, so the tiles
                        can scroll clear of it: the activity line, and a row
                        for each of the match, the player and the updates. */
-                    "--rb-dock-h": nowPage() ? "8.4rem" : "4.6rem",
+                    "--rb-dock-h": nowPage() ? "9rem" : "4.9rem",
                   }}
                 >
                 <Show when={arranging() && offBoard().length}>

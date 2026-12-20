@@ -17932,21 +17932,44 @@
 }
 .rb-navnow-dots > i[data-on="true"] { width: 0.85rem; background: var(--rb-primary, #3b82f6); }
 
+/* The items in a pill of their own, floating in the bar: icons only, the
+   open one on a tinted square, the room you are in as a chip leading it. */
 .rb-tabbar {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 0.15rem;
-  align-items: center;
-  padding: 0.5rem calc(var(--rb-pad) * 0.5) calc(0.45rem + var(--rb-safe-foot, 0px));
-}
-.rb-tab-item {
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 0.2rem;
-  min-width: 0;
-  padding: 0.1rem 0;
+  margin: 0.55rem var(--rb-pad) calc(0.5rem + var(--rb-safe-foot, 0px) * 0.75);
+  padding: 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rb-ink) 5%, var(--rb-popover, var(--rb-card, #14161c)));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--rb-ink) 6%, transparent),
+    0 10px 24px -12px rgb(0 0 0 / 0.7);
+}
+.rb-board[data-scheme="light"] .rb-tabbar {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgb(15 23 42 / 0.07),
+    0 10px 24px -12px rgb(15 23 42 / 0.3);
+}
+/* Under the player or the match, a faint grey rather than white on white. */
+.rb-board[data-scheme="light"] .rb-navdock:not([data-now="none"]) .rb-tabbar {
+  background: rgb(15 23 42 / 0.045);
+  box-shadow: inset 0 0 0 1px rgb(15 23 42 / 0.05);
+}
+/* Nothing on now: no surface behind the pill, it floats on its own. */
+.rb-board[data-narrow="true"] .rb-panel-body > .rb-dock.rb-navdock[data-now="none"] {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.rb-tab-item {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-width: 2.75rem;
+  padding: 0;
   border: 0;
   color: var(--rb-dim, color-mix(in srgb, var(--rb-ink) 62%, transparent));
   font-family: inherit;
@@ -17959,57 +17982,40 @@
   display: grid;
   place-items: center;
   width: 3.3rem;
-  height: 1.95rem;
-  border-radius: 999px;
+  height: 2.6rem;
+  border-radius: 1.05rem;
   transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease;
 }
 .rb-tab-item:active .rb-tab-icon { transform: scale(0.92); }
-.rb-tab-label {
-  max-width: 100%;
+/* The word stays for screen readers; the pill shows the icon. */
+.rb-tab-item:not([data-room]) .rb-tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  font-size: 0.68rem;
-  font-weight: 620;
-  letter-spacing: 0.01em;
   white-space: nowrap;
-  text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
+  clip-path: inset(50%);
 }
-.rb-tab-item[data-active="true"] { color: var(--rb-ink); }
 .rb-tab-item[data-active="true"] .rb-tab-icon {
   color: var(--rb-primary, #3b82f6);
-  background: color-mix(in srgb, var(--rb-primary, #3b82f6) 18%, transparent);
+  background: color-mix(in srgb, var(--rb-primary, #3b82f6) 20%, transparent);
 }
 .rb-tab-item:focus-visible { outline: none; }
 .rb-tab-item:focus-visible .rb-tab-icon { box-shadow: 0 0 0 2px var(--rb-primary, #3b82f6); }
-/* The room you are in leads the bar: a chip in the button colour, its icon
+
+/* The room you are in leads the pill: a chip in the button colour, its icon
    and name side by side, a caret for the list of rooms. */
-/* With the chip: it leads on the left, the other items sit together on the
-   right at one width each, all on one centre line, edges in line with the
-   player above. */
-.rb-tabbar:has(> .rb-tab-item[data-room]) {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.35rem;
-  padding-left: var(--rb-pad);
-  padding-right: calc(var(--rb-pad) * 0.6);
-}
-.rb-tabbar:has(> .rb-tab-item[data-room]) > .rb-tab-item:not([data-room]) {
-  flex: none;
-  width: 3.9rem;
-}
-.rb-tabbar > .rb-tab-item[data-room] {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-right: auto;
-}
-.rb-tab-item[data-room] .rb-tab-label { min-width: 0; }
 .rb-tab-item[data-room] {
+  display: flex;
+  flex: 0 1 auto;
   flex-direction: row;
-  justify-self: start;
+  align-items: center;
   gap: 0.4rem;
-  max-width: 100%;
+  min-width: 0;
+  max-width: 55%;
   height: 2.6rem;
-  padding: 0 0.75rem 0 0.55rem;
+  margin-right: 0.2rem;
+  padding: 0 0.75rem 0 0.45rem;
   border-radius: 999px;
   color: var(--rb-on-primary, #fff);
   background: var(--rb-primary, #3b82f6);
@@ -18019,14 +18025,22 @@
 .rb-tab-item[data-room]:active { transform: scale(0.96); }
 .rb-tab-item[data-room] .rb-tab-icon,
 .rb-tab-item[data-room][data-active="true"] .rb-tab-icon {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.85rem;
+  height: 1.85rem;
   flex: none;
+  border-radius: 999px;
   color: inherit;
   background: color-mix(in srgb, #fff 20%, transparent);
 }
 .rb-tab-item[data-room] .rb-tab-icon svg { width: 18px; height: 18px; }
-.rb-tab-item[data-room] .rb-tab-label { font-size: 0.86rem; font-weight: 650; letter-spacing: 0; }
+.rb-tab-item[data-room] .rb-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .rb-tab-chev { flex: none; opacity: 0.8; transition: transform 0.2s ease; }
 .rb-tab-item[data-room][data-active="true"] .rb-tab-chev { transform: rotate(180deg); }
 .rb-tab-item[data-room]:focus-visible { box-shadow: 0 0 0 2px var(--rb-card, #14161c), 0 0 0 4px var(--rb-primary, #3b82f6); }
@@ -18035,10 +18049,10 @@
    primary), a monitor down (red). */
 .rb-tab-badge {
   position: absolute;
-  top: 0.12rem;
-  right: 0.78rem;
-  width: 0.5rem;
-  height: 0.5rem;
+  top: 0.32rem;
+  right: 0.62rem;
+  width: 0.55rem;
+  height: 0.55rem;
   border-radius: 50%;
   background: var(--rb-primary, #3b82f6);
   box-shadow: 0 0 0 2px var(--rb-popover, var(--rb-card, #14161c));
