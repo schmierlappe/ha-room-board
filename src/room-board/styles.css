@@ -17937,8 +17937,12 @@
 .rb-tabbar {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
-  margin: 0.55rem var(--rb-pad) calc(0.5rem + var(--rb-safe-foot, 0px) * 0.75);
+  gap: 0.35rem;
+  /* As wide as its items, centred under the player. */
+  align-self: center;
+  width: max-content;
+  max-width: calc(100% - var(--rb-pad) * 2);
+  margin: 0.55rem auto calc(0.5rem + var(--rb-safe-foot, 0px) * 0.75);
   padding: 0.4rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--rb-ink) 5%, var(--rb-popover, var(--rb-card, #14161c)));
@@ -17966,9 +17970,9 @@
 .rb-tab-item {
   position: relative;
   display: grid;
-  flex: 1 1 0;
+  flex: none;
   place-items: center;
-  min-width: 2.75rem;
+  width: 3.6rem;
   padding: 0;
   border: 0;
   color: var(--rb-dim, color-mix(in srgb, var(--rb-ink) 62%, transparent));
@@ -18011,10 +18015,11 @@
   flex-direction: row;
   align-items: center;
   gap: 0.4rem;
+  width: auto;
   min-width: 0;
-  max-width: 55%;
+  max-width: 11rem;
   height: 2.6rem;
-  margin-right: 0.2rem;
+  margin-right: 0.15rem;
   padding: 0 0.75rem 0 0.45rem;
   border-radius: 999px;
   color: var(--rb-on-primary, #fff);
