@@ -135,11 +135,8 @@ export type Forecast = ReturnType<typeof useForecast>;
 
 export function SceneWeather(props: {
   forecast: Forecast;
-  /** All of it (a tablet), or on a phone either what it is now — beside the
-      clock — or the place and the figures along the header's foot. */
-  part: "all" | "now" | "facts";
-  /** The room's own temperature, as a figure among the others on a phone. */
-  indoor?: number;
+  /** All of it (a tablet), or without the next hours (a phone). */
+  part: "all" | "stack";
   onOpen: () => void;
 }) {
   const entity = () => props.forecast.entity();
@@ -174,17 +171,16 @@ export function SceneWeather(props: {
       onPointerDown={(event) => event.stopPropagation()}
       onClick={props.onOpen}
     >
-      <Show when={place() && props.part !== "now"}>
+      <Show when={place()}>
         <span class="rb-scene-wx-place">
           <Icon icon="mdi:map-marker" width="13" />
           <span class="rb-truncate">{place()}</span>
         </span>
       </Show>
 
-      <Show when={props.part !== "facts"}>
       <span class="rb-scene-wx-now">
         <span class="rb-scene-wx-art">
-          <WeatherScene scene={sceneFor(entity()?.state)} size={props.part === "now" ? "2.1rem" : "3rem"} animate night={night()} />
+          <WeatherScene scene={sceneFor(entity()?.state)} size={props.part === "stack" ? "2.2rem" : "3rem"} animate night={night()} />
         </span>
         <span class="rb-scene-wx-temp">{temp(tempOf(entity()))}</span>
         <span class="rb-scene-wx-text">
@@ -199,13 +195,8 @@ export function SceneWeather(props: {
           </Show>
         </span>
       </span>
-      </Show>
 
-      <Show when={props.part !== "now"}>
       <span class="rb-scene-wx-facts">
-        <Show when={props.indoor !== undefined}>
-          <span title="Inside"><Icon icon="mdi:home-thermometer-outline" width="12" />{Math.round(props.indoor! * 10) / 10}°</span>
-        </Show>
         <Show when={feels() !== undefined}>
           <span title="Feels like"><Icon icon="mdi:thermometer" width="12" />{temp(feels())}</span>
         </Show>
@@ -219,7 +210,6 @@ export function SceneWeather(props: {
           <span title="Chance of rain today"><Icon icon="mdi:umbrella-outline" width="12" />{rain()}%</span>
         </Show>
       </span>
-      </Show>
 
       <Show when={props.part === "all" && hours().length}>
         <span class="rb-scene-wx-hours">
