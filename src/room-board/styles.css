@@ -18341,3 +18341,47 @@
 .rb-board[data-narrow="true"][data-overlay="true"] .rb-panel-body > .rb-dock.rb-navdock {
   display: none;
 }
+
+/* How many updates wait: a red count on the icon's corner. */
+.rb-tab-count {
+  position: absolute;
+  top: -0.2rem;
+  right: 0.2rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px var(--rb-popover, var(--rb-card, #14161c));
+}
+.rb-board[data-scheme="light"] .rb-tab-count { box-shadow: 0 0 0 2px #fff; }
+
+/* On a phone, the photo's top-right corner: who is home, then the
+   temperature, in the same glass. */
+.rb-scene-corner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+.rb-scene-faces {
+  display: flex;
+  padding: 0.14rem 0.22rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.42);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.rb-scene-faces .rb-faces { margin-left: 0; padding: 0; }
+.rb-scene-faces .rb-faces:hover { background: transparent; }
+.rb-scene-faces .rb-face-tip { display: none; }
+:host([data-lite]) .rb-scene-faces { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(0 0 0 / 0.55); }
