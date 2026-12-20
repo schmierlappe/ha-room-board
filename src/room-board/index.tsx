@@ -39,7 +39,7 @@ import {
   remoteProfilesField,
 } from "../media-player/remote-config";
 import { ActivityCard, ActivityPanel } from "./activity";
-import { ApplianceCard, AppliancePanel, LaundryButton, appliancesOf, canUnload, isRunning } from "./appliance";
+import { ApplianceCard, AppliancePanel, LaundryButton, appliancesOf, canUnload, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
 import { RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
 import { z } from "zod";
@@ -1286,6 +1286,9 @@ function RoomBoard(props: { config: Config }) {
     isHomeRoom() ? busyMachines().filter((machine) => !machines().some((own) => own.key === machine.key)) : [],
   );
   const laundryPill = () => !isHomeRoom() && !machines().length && busyMachines().length > 0;
+  /* On a phone the bar shows the busy machine in every room: the one still
+     running first, else the one waiting to be emptied. */
+  const laundryNav = () => busyMachines().find(isRunning) ?? busyMachines()[0];
   /* The overlay: the room's own machines, else the house's. */
   const panelMachines = () => (machines().length ? machines() : houseMachines());
   const routeIds = createMemo(() => new Set(routes().flatMap((route) => route.all)));
@@ -1869,8 +1872,9 @@ function RoomBoard(props: { config: Config }) {
     icon: string;
     label: string;
     active?: boolean;
-    badge?: "live" | "on" | "alert";
+    badge?: "live" | "on" | "alert" | "done";
     count?: number;
+    ring?: number;
     room?: boolean;
     onClick: () => void;
   }) => (
@@ -1885,7 +1889,11 @@ function RoomBoard(props: { config: Config }) {
       onPointerDown={swallow}
       onClick={item.onClick}
     >
-      <span class="rb-tab-icon">
+      <span
+        class="rb-tab-icon"
+        data-ring={item.ring !== undefined}
+        style={item.ring !== undefined ? { "--rb-ring": `${item.ring}%` } : undefined}
+      >
         <Icon icon={item.icon} width="22" />
         <Show when={item.badge}>
           <i class="rb-tab-badge" data-kind={item.badge} />
@@ -1977,6 +1985,23 @@ function RoomBoard(props: { config: Config }) {
             badge={monitors().some((monitor) => monitor.status === "down") ? "alert" : undefined}
             onClick={() => openUptime(null)}
           />
+        </Show>
+        {/* A washer or dryer on: its icon, ringed by how far along it is,
+            green once it is done; how many when both are. */}
+        <Show when={laundryNav()}>
+          {(machine) => (
+            <NavItem
+              icon={kindOf(machine()) === "dryer" ? "mdi:tumble-dryer" : "mdi:washing-machine"}
+              label={`${kindOf(machine()) === "dryer" ? "Dryer" : "Washer"} ${
+                isRunning(machine()) ? timeLeft(machine().remaining) || "running" : "done"
+              }`}
+              active={panel() === "appliance"}
+              ring={isRunning(machine()) ? (progressOf(machine()) ?? 0) : 100}
+              badge={isRunning(machine()) ? undefined : "done"}
+              count={busyMachines().length > 1 ? busyMachines().length : undefined}
+              onClick={() => openPanel("appliance")}
+            />
+          )}
         </Show>
         {/* Waiting updates (or a restart they need), with how many. */}
         <Show when={updates().length || restartNeeded()}>
@@ -2322,7 +2347,7 @@ function RoomBoard(props: { config: Config }) {
                 {/* Waiting updates, beside Arrange on a wide screen; on a
                     phone they are in the bar at the foot instead. */}
                 {/* A washer or dryer running elsewhere in the house. */}
-                <Show when={laundryPill()}>
+                <Show when={!narrow() && laundryPill()}>
                   <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
                 </Show>
 

@@ -192,7 +192,7 @@ export function timeLeft(entity: EntityView | undefined): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
-const progressOf = (machine: Appliance) => {
+export const progressOf = (machine: Appliance) => {
   const value = numeric(machine.progress);
   return value === undefined ? undefined : Math.max(0, Math.min(100, value));
 };
