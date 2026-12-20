@@ -14236,32 +14236,107 @@
 }
 @keyframes rb-sky-twinkle { from { opacity: 0.55; } to { opacity: 1; } }
 
-/* Clouds: soft blurred puffs drifting across, each at its own height and pace. */
-.rb-sky:not([data-scene="sun"]):not([data-scene="moon"]) > .rb-sky-cloud { display: block; }
-.rb-sky[data-scene="partly"] > .rb-sky-cloud:nth-of-type(n + 7),
-.rb-sky[data-scene="wind"] > .rb-sky-cloud:nth-of-type(n + 7) { display: none; }
-.rb-sky-cloud {
-  --i: 0;
-  top: calc(0.5rem + var(--i) * 2.1rem);
-  left: -40%;
-  width: calc(15rem + var(--i) * 2rem);
-  height: calc(5.5rem + var(--i) * 0.6rem);
-  border-radius: 50%;
-  background:
-    radial-gradient(closest-side at 30% 60%, rgb(255 255 255 / 0.9), transparent),
-    radial-gradient(closest-side at 60% 45%, rgb(255 255 255 / 0.85), transparent),
-    radial-gradient(closest-side at 80% 65%, rgb(255 255 255 / 0.7), transparent);
-  filter: blur(6px);
-  opacity: calc(0.62 - var(--i) * 0.06);
-  animation: rb-sky-drift calc(70s + var(--i) * 18s) linear infinite;
-  animation-delay: calc(var(--i) * -17s);
+/* Clouds: puffy, lit from above — white crowns over a grey underside — in
+ * three depths drifting at their own pace, far ones hazy and slow. The shape
+ * is a mask of soft overlapping puffs over a vertical shade, so a cloud has
+ * a body rather than being a blurred oval. Moved with transforms only. */
+.rb-sky { container-type: size; }
+.rb-sky {
+  --cloud-hi: #ffffff;
+  --cloud-mid: #e6ecf3;
+  --cloud-lo: #aebccc;
 }
-.rb-sky[data-scene="wind"] > .rb-sky-cloud { animation-duration: calc(22s + var(--i) * 6s); }
-.rb-sky:is([data-scene="cloud"], [data-scene="rain"], [data-scene="storm"], [data-scene="snow"]) > .rb-sky-cloud { opacity: calc(0.62 - var(--i) * 0.05); }
-.rb-sky:is([data-scene="rain"], [data-scene="storm"]) > .rb-sky-cloud { filter: blur(8px) brightness(0.72); }
-.rb-sky[data-night="true"] > .rb-sky-cloud { filter: blur(8px) brightness(0.45); }
-/* Across the whole sheet, whatever its width: left is a share of the sky. */
-@keyframes rb-sky-drift { from { left: -45%; } to { left: 105%; } }
+.rb-sky[data-scene="cloud"] { --cloud-hi: #f4f6f9; --cloud-mid: #d3dbe4; --cloud-lo: #8d9aab; }
+.rb-sky[data-scene="snow"] { --cloud-hi: #f7f9fb; --cloud-mid: #dde3ea; --cloud-lo: #a7b2c0; }
+.rb-sky:is([data-scene="rain"], [data-scene="storm"]) { --cloud-hi: #b9c1cc; --cloud-mid: #8e98a6; --cloud-lo: #555f6d; }
+.rb-sky[data-night="true"] { --cloud-hi: #6c7689; --cloud-mid: #4a5366; --cloud-lo: #262d3b; }
+
+.rb-sky:not([data-scene="sun"]):not([data-scene="moon"]) > .rb-sky-cloud { display: block; }
+.rb-sky:is([data-scene="partly"], [data-scene="wind"], [data-scene="fog"]) > .rb-sky-cloud[data-extra="true"] { display: none; }
+.rb-sky-cloud {
+  --t: 10;
+  --p: 0;
+  --w: 12rem;
+  --dur: 140s;
+  top: calc(var(--t) * 1%);
+  left: 0;
+  width: var(--w);
+  aspect-ratio: 2 / 1;
+  background: linear-gradient(180deg, var(--cloud-hi) 28%, var(--cloud-mid) 58%, var(--cloud-lo) 100%);
+  -webkit-mask-image:
+    radial-gradient(ellipse 47% 24% at 50% 74%, #000 58%, transparent 100%),
+    radial-gradient(ellipse 18% 36% at 27% 60%, #000 58%, transparent 100%),
+    radial-gradient(ellipse 23% 46% at 47% 45%, #000 58%, transparent 100%),
+    radial-gradient(ellipse 17% 34% at 67% 54%, #000 58%, transparent 100%),
+    radial-gradient(ellipse 12% 24% at 81% 68%, #000 58%, transparent 100%);
+  mask-image:
+    radial-gradient(ellipse 47% 24% at 50% 74%, #000 58%, transparent 100%),
+    radial-gradient(ellipse 18% 36% at 27% 60%, #000 58%, transparent 100%),
+    radial-gradient(ellipse 23% 46% at 47% 45%, #000 58%, transparent 100%),
+    radial-gradient(ellipse 17% 34% at 67% 54%, #000 58%, transparent 100%),
+    radial-gradient(ellipse 12% 24% at 81% 68%, #000 58%, transparent 100%);
+  opacity: 0.9;
+  will-change: transform;
+  animation: rb-cloud-drift var(--dur) linear infinite;
+  animation-delay: calc(var(--dur) * var(--p) * -1);
+}
+.rb-sky-cloud[data-d="0"] { --w: 8.5rem; --dur: 210s; opacity: 0.55; filter: blur(1.5px); }
+.rb-sky-cloud[data-d="1"] { --w: 13rem; --dur: 145s; opacity: 0.78; }
+.rb-sky-cloud[data-d="2"] { --w: 19rem; --dur: 100s; opacity: 0.94; }
+/* A cloudy sky: fuller, the far ones too. */
+.rb-sky:is([data-scene="cloud"], [data-scene="rain"], [data-scene="storm"], [data-scene="snow"]) > .rb-sky-cloud[data-d="0"] { opacity: 0.75; }
+/* Wind: the same clouds, hurried. */
+.rb-sky[data-scene="wind"] > .rb-sky-cloud { animation-duration: calc(var(--dur) / 3.5); }
+/* From just off the left edge to just past the right, whatever the width. */
+@keyframes rb-cloud-drift {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100cqw); }
+}
+
+/* Overcast: a cloud deck along the top, its bumpy underside rolling slowly
+   by — one period of the bumps (18rem), so the loop has no seam. */
+.rb-sky:is([data-scene="cloud"], [data-scene="rain"], [data-scene="storm"], [data-scene="snow"]) > .rb-sky-deck { display: block; }
+.rb-sky-deck {
+  top: 0;
+  left: 0;
+  width: calc(100% + 18rem);
+  height: 42%;
+  background: linear-gradient(180deg, var(--cloud-mid), var(--cloud-lo));
+  -webkit-mask-image:
+    linear-gradient(180deg, #000 0 52%, transparent 52%),
+    radial-gradient(ellipse 50% 48% at 50% 52%, #000 55%, transparent 100%),
+    radial-gradient(ellipse 34% 40% at 50% 56%, #000 55%, transparent 100%);
+  mask-image:
+    linear-gradient(180deg, #000 0 52%, transparent 52%),
+    radial-gradient(ellipse 50% 48% at 50% 52%, #000 55%, transparent 100%),
+    radial-gradient(ellipse 34% 40% at 50% 56%, #000 55%, transparent 100%);
+  -webkit-mask-size: 100% 100%, 18rem 100%, 11rem 100%;
+  mask-size: 100% 100%, 18rem 100%, 11rem 100%;
+  -webkit-mask-repeat: no-repeat, repeat-x, repeat-x;
+  mask-repeat: no-repeat, repeat-x, repeat-x;
+  -webkit-mask-position: 0 0, 0 0, 5rem 0;
+  mask-position: 0 0, 0 0, 5rem 0;
+  opacity: 0.7;
+  filter: blur(3px);
+  will-change: transform;
+  animation: rb-deck-roll 70s linear infinite;
+}
+.rb-sky:is([data-scene="rain"], [data-scene="storm"]) > .rb-sky-deck { opacity: 0.85; }
+@keyframes rb-deck-roll { to { transform: translateX(-18rem); } }
+
+/* A cloudy day: the sun a pale glow behind the clouds, now and then. */
+.rb-sky[data-scene="cloud"]:not([data-night="true"]) > .rb-sky-orb {
+  display: block;
+  opacity: 0.4;
+  filter: blur(10px);
+  animation: rb-sun-veiled 26s ease-in-out infinite alternate;
+}
+@keyframes rb-sun-veiled { 0%, 35% { opacity: 0.18; } 70%, 100% { opacity: 0.5; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-sky > :is(.rb-sky-cloud, .rb-sky-deck, .rb-sky-orb) { animation: none; }
+  .rb-sky > .rb-sky-cloud { transform: translateX(calc(var(--p) * 100cqw - 50%)); }
+}
 
 /* Rain: two sheets of slanted streaks falling at different speeds. */
 .rb-sky:is([data-scene="rain"], [data-scene="storm"]) > .rb-sky-rain { display: block; }
@@ -17829,6 +17904,7 @@
 
 :host([data-lite]) .rb-sky[data-fill="true"] *,
 :host([data-lite]) .rb-scene-wx * { animation: none !important; }
+:host([data-lite]) .rb-sky > .rb-sky-cloud { transform: translateX(calc(var(--p) * 100cqw - 50%)); filter: none; }
 :host([data-lite]) .rb-scene-wx-facts > span { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(0 0 0 / 0.4); }
 
 /* ---------- the navigation bar, on a phone ----------
