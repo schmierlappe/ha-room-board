@@ -18575,3 +18575,18 @@
 .rb-personhead-where > svg { flex: none; }
 .rb-personhead:active { opacity: 0.8; }
 .rb-board[data-narrow="true"] .rb-scene-head:not(:has(> .rb-personhead-wrap)) > .rb-scene-corner { align-self: flex-start; margin-top: 0.3rem; }
+
+/* On a room's picture the name and the date go down to its foot, in the
+   row of the Arrange key (centred on it), leaving the picture clear between
+   who is home and the cards. The sky of the area with the weather keeps
+   them under who is home. The head fills the picture down to its padding
+   (its first line kept at the top), so the line is placed from its foot:
+   the date ends level with Arrange's foot, the overlap less 0.55rem above it. */
+.rb-board[data-narrow="true"] .rb-scene:not([data-weather="true"]):has(> .rb-scene-photo) > .rb-scene-head { flex: 1 1 auto; align-content: flex-start; }
+.rb-board[data-narrow="true"] .rb-scene:not([data-weather="true"]):has(> .rb-scene-photo) > .rb-scene-head > :is(.rb-scene-clock, .rb-scene-titles) {
+  position: absolute;
+  left: 0;
+  right: 3.2rem;
+  bottom: calc(var(--rb-overlap) - 0.55rem);
+  min-width: 0;
+}
