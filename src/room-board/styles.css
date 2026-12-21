@@ -18730,3 +18730,65 @@
 .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-wxh-label { max-width: calc(100% - 10rem); }
 /* The corner's temperature alone at the top now; the weather starts beside it. */
 .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head { justify-content: flex-end; }
+
+/* ---------- a phone: the vacuum, covers and thermostat use their height ----------
+ *
+ * The sheet is about 530px tall under the picture and 705px once the tiles
+ * have scrolled up (the strip), so these three are laid out against the
+ * sheet's own height (cqh, @container rb-sheet) rather than the screen's:
+ * what has a size of its own — the robot, the window, the chart — takes
+ * what is spare, and the keys stay where the thumb is. The same things,
+ * given room. */
+.rb-board[data-narrow="true"] .rb-sheet-body:has(> :is(.rb-cov2, .rb-vacm, .rb-clim-panel)) { container: rb-sheet / size; }
+
+/* The thermostat: the chart, last, as tall as what is left (a fixed 5.4rem
+   ran its clock off the foot under the picture and left a gap above the
+   strip). */
+.rb-board[data-narrow="true"] .rb-clim-panel .rb-spark[data-interactive="true"] .rb-spark-plot {
+  height: clamp(4.2rem, calc(100cqh - 27.5rem), 14rem);
+}
+
+/* The covers: the list at the top, the positions and the slats at the foot
+   where the thumb is, and the window with its keys centred between. */
+.rb-board[data-narrow="true"] .rb-cov2 { min-height: 100%; }
+.rb-board[data-narrow="true"] .rb-cov2-main {
+  flex: 1 1 auto;
+  grid-template-areas: ". ." "win titles" "win keys" ". ." "presets presets" "tilt tilt";
+  grid-template-rows: 1fr auto auto 1fr auto auto;
+  row-gap: 0.85rem;
+}
+.rb-board[data-narrow="true"] .rb-cov2-titles { align-self: end; }
+.rb-board[data-narrow="true"] .rb-cov2-keys { align-self: start; }
+/* Tall (once the strip leaves the sheet the room): the window on its own
+   line, larger and centred, its name and keys under it. */
+@container rb-sheet (min-height: 40rem) {
+  .rb-board[data-narrow="true"] .rb-cov2-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "." "win" "titles" "keys" "." "presets" "tilt";
+    grid-template-rows: 1fr auto auto auto 1fr auto auto;
+  }
+  .rb-board[data-narrow="true"] .rb-cov2-main > .rb-cw { justify-self: center; width: min(14.5rem, calc((100cqh - 24rem) * 0.75)); }
+  .rb-board[data-narrow="true"] .rb-cov2:has(.rb-cov2-tilt) .rb-cov2-main > .rb-cw { width: min(14.5rem, calc((100cqh - 31.5rem) * 0.75)); }
+  .rb-board[data-narrow="true"] .rb-cov2-titles { align-items: center; text-align: center; }
+}
+
+/* The vacuum: the robot large on top, the battery and the suction under it
+   as two even tiles, the bar at the foot. */
+.rb-board[data-narrow="true"] .rb-vacm-hero {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "views views" "batt fan";
+  align-items: stretch;
+  gap: 1.1rem 0.6rem;
+}
+.rb-board[data-narrow="true"] .rb-vacm-side { display: contents; }
+.rb-board[data-narrow="true"] .rb-vacm-views { grid-area: views; width: 100%; min-width: 0; }
+.rb-board[data-narrow="true"] .rb-vacm-robot { width: min(100%, 19.5rem, calc(100cqh - 17rem)); margin-inline: auto; }
+.rb-board[data-narrow="true"] .rb-vacm-hero :is(.rb-vacm-batt, .rb-fan) {
+  padding: 0.85rem 1rem;
+  border-radius: 1.2rem;
+  background: color-mix(in srgb, var(--rb-ink) 6%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rb-edge);
+}
+.rb-board[data-narrow="true"] .rb-vacm-hero .rb-vacm-batt { grid-area: batt; justify-content: center; gap: 0.15rem; }
+.rb-board[data-narrow="true"] .rb-vacm-hero .rb-fan { grid-area: fan; grid-template-rows: auto 4.6rem auto; justify-content: center; }
+.rb-board[data-narrow="true"] .rb-vacm-hero:not(:has(.rb-fan)) .rb-vacm-batt { grid-column: 1 / -1; }
