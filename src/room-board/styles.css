@@ -8096,6 +8096,12 @@
 }
 
 .rb-wx-track > i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+/* On a phone: the chance of rain under the condition rather than after it,
+   and a shorter bar, so "Partly cloudy" and "20%" are read whole. */
+.rb-board[data-narrow="true"] .rb-wx-row { gap: 0.55rem; }
+.rb-board[data-narrow="true"] .rb-wx-row-cond { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.05rem; line-height: 1.15; white-space: nowrap; }
+.rb-board[data-narrow="true"] .rb-wx-track { flex: 0 1 4.75rem; min-width: 2.5rem; }
+.rb-board[data-narrow="true"] :is(.rb-wx-row-low, .rb-wx-row-high) { width: 1.9rem; }
 
 /* ---------- waste ---------- */
 
@@ -12973,7 +12979,9 @@
   padding-bottom: calc(3.6rem + var(--rb-safe-foot));
   scroll-padding-bottom: calc(3.6rem + var(--rb-safe-foot));
 }
-.rb-board[data-narrow="true"]:not(:has(.rb-scene-photo)) {
+/* Only a room with nothing to look at (no photo, no sky) shrinks its header
+   to its words; Home's sky is as tall as the other rooms' pictures. */
+.rb-board[data-narrow="true"]:not(:has(.rb-scene-photo, .rb-scene[data-weather="true"])) {
   grid-template-rows: auto 1fr;
 }
 
@@ -15663,7 +15671,7 @@
 .rb-board[data-narrow="true"] .rb-cov2-strip { flex: none; }
 .rb-board[data-narrow="true"] .rb-cov2-main {
   /* Narrower on a short screen (an SE), so it all still fits. */
-  grid-template-columns: minmax(0, min(11rem, 22svh)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(12.5rem, 24svh)) minmax(0, 1fr);
   flex: none;
   grid-template-areas: "win titles" "win keys" "presets presets" "tilt tilt";
   grid-template-rows: 1fr auto auto auto;
@@ -15683,6 +15691,7 @@
 .rb-board[data-narrow="true"] .rb-cw-figure { padding: 0.3rem 0.6rem; }
 .rb-board[data-narrow="true"] .rb-cw-figure > b { font-size: 1.15rem; }
 .rb-board[data-narrow="true"] .rb-cw-figure > i { font-size: 0.65rem; }
+
 .rb-board[data-narrow="true"] .rb-cov2-chip { min-width: 9.5rem; }
 /* The cards' small pictures stay in their cards: the drawing is placed for
    the cover card, absolutely, and would otherwise go to the sheet's corner. */
@@ -17862,9 +17871,6 @@
 .rb-scene-wx[data-part="stack"] .rb-scene-wx-hilo { font-size: 0.72rem; }
 .rb-scene-wx[data-part="stack"] .rb-scene-wx-facts { flex-wrap: nowrap; overflow: hidden; }
 .rb-scene-wx[data-part="stack"] .rb-scene-wx-facts > span { padding: 0.18rem 0.5rem 0.18rem 0.38rem; font-size: 0.68rem; }
-.rb-board[data-narrow="true"]:has(> .rb-scene[data-weather="true"]) {
-  grid-template-rows: clamp(17rem, 42%, 22rem) 1fr;
-}
 
 :host([data-lite]) .rb-sky[data-fill="true"] *,
 :host([data-lite]) .rb-scene-wx * { animation: none !important; }
@@ -18447,9 +18453,6 @@
   /* Plus the status bar's strip where the card runs up behind it. */
   grid-template-rows: calc(clamp(13rem, 33%, 19rem) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px)) 1fr;
 }
-.rb-board[data-narrow="true"]:has(> .rb-scene[data-weather="true"]) {
-  grid-template-rows: calc(clamp(19rem, 47%, 25rem) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px)) 1fr;
-}
 .rb-board[data-narrow="true"] .rb-scene {
   padding-bottom: calc(1rem + var(--rb-float) - var(--rb-overlap));
   background: none;
@@ -18554,3 +18557,22 @@
   bottom: calc(var(--rb-overlap) - 0.55rem);
   min-width: 0;
 }
+
+/* ---------- a phone: Home's sky as tall as the other rooms' pictures ----------
+ *
+ * The same order as on a picture — who is home at the top, the room's name
+ * and the date at the foot in Arrange's row — with the weather between
+ * them: what it is now and its figures, without the place (the room is
+ * Home). The head lets go of its box so the name can be placed from the
+ * sky's foot, as the picture's is; its children keep the head's layer. */
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head { position: static; }
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head > * { position: relative; z-index: 2; }
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head > :is(.rb-scene-clock, .rb-scene-titles) {
+  position: absolute;
+  left: 1rem;
+  right: calc(var(--rb-pad) + 3.2rem);
+  bottom: calc(var(--rb-float) + 0.45rem);
+  min-width: 0;
+}
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-wx { margin: 0.9rem 0 0; gap: 0.5rem; }
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-scene-wx-place { display: none; }
