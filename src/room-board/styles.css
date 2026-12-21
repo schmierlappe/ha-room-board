@@ -18705,3 +18705,28 @@
   transform: translateY(calc(var(--rb-c, 0) * -1rem));
 }
 .rb-board[data-narrow="true"][data-collapsed] .rb-scene-head > :is(.rb-personhead-wrap, .rb-scene-corner) { visibility: hidden; }
+
+/* Home: who is home down in Arrange's row, at the left, centred on it — the
+   sky above is the weather's. It rides up with the tiles, as Arrange does,
+   and is gone before it reaches the strip and the weather's line there.
+   The head lets go of its box so this is placed against the sky's foot;
+   its other children keep the head's layer. */
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head { position: static; }
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head > * { position: relative; z-index: 2; }
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head > .rb-personhead-wrap {
+  position: absolute;
+  left: 1rem;
+  right: calc(var(--rb-pad) + 3.2rem);
+  /* Arrange's middle: the float and 1.6rem above the sky's foot. */
+  bottom: calc(var(--rb-float) + 1.6rem);
+  display: flex;
+  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 5), 1);
+  transform: translateY(calc(50% - var(--rb-s, 0px)));
+}
+/* With the temperature in the corner, the weather's first line sits level
+   with it rather than under it, which leaves the sky room above who is home;
+   the line keeps clear of the chip on both sides. */
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"]:has(> .rb-scene-head > .rb-scene-corner > .rb-scene-temp) > .rb-scene-wx[data-part="hero"] { margin-top: -1.55rem; }
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-wxh-label { max-width: calc(100% - 10rem); }
+/* The corner's temperature alone at the top now; the weather starts beside it. */
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head { justify-content: flex-end; }

@@ -172,7 +172,8 @@ export function SceneWeather(props: {
     const timer = setInterval(() => setNow(new Date()), 60_000);
     onCleanup(() => clearInterval(timer));
   });
-  const day = () => now().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  /* Short ("Mon, Dec 21"): the line sits beside the temperature chip. */
+  const day = () => now().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
   const label = () => `Weather${place() ? ` in ${place()}` : ""}: ${conditionLabel(entity()?.state)}, ${temp(tempOf(entity()))}`;
 
   /* A phone: the room and the day, the place, the temperature large, the
