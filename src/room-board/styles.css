@@ -18484,10 +18484,10 @@
 .rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) { grid-template-rows: var(--rb-head-c) 1fr; }
 .rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) > .rb-scene { align-self: start; height: var(--rb-head-e); }
 .rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) .rb-grid { padding-top: calc(var(--rb-head-e) - var(--rb-head-c)); }
-/* The tiles' empty top lets taps through to the weather and the name under
-   it; the tiles themselves take them, and scroll as ever. */
-.rb-board[data-narrow="true"]:not([data-overlay="true"]):has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) :is(.rb-panel, .rb-panel-body, .rb-grid:not([data-arranging="true"])) { pointer-events: none; }
-.rb-board[data-narrow="true"]:not([data-overlay="true"]):has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) :is(.rb-panel > :not(.rb-panel-body), .rb-panel-body > :not(.rb-grid), .rb-grid > *) { pointer-events: auto; }
+/* The tiles' empty top still takes touches, so a swipe on the picture
+   scrolls the tiles as a swipe on a tile does (turning them off there
+   stopped iOS scrolling the grid at all); a tap on it is handed on to what
+   is under it — the weather, who is home, the name (index.tsx). */
 /* An overlay opens where the tiles start — higher once they have scrolled up. */
 .rb-board[data-narrow="true"][data-overlay="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) > .rb-panel {
   margin-top: calc(var(--rb-head-e) - var(--rb-head-c) - var(--rb-float) - var(--rb-s, 0px));

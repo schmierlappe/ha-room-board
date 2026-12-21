@@ -2502,7 +2502,21 @@ function RoomBoard(props: { config: Config }) {
                     </div>
                   </div>
                 </Show>
-                <div class="rb-grid" ref={setGridEl} data-arranging={arranging()}>
+                <div
+                  class="rb-grid"
+                  ref={setGridEl}
+                  data-arranging={arranging()}
+                  onClick={(event) => {
+                    /* A tap on the tiles' empty top, over the picture: handed
+                       on to the button under it there (styles.css). */
+                    if (!narrow() || event.target !== event.currentTarget) return;
+                    const root = event.currentTarget.getRootNode() as ShadowRoot | Document;
+                    const under = root
+                      .elementsFromPoint(event.clientX, event.clientY)
+                      .find((el) => !el.closest(".rb-panel"));
+                    under?.closest<HTMLElement>("button, a, [role='button']")?.click();
+                  }}
+                >
                   <Show when={calendarIds().length}>
                     <Guard name="Agenda"><CalendarCard
                       ids={calendarIds()}
