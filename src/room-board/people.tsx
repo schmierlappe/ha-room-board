@@ -110,6 +110,46 @@ function Face(props: { person: EntityView; haBase: string; size?: string }) {
  * would take. Each one is still its own button — the faces overlap from the
  * right, so every face keeps its leading edge clear to be pressed.
  */
+/**
+ * Who is home, at the top of a phone's header, as an app greets you: the
+ * faces, then the name (or who is in) over where they are. One button, for
+ * the people overlay.
+ */
+export function PersonHead(props: { people: EntityView[]; haBaseUrl: string; onOpen: () => void }) {
+  const shown = () => props.people.slice(0, 3);
+  const home = () => props.people.filter(isHome);
+  const firstName = (person: EntityView) => (person.friendlyName ?? person.id).split(" ")[0];
+  const title = () => {
+    if (props.people.length === 1) return props.people[0]!.friendlyName ?? props.people[0]!.id;
+    const names = home().map(firstName);
+    if (!names.length) return "Nobody home";
+    return names.length <= 2 ? names.join(" & ") : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
+  };
+  const where = () =>
+    props.people.length === 1 ? whereabouts(props.people[0]!) : `${home().length} of ${props.people.length} home`;
+
+  return (
+    <button class="rb-personhead" aria-label="Who is home" onClick={props.onOpen}>
+      <span class="rb-personhead-faces">
+        <For each={shown()}>
+          {(person, position) => (
+            <span class="rb-personhead-slot" style={{ "z-index": String(shown().length - position()) }}>
+              <Face person={person} haBase={props.haBaseUrl} size="2.35rem" />
+            </span>
+          )}
+        </For>
+      </span>
+      <span class="rb-personhead-text">
+        <b class="rb-truncate">{title()}</b>
+        <span class="rb-personhead-where">
+          <Icon icon="mdi:map-marker-outline" width="12" />
+          <span class="rb-truncate">{where()}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
 export function PersonRow(props: {
   people: EntityView[];
   haBaseUrl: string;
