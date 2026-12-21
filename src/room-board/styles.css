@@ -18482,3 +18482,58 @@
 .rb-tab-icon[data-ring="true"]:has(> .rb-tab-badge[data-kind="done"])::before { background: #22c55e; }
 .rb-tab-icon[data-ring="true"]:has(> .rb-tab-badge[data-kind="done"]) { color: #22c55e; }
 .rb-tab-badge[data-kind="done"] { background: #22c55e; }
+
+/* ---------- a phone: the cards over the picture ----------
+ *
+ * No sheet laid over the room: the picture runs on under the cards and
+ * fades into the board, and the first cards sit over its foot. The words on
+ * the picture move up by as much, so the cards never cover them. While an
+ * overlay is open the solid sheet comes back, for its title and back key. */
+.rb-board[data-narrow="true"] { --rb-float: 3.6rem; }
+.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-scene {
+  padding-bottom: calc(1rem + var(--rb-float) - var(--rb-overlap));
+}
+.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-panel {
+  /* Over the picture's words (z-index 2), so Arrange, at the picture's foot,
+     takes its taps; the panel itself begins below them. */
+  z-index: 3;
+  margin-top: calc(var(--rb-float) * -1);
+  padding-top: 0.35rem;
+  border-radius: 0;
+  box-shadow: none;
+  /* No surface of its own: the dashboard's background shows, as round the
+     cards everywhere else on the page. No glass blur either, or the
+     picture behind it would blur from the panel's edge down. */
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* The picture fades out at its foot, under the first cards — its layers
+   only, so the words over it stay crisp. */
+.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-scene { background: none; }
+.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-scene > :is(.rb-scene-photo, .rb-sky, .rb-scene-veil) {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-float) - 4rem), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-float) - 4rem), transparent 100%);
+}
+/* The heading goes; only Arrange stays, a glass key at the right of the
+   picture's foot, just over the cards. */
+.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-panel-head {
+  position: absolute;
+  top: -2.75rem;
+  right: var(--rb-pad);
+  z-index: 3;
+}
+.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-panel-head > :not(.rb-arrange-toggle) { display: none; }
+.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-panel-head > .rb-arrange-toggle:not([data-on="true"]) {
+  width: 2.3rem;
+  height: 2.3rem;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  color: #fff;
+  background: rgb(0 0 0 / 0.42);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+:host([data-lite]) .rb-panel-head > .rb-arrange-toggle { -webkit-backdrop-filter: none; backdrop-filter: none; }
