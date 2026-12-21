@@ -18585,7 +18585,7 @@
   gap: 0.1rem;
   width: 100%;
   min-width: 0;
-  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 1.8), 1);
+  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 1.35), 1);
   transform: translateY(calc(var(--rb-c, 0) * -1.6rem)) scale(calc(1 - var(--rb-c, 0) * 0.12));
   transform-origin: 50% 0;
 }
@@ -18626,7 +18626,7 @@
   align-items: center;
   gap: 0.05rem;
   min-width: 0;
-  opacity: clamp(0, calc((var(--rb-c, 0) - 0.5) * 2.5), 1);
+  opacity: clamp(0, calc((var(--rb-c, 0) - 0.4) * 1.75), 1);
   transform: translateY(calc((1 - var(--rb-c, 0)) * 0.6rem));
   pointer-events: none;
 }
@@ -18649,10 +18649,10 @@
   /* The script moves the tiles itself; the browser's own anchoring would
      move them a second time. */
   overflow-anchor: none;
-  /* Tiles passing up under the header fade rather than being cut off; only
-     once there is a header strip to pass under. */
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 calc(var(--rb-c, 0) * 1.4rem));
-  mask-image: linear-gradient(180deg, transparent 0, #000 calc(var(--rb-c, 0) * 1.4rem));
+  /* Tiles passing up under the header fade rather than being cut off: a
+     full fade as soon as the tiles start to move, none at rest. */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 calc(min(var(--rb-c, 0) * 10, 1) * 2rem));
+  mask-image: linear-gradient(180deg, transparent 0, #000 calc(min(var(--rb-c, 0) * 10, 1) * 2rem));
 }
 /* The photo and the sky keep their full height and are cropped: the photo
    half from each end, the sky from its foot (its sun and moon stay put). */
@@ -18671,7 +18671,7 @@
 }
 /* Who is home and the temperature go first, before the strip reaches them. */
 .rb-board[data-narrow="true"] .rb-scene-head > :is(.rb-personhead-wrap, .rb-scene-corner) {
-  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 2.5), 1);
+  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 1.7), 1);
   transform: translateY(calc(var(--rb-c, 0) * -1rem));
 }
 .rb-board[data-narrow="true"][data-collapsed] .rb-scene-head > :is(.rb-personhead-wrap, .rb-scene-corner) { visibility: hidden; }

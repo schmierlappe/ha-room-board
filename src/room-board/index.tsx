@@ -1533,6 +1533,7 @@ function RoomBoard(props: { config: Config }) {
      --rb-shrink is the pixels given up, --rb-c the same from 0 to 1 for
      what fades; data-collapsed once it is more than half way. */
   let sceneEl: HTMLElement | undefined;
+  const SHRINK_RATE = 0.5;
   createEffect(() => {
     const grid = gridEl();
     const board = rootEl;
@@ -1550,7 +1551,10 @@ function RoomBoard(props: { config: Config }) {
       if (scene && probe && tall) {
         /* The header's full height is what it is now plus what it gave up. */
         range = Math.max(0, scene.offsetHeight + applied - probe.offsetHeight);
-        next = Math.min(Math.max(grid.scrollTop, 0), range);
+        /* Half as fast as the scroll, so the header folds over twice its
+           own travel rather than snapping shut in a flick; the tiles still
+           move with the finger, since the grid gains exactly what is given. */
+        next = Math.min(Math.max(grid.scrollTop, 0) * SHRINK_RATE, range);
       }
       if (Math.abs(next - applied) < 0.5 && (next !== 0 || applied === 0)) return;
       applied = next;
