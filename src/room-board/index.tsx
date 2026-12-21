@@ -68,7 +68,7 @@ import { MediaTile } from "./media-tile";
 import { nameScore, playerByName, plexClientFor, plexSessionNote, runsPlex, setPlexSessionNote, setPlexSessions, usePlexPlayers, withPlexTwin } from "../media-player/plex-twin";
 import { sessionPlayer } from "../media-player/plex-sessions";
 import { plexSessions } from "./plex-api";
-import { PeoplePanel, PersonRow, usePeople, useZones } from "./people";
+import { PeoplePanel, PersonHead, PersonRow, usePeople, useZones } from "./people";
 /* The vacuum widget's own guesser rather than a second table that would drift
    from it: both are answering "what does a room called this look like". */
 import { roomIcon } from "../vacuum/util";
@@ -2163,6 +2163,13 @@ function RoomBoard(props: { config: Config }) {
               <div class="rb-scene-veil" />
 
               <div class="rb-scene-head">
+                {/* On a phone, who is home leads the header, as an app greets
+                    you; the room's name and the date go under it. */}
+                <Show when={narrow() && people().length}>
+                  <div onPointerDown={swallow} class="rb-personhead-wrap">
+                    <PersonHead people={people()} haBaseUrl={NO_ADDRESS} onOpen={() => openPanel("people")} />
+                  </div>
+                </Show>
                 {/* The clock in the corner, the room's name in its line; with
                     the clock off, the name and the subtitle as titles. */}
                 <Show
@@ -2197,12 +2204,6 @@ function RoomBoard(props: { config: Config }) {
                   when={!narrow()}
                   fallback={
                     <div class="rb-scene-corner">
-                    {/* Who is home, up in the photo's corner beside the temperature. */}
-                    <Show when={people().length}>
-                      <div class="rb-scene-faces" onPointerDown={swallow}>
-                        <PersonRow people={people()} haBaseUrl={NO_ADDRESS} onOpen={() => openPanel("people")} />
-                      </div>
-                    </Show>
                     <Show when={roomTemp() !== undefined}>
                       <button
                         class="rb-scene-temp"

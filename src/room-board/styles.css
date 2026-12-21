@@ -14303,11 +14303,11 @@
   height: 42%;
   background: linear-gradient(180deg, var(--cloud-mid), var(--cloud-lo));
   -webkit-mask-image:
-    linear-gradient(180deg, #000 0 52%, transparent 52%),
+    linear-gradient(180deg, #000 0 28%, transparent 62%),
     radial-gradient(ellipse 50% 48% at 50% 52%, #000 55%, transparent 100%),
     radial-gradient(ellipse 34% 40% at 50% 56%, #000 55%, transparent 100%);
   mask-image:
-    linear-gradient(180deg, #000 0 52%, transparent 52%),
+    linear-gradient(180deg, #000 0 28%, transparent 62%),
     radial-gradient(ellipse 50% 48% at 50% 52%, #000 55%, transparent 100%),
     radial-gradient(ellipse 34% 40% at 50% 56%, #000 55%, transparent 100%);
   -webkit-mask-size: 100% 100%, 18rem 100%, 11rem 100%;
@@ -18448,19 +18448,6 @@
   gap: 0.4rem;
   margin-left: auto;
 }
-.rb-scene-faces {
-  display: flex;
-  padding: 0.14rem 0.22rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.42);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-}
-.rb-scene-faces .rb-faces { margin-left: 0; padding: 0; }
-.rb-scene-faces .rb-faces:hover { background: transparent; }
-.rb-scene-faces .rb-face-tip { display: none; }
-:host([data-lite]) .rb-scene-faces { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(0 0 0 / 0.55); }
 
 /* A machine running: a thin ring round its icon, filled as far as it has
    got; green and full once it is done. */
@@ -18547,3 +18534,43 @@
   backdrop-filter: blur(14px);
 }
 :host([data-lite]) .rb-panel-head > .rb-arrange-toggle { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ---------- a phone: who is home at the top, no clock ----------
+ *
+ * The status bar already shows the time, so the header leads with who is
+ * home — faces, then the name over where they are — with the temperature
+ * opposite, and the room's name and the date under them. */
+.rb-board[data-narrow="true"] .rb-scene-head { flex-wrap: wrap; row-gap: 1rem; align-items: center; }
+.rb-board[data-narrow="true"] .rb-scene-head > .rb-personhead-wrap { order: 1; min-width: 0; flex: 0 1 auto; }
+.rb-board[data-narrow="true"] .rb-scene-head > .rb-scene-corner { order: 2; }
+.rb-board[data-narrow="true"] .rb-scene-head > :is(.rb-scene-clock, .rb-scene-titles) { order: 3; flex-basis: 100%; }
+.rb-board[data-narrow="true"] .rb-scene-head:not(:has(> .rb-personhead-wrap)) > :is(.rb-scene-clock, .rb-scene-titles) { order: 0; flex-basis: auto; flex: 1 1 0; min-width: 0; }
+.rb-board[data-narrow="true"] .rb-clock-time { display: none; }
+.rb-board[data-narrow="true"] .rb-clock-room { font-size: 1.55rem; font-weight: 700; letter-spacing: -0.01em; }
+.rb-board[data-narrow="true"] .rb-clock-day { font-size: 0.84rem; opacity: 0.85; }
+
+.rb-personhead {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+.rb-personhead-faces { display: flex; flex: none; }
+.rb-personhead-slot { position: relative; display: block; margin-left: -0.7rem; }
+.rb-personhead-slot:first-child { margin-left: 0; }
+.rb-personhead .rb-face { box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.5); font-size: 0.8rem; }
+.rb-personhead-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; text-shadow: 0 1px 8px rgb(0 0 0 / 0.45); }
+.rb-personhead-text > b { font-size: 0.98rem; font-weight: 650; }
+.rb-personhead-where { display: flex; align-items: center; gap: 0.2rem; min-width: 0; font-size: 0.76rem; opacity: 0.85; }
+.rb-personhead-where > svg { flex: none; }
+.rb-personhead:active { opacity: 0.8; }
+.rb-board[data-narrow="true"] .rb-scene-head:not(:has(> .rb-personhead-wrap)) > .rb-scene-corner { align-self: flex-start; margin-top: 0.3rem; }
