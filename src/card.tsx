@@ -129,11 +129,8 @@ ${FOREST_CSS}
    the camera, the temperature on the other, kept clear of the screen's
    rounded corners. The photo band keeps the strip's height. */
 :host([data-statusbar-hidden][data-bleed]) .rb-board[data-narrow="true"] .rb-scene { padding-top: 1.75rem; }
-/* The photo band on a phone gains the status bar's height rather than
-   losing it from what is under the clock. */
-:host([data-bleed]) .rb-board[data-narrow="true"]:has(.rb-scene-photo) {
-  grid-template-rows: calc(clamp(11rem, 28%, 16rem) + var(--rb-bleed-top, 0px)) 1fr;
-}
+/* The picture band on a phone gains the status bar's height (styles.css,
+   "the cards over the picture", adds --rb-bleed-top to its rows). */
 :host([data-bleed]) .rb-board:not([data-narrow="true"]) .rb-panel { padding-top: calc(var(--rb-pad) + var(--rb-bleed-top, 0px)); }
 `;
 

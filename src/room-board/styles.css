@@ -18480,10 +18480,11 @@
  * moves when one opens or closes. */
 .rb-board[data-narrow="true"] {
   --rb-float: 3.6rem;
-  grid-template-rows: calc(clamp(11rem, 28%, 16rem) + var(--rb-float) - var(--rb-overlap)) 1fr;
+  /* Plus the status bar's strip where the card runs up behind it. */
+  grid-template-rows: calc(clamp(13rem, 33%, 19rem) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px)) 1fr;
 }
 .rb-board[data-narrow="true"]:has(> .rb-scene[data-weather="true"]) {
-  grid-template-rows: calc(clamp(17rem, 42%, 22rem) + var(--rb-float) - var(--rb-overlap)) 1fr;
+  grid-template-rows: calc(clamp(19rem, 47%, 25rem) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px)) 1fr;
 }
 .rb-board[data-narrow="true"] .rb-scene {
   padding-bottom: calc(1rem + var(--rb-float) - var(--rb-overlap));
