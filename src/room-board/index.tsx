@@ -1523,6 +1523,55 @@ function RoomBoard(props: { config: Config }) {
      observer has to follow it when it is replaced. */
   const [gridEl, setGridEl] = createSignal<HTMLDivElement>();
 
+  /* On a phone the header gives way as the tiles scroll, as a weather app's
+     does: it loses what has been scrolled, down to a strip (--rb-head-c),
+     and the grid gains the same at its top, so the tiles move with the
+     finger rather than twice as fast. Only a header with a picture or a sky
+     does — one sized to its words has nothing to give. The picture and the
+     sky keep their size and are cropped (styles.css), so a photo does not
+     zoom and the sky's canvas is not redrawn at every step.
+     --rb-shrink is the pixels given up, --rb-c the same from 0 to 1 for
+     what fades; data-collapsed once it is more than half way. */
+  let sceneEl: HTMLElement | undefined;
+  createEffect(() => {
+    const grid = gridEl();
+    const board = rootEl;
+    current();
+    if (!grid || !board || !narrow()) return;
+    let applied = 0;
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
+      const scene = sceneEl;
+      const probe = scene?.querySelector<HTMLElement>(":scope > .rb-head-probe");
+      const tall = !!scene?.querySelector(":scope > :is(.rb-scene-photo, .rb-sky)");
+      let next = 0;
+      let range = 0;
+      if (scene && probe && tall) {
+        /* The header's full height is what it is now plus what it gave up. */
+        range = Math.max(0, scene.offsetHeight + applied - probe.offsetHeight);
+        next = Math.min(Math.max(grid.scrollTop, 0), range);
+      }
+      if (Math.abs(next - applied) < 0.5 && (next !== 0 || applied === 0)) return;
+      applied = next;
+      board.style.setProperty("--rb-shrink", `${next.toFixed(1)}px`);
+      board.style.setProperty("--rb-c", range ? (next / range).toFixed(3) : "0");
+      board.toggleAttribute("data-collapsed", range > 0 && next / range > 0.5);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    grid.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    onCleanup(() => {
+      grid.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+      board.style.removeProperty("--rb-shrink");
+      board.style.removeProperty("--rb-c");
+      board.removeAttribute("data-collapsed");
+    });
+  });
+
   /* The room's arrangement (arrange.ts): what was saved, or the draft while
      arranging — written to the config only when Done is pressed, since a
      config write rebuilds the widget and would end the arranging. */
@@ -2146,7 +2195,9 @@ function RoomBoard(props: { config: Config }) {
             </Show>
 
             {/* Left: the room itself. */}
-            <aside class="rb-scene" data-weather={!!weathers().length}>
+            <aside ref={sceneEl} class="rb-scene" data-weather={!!weathers().length}>
+              {/* How short the header gets as the tiles scroll (above). */}
+              <i class="rb-head-probe" aria-hidden="true" />
               {/* The area with the weather (Home) has its sky in the header
                   instead of a photo: the hour and the condition, with what is
                   happening moving in it, and the figures over it (below). */}
@@ -2241,11 +2292,13 @@ function RoomBoard(props: { config: Config }) {
                   above the room picker. */}
               <Show when={weathers().length}>
                 <Guard name="Weather">
-                  <SceneWeather
-                    forecast={forecast}
-                    part={narrow() ? "stack" : "all"}
-                    onOpen={() => openPanel("weather")}
-                  />
+                  {/* Keyed on the width: the hero is a different element. */}
+                  <Show
+                    when={narrow()}
+                    fallback={<SceneWeather forecast={forecast} part="all" onOpen={() => openPanel("weather")} />}
+                  >
+                    <SceneWeather forecast={forecast} part="hero" room={name()} onOpen={() => openPanel("weather")} />
+                  </Show>
                 </Guard>
               </Show>
 

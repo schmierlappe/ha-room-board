@@ -136,8 +136,11 @@ export type Forecast = ReturnType<typeof useForecast>;
 
 export function SceneWeather(props: {
   forecast: Forecast;
-  /** All of it (a tablet), or without the next hours (a phone). */
-  part: "all" | "stack";
+  /** All of it (a tablet), without the next hours, or a phone's centred
+      reading that folds into one line as the tiles scroll ("hero"). */
+  part: "all" | "stack" | "hero";
+  /** The room's name, over the place in the hero. */
+  room?: string;
   onOpen: () => void;
 }) {
   const entity = () => props.forecast.entity();
@@ -163,12 +166,62 @@ export function SceneWeather(props: {
       .slice(0, 6);
   };
 
+  /* The date under the room's name in the hero, kept current past midnight. */
+  const [now, setNow] = createSignal(new Date());
+  onMount(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    onCleanup(() => clearInterval(timer));
+  });
+  const day = () => now().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const label = () => `Weather${place() ? ` in ${place()}` : ""}: ${conditionLabel(entity()?.state)}, ${temp(tempOf(entity()))}`;
+
+  /* A phone: the room and the day, the place, the temperature large, the
+     condition with today's high and low — centred over the sky. As the tiles
+     scroll it fades into a line at the top (styles.css, --rb-c). */
+  if (props.part === "hero") {
+    return (
+      <button
+        type="button"
+        class="rb-scene-wx"
+        data-part="hero"
+        aria-label={label()}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={props.onOpen}
+      >
+        <span class="rb-wxh-big">
+          <span class="rb-wxh-label">
+            <Icon icon="mdi:navigation-variant" width="12" />
+            <span class="rb-truncate">{props.room ? `${props.room} · ${day()}` : day()}</span>
+          </span>
+          <Show when={place()}>
+            <span class="rb-wxh-place rb-truncate">{place()}</span>
+          </Show>
+          <span class="rb-wxh-temp">{temp(tempOf(entity()))}</span>
+          <span class="rb-wxh-cond">
+            <span class="rb-truncate">{conditionLabel(entity()?.state)}</span>
+            <Show when={today()}>
+              <span class="rb-wxh-hilo">
+                H:{temp(today()!.temperature)} L:{temp(today()!.templow)}
+              </span>
+            </Show>
+          </span>
+        </span>
+        <span class="rb-wxh-mini">
+          <b class="rb-truncate">{place() || props.room || conditionLabel(entity()?.state)}</b>
+          <span class="rb-truncate">
+            {temp(tempOf(entity()))} | {conditionLabel(entity()?.state)}
+          </span>
+        </span>
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
       class="rb-scene-wx"
       data-part={props.part}
-      aria-label={`Weather${place() ? ` in ${place()}` : ""}: ${conditionLabel(entity()?.state)}, ${temp(tempOf(entity()))}`}
+      aria-label={label()}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={props.onOpen}
     >
