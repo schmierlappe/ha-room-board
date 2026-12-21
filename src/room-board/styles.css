@@ -14216,25 +14216,10 @@
 @keyframes rb-sky-spin { to { transform: rotate(360deg); } }
 
 /* Stars, at night when the sky is clear enough to see them. */
-.rb-sky[data-night="true"]:is([data-scene="moon"], [data-scene="sun"], [data-scene="partly"], [data-scene="wind"]) > .rb-sky-stars { display: block; }
-.rb-sky-stars {
-  inset: 0;
-  background-image:
-    radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 28% 42%, #fff 50%, transparent 51%),
-    radial-gradient(1.4px 1.4px at 46% 12%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 63% 33%, #fff 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 78% 58%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 88% 22%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 8% 64%, #fff 50%, transparent 51%),
-    radial-gradient(1.3px 1.3px at 37% 70%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 55% 55%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 70% 8%, #fff 50%, transparent 51%),
-    radial-gradient(1.1px 1.1px at 20% 5%, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 94% 44%, #fff 50%, transparent 51%);
-  animation: rb-sky-twinkle 5s ease-in-out infinite alternate;
-}
-@keyframes rb-sky-twinkle { from { opacity: 0.55; } to { opacity: 1; } }
+/* Rain, snow, lightning, the stars, gusts and the sun's glare are drawn
+   on a canvas over the clouds (sky-canvas.ts): in their hundreds, each at
+   its own depth, which sheets of repeating gradients could not do. */
+.rb-sky > .rb-sky-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* Clouds: puffy, lit from above — white crowns over a grey underside — in
  * three depths drifting at their own pace, far ones hazy and slow. The shape
@@ -14338,35 +14323,6 @@
   .rb-sky > .rb-sky-cloud { transform: translateX(calc(var(--p) * 100cqw - 50%)); }
 }
 
-/* Rain: two sheets of slanted streaks falling at different speeds. */
-.rb-sky:is([data-scene="rain"], [data-scene="storm"]) > .rb-sky-rain { display: block; }
-.rb-sky-rain {
-  inset: -20% -10% 0;
-  background-image: repeating-linear-gradient(100deg, transparent 0 14px, rgb(220 235 255 / 0.22) 14px 15px, transparent 15px 41px);
-  background-size: 100% 70px;
-  animation: rb-sky-rain 0.55s linear infinite;
-}
-.rb-sky-rain[data-layer="far"] { opacity: 0.45; background-size: 100% 46px; animation-duration: 0.8s; }
-.rb-sky:not([data-heavy="true"]) > .rb-sky-rain[data-layer="near"] { opacity: 0.5; }
-@keyframes rb-sky-rain { from { background-position: 0 0; } to { background-position: -12px 70px; } }
-
-/* Snow: two layers of flakes, the near ones bigger and quicker. */
-.rb-sky[data-scene="snow"] > .rb-sky-snow { display: block; }
-.rb-sky-snow {
-  inset: -30% 0 0;
-  background-image:
-    radial-gradient(2.4px 2.4px at 10% 20%, #fff 60%, transparent 61%),
-    radial-gradient(2px 2px at 35% 60%, #fff 60%, transparent 61%),
-    radial-gradient(3px 3px at 60% 35%, #fff 60%, transparent 61%),
-    radial-gradient(2px 2px at 85% 75%, #fff 60%, transparent 61%),
-    radial-gradient(2.6px 2.6px at 72% 10%, #fff 60%, transparent 61%);
-  background-size: 160px 160px;
-  opacity: 0.85;
-  animation: rb-sky-snow 9s linear infinite;
-}
-.rb-sky-snow[data-layer="far"] { background-size: 90px 90px; opacity: 0.5; animation-duration: 16s; }
-@keyframes rb-sky-snow { from { background-position: 0 0; } to { background-position: 40px 320px; } }
-
 /* Fog: wide soft bands sliding slowly past each other. */
 .rb-sky[data-scene="fog"] > .rb-sky-fog { display: block; }
 .rb-sky-fog {
@@ -14380,21 +14336,6 @@
   animation: rb-sky-fog calc(40s + var(--i) * 15s) ease-in-out infinite alternate;
 }
 @keyframes rb-sky-fog { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
-
-/* A storm: now and then the whole sky lights up. */
-.rb-sky[data-scene="storm"] > .rb-sky-flash { display: block; }
-.rb-sky-flash {
-  inset: 0;
-  background: radial-gradient(ellipse at 30% 10%, rgb(235 240 255 / 0.85), transparent 70%);
-  opacity: 0;
-  animation: rb-sky-flash 7s linear infinite;
-}
-@keyframes rb-sky-flash {
-  0%, 88%, 92%, 100% { opacity: 0; }
-  89% { opacity: 0.9; }
-  90% { opacity: 0.1; }
-  91% { opacity: 0.7; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .rb-sky > i { animation: none !important; }

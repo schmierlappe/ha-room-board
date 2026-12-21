@@ -24,6 +24,7 @@ import {
   type ForecastEntry,
 } from "../weather/util";
 import { openable } from "./util";
+import { startSky, type SkyState } from "./sky-canvas";
 
 /** Mon, Tue — the forecast strip's own labels, from the entry's own stamp. */
 const dayLabel = (entry: ForecastEntry) => {
@@ -471,6 +472,20 @@ export function WeatherSky(props: { entityId: string; fill?: boolean }) {
   const scene = () => sceneFor(weather()?.state);
   const night = () => isNight(sun(), weather()?.state);
   const heavy = () => weather()?.state === "pouring" || weather()?.state === "lightning-rainy";
+  /* The wind in km/h for the rain's slant, whatever unit the weather uses. */
+  const windKmh = () => {
+    const raw = Number(weather()?.attributes?.["wind_speed"]);
+    if (!Number.isFinite(raw)) return undefined;
+    const unit = String(weather()?.attributes?.["wind_speed_unit"] ?? "km/h").toLowerCase();
+    return unit === "mph" ? raw * 1.609 : unit === "m/s" ? raw * 3.6 : unit === "kn" ? raw * 1.852 : raw;
+  };
+  const state = (): SkyState => ({ scene: scene(), night: night(), heavy: heavy(), wind: windKmh() });
+  let canvas: HTMLCanvasElement | undefined;
+  onMount(() => {
+    const sky = startSky(canvas!, state);
+    createEffect(on(state, () => sky.refresh(), { defer: true }));
+    onCleanup(sky.stop);
+  });
   return (
     <div
       class="rb-sky"
@@ -480,7 +495,6 @@ export function WeatherSky(props: { entityId: string; fill?: boolean }) {
       data-heavy={heavy()}
       data-fill={!!props.fill}
     >
-      <i class="rb-sky-stars" />
       <i class="rb-sky-orb" />
       <i class="rb-sky-rays" />
       <i class="rb-sky-deck" />
@@ -495,11 +509,8 @@ export function WeatherSky(props: { entityId: string; fill?: boolean }) {
         )}
       </For>
       <For each={[0, 1, 2]}>{(index) => <i class="rb-sky-fog" style={{ "--i": index }} />}</For>
-      <i class="rb-sky-rain" data-layer="far" />
-      <i class="rb-sky-rain" data-layer="near" />
-      <i class="rb-sky-snow" data-layer="far" />
-      <i class="rb-sky-snow" data-layer="near" />
-      <i class="rb-sky-flash" />
+      {/* Rain, snow, lightning, stars, gusts and glare (sky-canvas.ts). */}
+      <canvas ref={canvas} class="rb-sky-canvas" />
     </div>
   );
 }
