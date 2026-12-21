@@ -18486,18 +18486,35 @@
 /* ---------- a phone: the cards over the picture ----------
  *
  * No sheet laid over the room: the picture runs on under the cards and
- * fades into the board, and the first cards sit over its foot. The words on
- * the picture move up by as much, so the cards never cover them. While an
- * overlay is open the solid sheet comes back, for its title and back key. */
-.rb-board[data-narrow="true"] { --rb-float: 3.6rem; }
-.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-scene {
-  padding-bottom: calc(1rem + var(--rb-float) - var(--rb-overlap));
+ * fades into the board, and the first cards sit over its foot. The picture
+ * is taller by as much as the cards come up over it, so they start where
+ * they did, and the words on it sit above them. The same with an overlay
+ * open — only the sheet's surface comes back, so nothing on the picture
+ * moves when one opens or closes. */
+.rb-board[data-narrow="true"] {
+  --rb-float: 3.6rem;
+  grid-template-rows: calc(clamp(11rem, 28%, 16rem) + var(--rb-float) - var(--rb-overlap)) 1fr;
 }
-.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-panel {
+.rb-board[data-narrow="true"]:has(> .rb-scene[data-weather="true"]) {
+  grid-template-rows: calc(clamp(17rem, 42%, 22rem) + var(--rb-float) - var(--rb-overlap)) 1fr;
+}
+.rb-board[data-narrow="true"] .rb-scene {
+  padding-bottom: calc(1rem + var(--rb-float) - var(--rb-overlap));
+  background: none;
+}
+/* The picture fades out at its foot, under the first cards — its layers
+   only, so the words over it stay crisp. */
+.rb-board[data-narrow="true"] .rb-scene > :is(.rb-scene-photo, .rb-sky, .rb-scene-veil) {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-float) - 4rem), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-float) - 4rem), transparent 100%);
+}
+.rb-board[data-narrow="true"] .rb-panel {
   /* Over the picture's words (z-index 2), so Arrange, at the picture's foot,
      takes its taps; the panel itself begins below them. */
   z-index: 3;
   margin-top: calc(var(--rb-float) * -1);
+}
+.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-panel {
   padding-top: 0.35rem;
   border-radius: 0;
   box-shadow: none;
@@ -18507,13 +18524,6 @@
   background: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-}
-/* The picture fades out at its foot, under the first cards — its layers
-   only, so the words over it stay crisp. */
-.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-scene { background: none; }
-.rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-scene > :is(.rb-scene-photo, .rb-sky, .rb-scene-veil) {
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-float) - 4rem), transparent 100%);
-  mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-float) - 4rem), transparent 100%);
 }
 /* The heading goes; only Arrange stays, a glass key at the right of the
    picture's foot, just over the cards. */
