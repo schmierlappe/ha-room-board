@@ -18436,8 +18436,8 @@
   transition: background 1s linear;
 }
 .rb-tab-icon[data-ring="true"] > svg { width: 17px; height: 17px; }
-/* The washer drawn inside its ring a size up, so the turning drum reads. */
-.rb-tab-icon[data-ring="true"] > svg.rb-mglyph { width: 23px; height: 23px; }
+/* The washer drawn inside its ring with room to spare, as the other icons are. */
+.rb-tab-icon[data-ring="true"] > svg.rb-mglyph { width: 19px; height: 19px; }
 .rb-tab-icon[data-ring="true"]:has(> .rb-tab-badge[data-kind="done"])::before { background: #22c55e; }
 .rb-tab-icon[data-ring="true"]:has(> .rb-tab-badge[data-kind="done"]) { color: #22c55e; }
 .rb-tab-badge[data-kind="done"] { background: #22c55e; }
@@ -18469,8 +18469,28 @@
  * moves when one opens or closes. */
 .rb-board[data-narrow="true"] {
   --rb-float: 3.6rem;
-  /* Plus the status bar's strip where the card runs up behind it. */
-  grid-template-rows: calc(clamp(13rem, 33%, 19rem) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px) - var(--rb-shrink, 0px)) 1fr;
+  /* The header at rest (plus the status bar's strip where the card runs up
+     behind it), and the strip it keeps when the tiles have scrolled up. */
+  --rb-head-e: calc(clamp(13rem, 33svh, 19rem) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
+  --rb-head-c: calc(5.2rem + var(--rb-float) + var(--rb-bleed-top, 0px));
+  grid-template-rows: var(--rb-head-e) 1fr;
+}
+/* A header with a picture or a sky: its row is only the strip, and the
+   scene is drawn at its full height under the tiles, which start below it
+   by the grid's padding. Scrolling is then the browser's own — nothing is
+   laid out again as the tiles move; what changes on the picture changes by
+   transform and opacity only (--rb-s, --rb-c; index.tsx), so it stays
+   smooth under a flick. */
+.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) { grid-template-rows: var(--rb-head-c) 1fr; }
+.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) > .rb-scene { align-self: start; height: var(--rb-head-e); }
+.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) .rb-grid { padding-top: calc(var(--rb-head-e) - var(--rb-head-c)); }
+/* The tiles' empty top lets taps through to the weather and the name under
+   it; the tiles themselves take them, and scroll as ever. */
+.rb-board[data-narrow="true"]:not([data-overlay="true"]):has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) :is(.rb-panel, .rb-panel-body, .rb-grid:not([data-arranging="true"])) { pointer-events: none; }
+.rb-board[data-narrow="true"]:not([data-overlay="true"]):has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) :is(.rb-panel > :not(.rb-panel-body), .rb-panel-body > :not(.rb-grid), .rb-grid > *) { pointer-events: auto; }
+/* An overlay opens where the tiles start — higher once they have scrolled up. */
+.rb-board[data-narrow="true"][data-overlay="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) > .rb-panel {
+  margin-top: calc(var(--rb-head-e) - var(--rb-head-c) - var(--rb-float) - var(--rb-s, 0px));
 }
 .rb-board[data-narrow="true"] .rb-scene {
   padding-bottom: calc(1rem + var(--rb-float) - var(--rb-overlap));
@@ -18506,6 +18526,10 @@
   top: -2.75rem;
   right: var(--rb-pad);
   z-index: 3;
+}
+.rb-board[data-narrow="true"]:not([data-overlay="true"]):has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) .rb-panel-head {
+  top: calc(var(--rb-head-e) - var(--rb-head-c) - 2.75rem);
+  transform: translateY(calc(var(--rb-s, 0px) * -1));
 }
 .rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-panel-head > :not(.rb-arrange-toggle) { display: none; }
 .rb-board[data-narrow="true"]:not([data-overlay="true"]) .rb-panel-head > .rb-arrange-toggle:not([data-on="true"]) {
@@ -18570,6 +18594,8 @@
    the date ends level with Arrange's foot, the overlap less 0.55rem above it. */
 .rb-board[data-narrow="true"] .rb-scene:not([data-weather="true"]):has(> .rb-scene-photo) > .rb-scene-head { flex: 1 1 auto; align-content: flex-start; }
 .rb-board[data-narrow="true"] .rb-scene:not([data-weather="true"]):has(> .rb-scene-photo) > .rb-scene-head > :is(.rb-scene-clock, .rb-scene-titles) {
+  /* Up with the tiles, to the strip. */
+  transform: translateY(calc(var(--rb-s, 0px) * -1));
   position: absolute;
   left: 0;
   right: 3.2rem;
@@ -18604,8 +18630,10 @@
   gap: 0.1rem;
   width: 100%;
   min-width: 0;
-  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 1.35), 1);
-  transform: translateY(calc(var(--rb-c, 0) * -1.6rem)) scale(calc(1 - var(--rb-c, 0) * 0.12));
+  /* Up ahead of the tiles and gone before they reach it, so it never
+     shows through them. */
+  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 2.4), 1);
+  transform: translateY(calc(var(--rb-s, 0px) * -0.3)) scale(calc(1 - var(--rb-c, 0) * 0.15));
   transform-origin: 50% 0;
 }
 .rb-wxh-label {
@@ -18645,7 +18673,7 @@
   align-items: center;
   gap: 0.05rem;
   min-width: 0;
-  opacity: clamp(0, calc((var(--rb-c, 0) - 0.4) * 1.75), 1);
+  opacity: clamp(0, calc((var(--rb-c, 0) - 0.42) * 2), 1);
   transform: translateY(calc((1 - var(--rb-c, 0)) * 0.6rem));
   pointer-events: none;
 }
@@ -18656,41 +18684,24 @@
 
 /* ---------- a phone: the header gives way as the tiles scroll ----------
  *
- * index.tsx sets --rb-shrink (pixels given up) and --rb-c (0 to 1). The row
- * loses it (the rows rule above), the grid gains it at its top so the tiles
- * follow the finger, and what sits at the top fades. The probe tells the
- * script how short the header may get: enough for the name and the date
- * over the tiles, and the status bar's strip. */
+ * The tiles scroll up over the picture (above); index.tsx sets --rb-s, the
+ * pixels scrolled up to the strip, and --rb-c, 0 to 1 over a longer way,
+ * for what fades. The probe is the strip's height, for the script. */
 .rb-head-probe { position: absolute; top: 0; left: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; }
-.rb-board[data-narrow="true"] .rb-head-probe { height: calc(5.2rem + var(--rb-float) + var(--rb-bleed-top, 0px)); }
+.rb-board[data-narrow="true"] .rb-head-probe { height: var(--rb-head-c); }
 .rb-board[data-narrow="true"] .rb-grid {
-  padding-top: var(--rb-shrink, 0px);
-  /* The script moves the tiles itself; the browser's own anchoring would
-     move them a second time. */
   overflow-anchor: none;
-  /* Tiles passing up under the header fade rather than being cut off: a
-     full fade as soon as the tiles start to move, none at rest. */
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 calc(min(var(--rb-c, 0) * 10, 1) * 2rem));
-  mask-image: linear-gradient(180deg, transparent 0, #000 calc(min(var(--rb-c, 0) * 10, 1) * 2rem));
+  /* Tiles passing up under the strip fade rather than being cut off: a
+     full fade as soon as they start to move, none at rest. */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 calc(min(var(--rb-c, 0) * 12, 1) * 2rem));
+  mask-image: linear-gradient(180deg, transparent 0, #000 calc(min(var(--rb-c, 0) * 12, 1) * 2rem));
 }
-/* The photo and the sky keep their full height and are cropped: the photo
-   half from each end, the sky from its foot (its sun and moon stay put). */
-.rb-board[data-narrow="true"] .rb-scene > .rb-scene-photo {
-  top: calc(var(--rb-shrink, 0px) * -0.5);
-  bottom: calc(var(--rb-shrink, 0px) * -0.5);
-}
-.rb-board[data-narrow="true"] .rb-scene > .rb-sky { bottom: calc(var(--rb-shrink, 0px) * -1); }
-.rb-board[data-narrow="true"] .rb-scene > .rb-scene-photo {
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-shrink, 0px) * 0.5 - var(--rb-float) - 4rem), transparent calc(100% - var(--rb-shrink, 0px) * 0.5));
-  mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-shrink, 0px) * 0.5 - var(--rb-float) - 4rem), transparent calc(100% - var(--rb-shrink, 0px) * 0.5));
-}
-.rb-board[data-narrow="true"] .rb-scene > .rb-sky {
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-shrink, 0px) - var(--rb-float) - 4rem), transparent calc(100% - var(--rb-shrink, 0px)));
-  mask-image: linear-gradient(180deg, #000 calc(100% - var(--rb-shrink, 0px) - var(--rb-float) - 4rem), transparent calc(100% - var(--rb-shrink, 0px)));
-}
+/* The photo drifts up a little slower than the tiles; the sky stays, as a
+   sky does. */
+.rb-board[data-narrow="true"] .rb-scene > .rb-scene-photo { transform: translateY(calc(var(--rb-s, 0px) * -0.35)); }
 /* Who is home and the temperature go first, before the strip reaches them. */
 .rb-board[data-narrow="true"] .rb-scene-head > :is(.rb-personhead-wrap, .rb-scene-corner) {
-  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 1.7), 1);
+  opacity: clamp(0, calc(1 - var(--rb-c, 0) * 4), 1);
   transform: translateY(calc(var(--rb-c, 0) * -1rem));
 }
 .rb-board[data-narrow="true"][data-collapsed] .rb-scene-head > :is(.rb-personhead-wrap, .rb-scene-corner) { visibility: hidden; }

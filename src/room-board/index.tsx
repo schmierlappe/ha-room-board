@@ -1521,44 +1521,35 @@ function RoomBoard(props: { config: Config }) {
      observer has to follow it when it is replaced. */
   const [gridEl, setGridEl] = createSignal<HTMLDivElement>();
 
-  /* On a phone the header gives way as the tiles scroll, as a weather app's
-     does: it loses what has been scrolled, down to a strip (--rb-head-c),
-     and the grid gains the same at its top, so the tiles move with the
-     finger rather than twice as fast. Only a header with a picture or a sky
-     does — one sized to its words has nothing to give. The picture and the
-     sky keep their size and are cropped (styles.css), so a photo does not
-     zoom and the sky's canvas is not redrawn at every step.
-     --rb-shrink is the pixels given up, --rb-c the same from 0 to 1 for
-     what fades; data-collapsed once it is more than half way. */
+  /* On a phone the tiles scroll up over the header, as a weather app's do,
+     until only a strip of it is left (styles.css). The scrolling is the
+     browser's own and nothing is laid out again; this only says how far it
+     has gone, for what moves and fades on the picture by transform and
+     opacity: --rb-s, the pixels scrolled up to the strip (the name and
+     Arrange ride up with the tiles, the photo drifts), and --rb-c, 0 to 1
+     over a longer way, so the fades are slow; data-collapsed past half. */
   let sceneEl: HTMLElement | undefined;
-  const SHRINK_RATE = 0.5;
+  const FADE_SPAN = 1.6;
   createEffect(() => {
     const grid = gridEl();
     const board = rootEl;
     current();
     if (!grid || !board || !narrow()) return;
-    let applied = 0;
+    let last = -1;
     let frame = 0;
     const apply = () => {
       frame = 0;
       const scene = sceneEl;
       const probe = scene?.querySelector<HTMLElement>(":scope > .rb-head-probe");
       const tall = !!scene?.querySelector(":scope > :is(.rb-scene-photo, .rb-sky)");
-      let next = 0;
-      let range = 0;
-      if (scene && probe && tall) {
-        /* The header's full height is what it is now plus what it gave up. */
-        range = Math.max(0, scene.offsetHeight + applied - probe.offsetHeight);
-        /* Half as fast as the scroll, so the header folds over twice its
-           own travel rather than snapping shut in a flick; the tiles still
-           move with the finger, since the grid gains exactly what is given. */
-        next = Math.min(Math.max(grid.scrollTop, 0) * SHRINK_RATE, range);
-      }
-      if (Math.abs(next - applied) < 0.5 && (next !== 0 || applied === 0)) return;
-      applied = next;
-      board.style.setProperty("--rb-shrink", `${next.toFixed(1)}px`);
-      board.style.setProperty("--rb-c", range ? (next / range).toFixed(3) : "0");
-      board.toggleAttribute("data-collapsed", range > 0 && next / range > 0.5);
+      const range = scene && probe && tall ? Math.max(0, scene.offsetHeight - probe.offsetHeight) : 0;
+      const top = range ? Math.max(grid.scrollTop, 0) : 0;
+      if (Math.abs(top - last) < 0.5) return;
+      last = top;
+      const fade = range ? Math.min(top / (range * FADE_SPAN), 1) : 0;
+      board.style.setProperty("--rb-s", `${Math.min(top, range).toFixed(1)}px`);
+      board.style.setProperty("--rb-c", fade.toFixed(3));
+      board.toggleAttribute("data-collapsed", fade > 0.55);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(apply);
@@ -1568,7 +1559,7 @@ function RoomBoard(props: { config: Config }) {
     onCleanup(() => {
       grid.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
-      board.style.removeProperty("--rb-shrink");
+      board.style.removeProperty("--rb-s");
       board.style.removeProperty("--rb-c");
       board.removeAttribute("data-collapsed");
     });
