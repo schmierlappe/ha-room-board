@@ -39,7 +39,7 @@ import {
   remoteProfilesField,
 } from "../media-player/remote-config";
 import { ActivityCard, ActivityPanel } from "./activity";
-import { ApplianceCard, AppliancePanel, LaundryButton, appliancesOf, canUnload, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
+import { ApplianceCard, AppliancePanel, LaundryButton, MachineGlyph, appliancesOf, canUnload, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
 import { RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
 import { z } from "zod";
@@ -1279,13 +1279,11 @@ function RoomBoard(props: { config: Config }) {
     [],
     { equals: (a, b) => a.length === b.length && a.every((m, i) => m === b[i]) },
   );
-  /* On the Home room the busy machines are cards on the board; in a room
-     that holds none of them, a pill beside Arrange. The room they are in
-     shows them as ever. */
-  const homeMachines = createMemo(() =>
-    isHomeRoom() ? busyMachines().filter((machine) => !machines().some((own) => own.key === machine.key)) : [],
-  );
-  const laundryPill = () => !isHomeRoom() && !machines().length && busyMachines().length > 0;
+  /* A busy machine elsewhere in the house: on a phone the bar's item (below),
+     on a tablet a pill beside Arrange in any room that holds none of them —
+     Home too, where it used to be a card, which was a second copy of what
+     the bar already says. The room they are in shows them as ever. */
+  const laundryPill = () => !machines().length && busyMachines().length > 0;
   /* On a phone the bar shows the busy machine in every room: the one still
      running first, else the one waiting to be emptied. */
   const laundryNav = () => busyMachines().find(isRunning) ?? busyMachines()[0];
@@ -1929,6 +1927,8 @@ function RoomBoard(props: { config: Config }) {
     count?: number;
     ring?: number;
     room?: boolean;
+    /** Drawn in place of the icon (the running washer). */
+    art?: JSX.Element;
     onClick: () => void;
   }) => (
     <button
@@ -1947,7 +1947,9 @@ function RoomBoard(props: { config: Config }) {
         data-ring={item.ring !== undefined}
         style={item.ring !== undefined ? { "--rb-ring": `${item.ring}%` } : undefined}
       >
-        <Icon icon={item.icon} width="22" />
+        <Show when={item.art} fallback={<Icon icon={item.icon} width="22" />}>
+          {item.art}
+        </Show>
         <Show when={item.badge}>
           <i class="rb-tab-badge" data-kind={item.badge} />
         </Show>
@@ -2052,6 +2054,7 @@ function RoomBoard(props: { config: Config }) {
               ring={isRunning(machine()) ? (progressOf(machine()) ?? 0) : 100}
               badge={isRunning(machine()) ? undefined : "done"}
               count={busyMachines().length > 1 ? busyMachines().length : undefined}
+              art={<MachineGlyph kind={kindOf(machine()) === "dryer" ? "dryer" : "washer"} running={isRunning(machine())} />}
               onClick={() => openPanel("appliance")}
             />
           )}
@@ -2452,7 +2455,6 @@ function RoomBoard(props: { config: Config }) {
                   teams().length ||
                   covers().length ||
                   machines().length ||
-                  homeMachines().length ||
                   vacuums().length ||
                   climates().length ||
                   hasNetwork() ||
@@ -2542,7 +2544,7 @@ function RoomBoard(props: { config: Config }) {
                     <Guard name="Lights"><LightCard lights={lights()} onOpen={() => openPanel("lights")} /></Guard>
                   </Show>
 
-                  <Keyed each={[...machines(), ...homeMachines()]} by={(machine) => machine.key}>
+                  <Keyed each={machines()} by={(machine) => machine.key}>
                     {(machine) => (
                       <Guard name="Appliance"><ApplianceCard machine={machine} onOpen={() => openPanel("appliance")} /></Guard>
                     )}

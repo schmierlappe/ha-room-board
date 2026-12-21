@@ -801,3 +801,44 @@ export function AppliancePanel(props: { machines: Appliance[] }) {
     </div>
   );
 }
+
+/**
+ * The washer or the dryer in the phone's bar, drawn rather than an icon, so
+ * that it can run: the drum turns while the machine does — the washer's
+ * rocking one way and back as a wash does, with water sloshing in it, the
+ * dryer's tumbling round — and stands still once it is done.
+ */
+export function MachineGlyph(props: { kind: "washer" | "dryer"; running: boolean }) {
+  return (
+    <svg
+      class="rb-mglyph"
+      data-kind={props.kind}
+      data-running={props.running}
+      viewBox="0 0 24 24"
+      width="26"
+      height="26"
+      aria-hidden="true"
+    >
+      <rect x="4" y="2.6" width="16" height="18.8" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.7" />
+      <path d="M4.9 7.1h14.2" stroke="currentColor" stroke-width="1.3" />
+      <circle cx="7.3" cy="4.85" r="0.85" fill="currentColor" />
+      <circle cx="9.9" cy="4.85" r="0.85" fill="currentColor" />
+      <circle cx="12" cy="14.2" r="4.9" fill="none" stroke="currentColor" stroke-width="1.6" />
+      <Show when={props.kind === "washer"}>
+        {/* The water in the drum's lower half, its surface a gentle wave. */}
+        <path
+          class="rb-mglyph-water"
+          d="M8.3 14.4c1.2-.8 2.5-.8 3.7 0s2.5.8 3.7 0a3.7 3.7 0 0 1-7.4 0z"
+          fill="#5fb4ff"
+          opacity="0.85"
+        />
+      </Show>
+      {/* The washing: two things going round in the drum. */}
+      <g class="rb-mglyph-drum">
+        <circle cx="12" cy="11.3" r="1.45" fill="currentColor" />
+        <circle cx="14.6" cy="15.6" r="1.1" fill="currentColor" opacity="0.85" />
+        <circle cx="9.5" cy="15.8" r="0.8" fill="currentColor" opacity="0.6" />
+      </g>
+    </svg>
+  );
+}

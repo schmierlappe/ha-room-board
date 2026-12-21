@@ -18436,9 +18436,28 @@
   transition: background 1s linear;
 }
 .rb-tab-icon[data-ring="true"] > svg { width: 17px; height: 17px; }
+/* The washer drawn inside its ring a size up, so the turning drum reads. */
+.rb-tab-icon[data-ring="true"] > svg.rb-mglyph { width: 23px; height: 23px; }
 .rb-tab-icon[data-ring="true"]:has(> .rb-tab-badge[data-kind="done"])::before { background: #22c55e; }
 .rb-tab-icon[data-ring="true"]:has(> .rb-tab-badge[data-kind="done"]) { color: #22c55e; }
 .rb-tab-badge[data-kind="done"] { background: #22c55e; }
+
+/* The running washer or dryer in the bar: its drum turns (appliance.tsx). The
+   washer's rocks a turn and a half each way, easing at the ends as a wash
+   does, and its water sloshes; the dryer's tumbles steadily one way. Still
+   once done, and in Lite or with reduced motion. */
+.rb-mglyph { display: block; overflow: visible; }
+.rb-mglyph :is(.rb-mglyph-drum, .rb-mglyph-water) { transform-box: view-box; transform-origin: 12px 14.2px; }
+.rb-mglyph[data-running="true"][data-kind="washer"] .rb-mglyph-drum { animation: rb-mglyph-wash 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+.rb-mglyph[data-running="true"][data-kind="washer"] .rb-mglyph-water { animation: rb-mglyph-slosh 1.3s ease-in-out infinite alternate; }
+.rb-mglyph[data-running="true"][data-kind="dryer"] .rb-mglyph-drum { animation: rb-mglyph-tumble 1.9s linear infinite; }
+@keyframes rb-mglyph-wash { from { transform: rotate(-270deg); } to { transform: rotate(270deg); } }
+@keyframes rb-mglyph-slosh { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+@keyframes rb-mglyph-tumble { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .rb-mglyph :is(.rb-mglyph-drum, .rb-mglyph-water) { animation: none !important; }
+}
+:host([data-lite]) .rb-mglyph :is(.rb-mglyph-drum, .rb-mglyph-water) { animation: none !important; }
 
 /* ---------- a phone: the cards over the picture ----------
  *
