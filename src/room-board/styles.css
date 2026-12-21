@@ -15714,11 +15714,34 @@
 .rb-cov2-tilt-head > b { margin-left: auto; color: var(--rb-ink); font-variant-numeric: tabular-nums; }
 .rb-cov2-tilt-ends { display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--rb-dim); }
 
-/* On a phone: the window first, the rest under it. */
-.rb-board[data-narrow="true"] .rb-cov2-main { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; padding: 0; }
-.rb-board[data-narrow="true"] .rb-cw { width: min(100%, 15rem); max-height: 42vh; }
-.rb-board[data-narrow="true"] .rb-cov2-titles { align-items: center; text-align: center; }
-.rb-board[data-narrow="true"] .rb-cov2-titles > h2 { font-size: 1.3rem; }
+/* On a phone the sheet starts under the picture, so the stacked layout ran
+   off its foot. The window goes at the left and what it is, with the keys,
+   beside it; the positions and the slats run the full width under both. */
+.rb-board[data-narrow="true"] .rb-cov2 { gap: 0.85rem; }
+/* Neither the covers nor the window give way to a short sheet: it scrolls. */
+.rb-board[data-narrow="true"] .rb-cov2-strip { flex: none; }
+.rb-board[data-narrow="true"] .rb-cov2-main {
+  /* Narrower on a short screen (an SE), so it all still fits. */
+  grid-template-columns: minmax(0, min(11rem, 22svh)) minmax(0, 1fr);
+  flex: none;
+  grid-template-areas: "win titles" "win keys" "presets presets" "tilt tilt";
+  grid-template-rows: 1fr auto auto auto;
+  align-items: stretch;
+  gap: 0.85rem 1rem;
+  padding: 0;
+}
+.rb-board[data-narrow="true"] .rb-cov2-side { display: contents; }
+.rb-board[data-narrow="true"] .rb-cw { grid-area: win; width: 100%; max-height: none; align-self: start; }
+.rb-board[data-narrow="true"] .rb-cov2-titles { grid-area: titles; justify-content: center; }
+.rb-board[data-narrow="true"] .rb-cov2-titles > h2 { font-size: 1.2rem; }
+.rb-board[data-narrow="true"] .rb-cov2-state { font-size: 0.8rem; }
+.rb-board[data-narrow="true"] .rb-cov2-keys { grid-area: keys; gap: 0.45rem; }
+.rb-board[data-narrow="true"] .rb-cov2-keys > button { gap: 0.2rem; padding: 0.6rem 0.25rem; border-radius: 0.95rem; font-size: 0.7rem; }
+.rb-board[data-narrow="true"] .rb-cov2-presets { grid-area: presets; }
+.rb-board[data-narrow="true"] .rb-cov2-tilt { grid-area: tilt; }
+.rb-board[data-narrow="true"] .rb-cw-figure { padding: 0.3rem 0.6rem; }
+.rb-board[data-narrow="true"] .rb-cw-figure > b { font-size: 1.15rem; }
+.rb-board[data-narrow="true"] .rb-cw-figure > i { font-size: 0.65rem; }
 .rb-board[data-narrow="true"] .rb-cov2-chip { min-width: 9.5rem; }
 /* The cards' small pictures stay in their cards: the drawing is placed for
    the cover card, absolutely, and would otherwise go to the sheet's corner. */
