@@ -40,7 +40,7 @@
   /* The photo is a fixed thing at any size, but "fixed" on a phone-sized card
      and on a wall display are not the same measure — so it takes a share of
      the width rather than a number of rem. */
-  grid-template-columns: minmax(14rem, clamp(16rem, 22cqw, 26rem)) 1fr;
+  grid-template-columns: minmax(16rem, clamp(18rem, 30cqw, 34rem)) 1fr;
   /* No padding and no gap on the board itself: the photo runs to the widget's
      own edges, and the spacing on the right comes from that panel's padding —
      so the gap between the two halves is the same measure as the margin round
@@ -18717,3 +18717,73 @@
 .rb-board[data-narrow="true"] .rb-vacm-batt > b { font-size: clamp(2.2rem, calc(1.1rem + 3cqh), 3rem); }
 .rb-board[data-narrow="true"] .rb-vacm-side { gap: clamp(0.6rem, 2.5cqh, 1.4rem); }
 .rb-board[data-narrow="true"] .rb-vacm-hero .rb-fan { grid-template-rows: auto clamp(7rem, calc(100cqh - 24rem), 12rem) auto; }
+
+/* ---------- a tablet: the weather as part of the sky ----------
+ *
+ * The figures on one line, and the hours and the days in frosted glass over
+ * the sky — the sky shows through, softened, so the panels read as part of
+ * it rather than as boxes laid on top. Each with a small heading, the days
+ * as rows parted by hairlines, every day's low and high a bar against the
+ * whole week. */
+.rb-scene-wx[data-part="all"] { gap: 0.7rem; }
+.rb-scene-wx[data-part="all"] .rb-scene-wx-facts { flex-wrap: nowrap; overflow: hidden; }
+.rb-scene-wx[data-part="all"] :is(.rb-scene-wx-hours, .rb-scene-wx-days) {
+  display: block;
+  padding: 0.6rem 0.8rem 0.65rem;
+  border-radius: 1.15rem;
+  text-shadow: none;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 14px 34px -22px rgb(0 0 0 / 0.55);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+.rb-scene-wx[data-part="all"] .rb-scene-wx-hours .rb-wx-col {
+  padding: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  /* The panel is the glass; a second blur inside it showed as a lighter box. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.rb-scene-wx[data-part="all"] .rb-scene-wx-hours .rb-wx-col::before { display: none; }
+.rb-scene-wx[data-part="all"] .rb-scene-wx-hours .rb-wx-col-head,
+.rb-scene-wx-mod-head {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0 0.45rem;
+  margin-bottom: 0.35rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+  font-size: 0.62rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.7);
+}
+.rb-scene-wx[data-part="all"] .rb-scene-wx-hours .rb-wx-tick[data-first="true"] { background: rgb(255 255 255 / 0.12); }
+.rb-scene-wx-day {
+  display: grid;
+  grid-template-columns: 2.9rem 1.4rem 2.1rem 1.8rem minmax(1.5rem, 1fr) 1.8rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.rb-scene-wx-day + .rb-scene-wx-day { border-top: 1px solid rgb(255 255 255 / 0.1); }
+.rb-scene-wx-day > b { font-weight: 640; }
+.rb-scene-wx-day-sky { display: grid; place-items: center; }
+.rb-scene-wx-day-wet { font-size: 0.66rem; font-weight: 650; color: #9fd0ff; }
+.rb-scene-wx-day-low { text-align: right; color: rgb(255 255 255 / 0.6); }
+.rb-scene-wx-day-high { text-align: right; font-weight: 650; }
+.rb-scene-wx-day-track {
+  position: relative;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.22);
+}
+.rb-scene-wx-day-track > i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+/* Today's chance of rain is in the days' first row, so its chip goes when
+   the days are shown — four chips did not fit a smaller tablet's column. */
+.rb-scene-wx[data-part="all"]:has(.rb-scene-wx-days) .rb-scene-wx-facts > span[title="Chance of rain today"] { display: none; }

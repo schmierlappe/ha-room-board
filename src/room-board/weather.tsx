@@ -158,6 +158,8 @@ export function SceneWeather(props: {
      Met.no entry is the place ("Kraichtal-Gochsheim"), without a provider's
      "Forecast" in front of it. */
   const place = () => (entity()?.friendlyName ?? "").replace(/^forecast\s+/i, "").trim();
+  /* The tablet's days: today and the four after it. */
+  const week = () => daily().slice(0, 5);
   /* From the hour we are in: a provider's list can start an hour back. */
   const hours = () => {
     const from = Date.now() - 60 * 60_000;
@@ -273,6 +275,46 @@ export function SceneWeather(props: {
             entries={hours()}
             name={(entry, index) => (index === 0 ? "Now" : hourLabel(entry))}
           />
+        </span>
+      </Show>
+
+      {/* The days ahead on a tablet, in the same glass as the hours: each day
+          its sky, its chance of rain, and its low and high as a bar against
+          the whole week, so the rows read together as the week's shape. */}
+      <Show when={props.part === "all" && week().length > 1}>
+        <span class="rb-scene-wx-days">
+          <span class="rb-scene-wx-mod-head">
+            <Icon icon="mdi:calendar-month-outline" width="12" />
+            {week().length}-day forecast
+          </span>
+          <For each={week()}>
+            {(day, index) => {
+              const range = () => span(week());
+              const total = () => range().max - range().min || 1;
+              const high = () => day.temperature ?? range().max;
+              const low = () => day.templow ?? high();
+              return (
+                <span class="rb-scene-wx-day">
+                  <b>{index() === 0 ? "Today" : dayLabel(day)}</b>
+                  <span class="rb-scene-wx-day-sky">
+                    <WeatherScene scene={sceneFor(day.condition)} size="1.05rem" />
+                  </span>
+                  <span class="rb-scene-wx-day-wet">{rainOdds(day) ? `${rainOdds(day)}%` : ""}</span>
+                  <span class="rb-scene-wx-day-low">{temp(day.templow)}</span>
+                  <span class="rb-scene-wx-day-track">
+                    <i
+                      style={{
+                        left: `${((low() - range().min) / total()) * 100}%`,
+                        right: `${100 - ((high() - range().min) / total()) * 100}%`,
+                        background: `linear-gradient(90deg, ${shade(low())}, ${shade(high())})`,
+                      }}
+                    />
+                  </span>
+                  <span class="rb-scene-wx-day-high">{temp(day.temperature)}</span>
+                </span>
+              );
+            }}
+          </For>
         </span>
       </Show>
     </button>
