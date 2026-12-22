@@ -14181,7 +14181,9 @@
 
 /* The sky's colour, by condition and hour. */
 .rb-sky[data-scene="partly"], .rb-sky[data-scene="wind"] { --sky-top: #4b88c9; --sky-bottom: #9cc2e6; }
-.rb-sky[data-scene="cloud"] { --sky-top: #63748c; --sky-bottom: #9fadbf; }
+/* A cloudy day: the blue it is seen against, the deck itself drawn over it
+   on the canvas (sky-canvas.ts). */
+.rb-sky[data-scene="cloud"] { --sky-top: #5d6f96; --sky-bottom: #5876aa; }
 .rb-sky[data-scene="rain"] { --sky-top: #46566d; --sky-bottom: #75859a; }
 .rb-sky[data-scene="storm"] { --sky-top: #272b42; --sky-bottom: #4d5170; }
 .rb-sky[data-scene="snow"] { --sky-top: #7a8ca4; --sky-bottom: #c0ccda; }
@@ -14224,6 +14226,9 @@
 @keyframes rb-sky-spin { to { transform: rotate(360deg); } }
 
 /* Stars, at night when the sky is clear enough to see them. */
+/* Clouds are the canvas's too now (a drifting deck of noise sheets): the
+   CSS puffs and deck stay only for fog, whose bands are their own. */
+.rb-sky:not([data-scene="fog"]) > :is(.rb-sky-cloud, .rb-sky-deck) { display: none !important; }
 /* Rain, snow, lightning, the stars, gusts and the sun's glare are drawn
    on a canvas over the clouds (sky-canvas.ts): in their hundreds, each at
    its own depth, which sheets of repeating gradients could not do. */

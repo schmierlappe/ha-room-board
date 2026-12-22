@@ -50,6 +50,83 @@ function sprite(size: number, stops: Array<[number, string]>): HTMLCanvasElement
   return c;
 }
 
+/** A seeded random, so a cloud sheet comes out the same every time. */
+function seeded(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A sheet of cloud that tiles: fractal value noise on a wrapping lattice,
+ * thresholded into soft-edged white with alpha. Drawn once; the sky drifts
+ * it as a repeating pattern, so no frame pays for the noise.
+ *
+ * `cover` is where the noise turns to cloud (lower, more cloud), `soft` how
+ * gradually; `base` the coarsest lattice (fewer, bigger masses when small).
+ */
+function cloudSheet(size: number, seed: number, base: number, octaves: number, cover: number, soft: number): HTMLCanvasElement {
+  const rnd = seeded(seed);
+  const field = new Float32Array(size * size);
+  let amp = 1;
+  let total = 0;
+  for (let o = 0; o < octaves; o++) {
+    const period = base << o;
+    const lattice = Float32Array.from({ length: period * period }, () => rnd());
+    const cell = size / period;
+    for (let y = 0; y < size; y++) {
+      const fy = y / cell;
+      const y0 = Math.floor(fy);
+      const ty = fy - y0;
+      const sy = ty * ty * (3 - 2 * ty);
+      const r0 = (y0 % period) * period;
+      const r1 = ((y0 + 1) % period) * period;
+      for (let x = 0; x < size; x++) {
+        const fx = x / cell;
+        const x0 = Math.floor(fx);
+        const tx = fx - x0;
+        const sx = tx * tx * (3 - 2 * tx);
+        const c0 = x0 % period;
+        const c1 = (x0 + 1) % period;
+        const top = lattice[r0 + c0]! + (lattice[r0 + c1]! - lattice[r0 + c0]!) * sx;
+        const bottom = lattice[r1 + c0]! + (lattice[r1 + c1]! - lattice[r1 + c0]!) * sx;
+        field[y * size + x]! += (top + (bottom - top) * sy) * amp;
+      }
+    }
+    total += amp;
+    amp *= 0.5;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d")!;
+  const image = g.createImageData(size, size);
+  for (let i = 0; i < field.length; i++) {
+    const t = clamp((field[i]! / total - cover + soft) / (2 * soft), 0, 1);
+    image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = 255;
+    image.data[i * 4 + 3] = Math.round(t * t * (3 - 2 * t) * 255);
+  }
+  g.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/* How each weather's cloud looks: where the noise turns to cloud (lower is
+   more of it), how fast it drifts, and its colour at the top and the foot
+   by day and by night. The deck is densest at the top and thins towards
+   the foot, as an overcast sky seen from the ground does. */
+type CloudLook = { cover: number; drift: number; day: [string, string]; night: [string, string] };
+const CLOUD_LOOK: Partial<Record<Scene, CloudLook>> = {
+  cloud: { cover: 0.52, drift: 1, day: ["250 246 252", "226 224 240"], night: ["104 112 140", "62 70 94"] },
+  partly: { cover: 0.57, drift: 1, day: ["250 250 255", "226 230 242"], night: ["98 106 134", "60 66 90"] },
+  wind: { cover: 0.58, drift: 3.2, day: ["250 250 255", "226 230 242"], night: ["98 106 134", "60 66 90"] },
+  rain: { cover: 0.43, drift: 1.4, day: ["186 192 204", "140 148 164"], night: ["78 86 104", "46 52 68"] },
+  storm: { cover: 0.41, drift: 1.8, day: ["132 136 156", "88 92 114"], night: ["66 70 92", "36 38 56"] },
+  snow: { cover: 0.45, drift: 0.7, day: ["242 245 250", "210 216 228"], night: ["122 130 152", "80 88 110"] },
+};
+
 /** A bolt by midpoint displacement, with a branch or two off it. */
 function makeBolt(w: number, h: number): Bolt["paths"] {
   const jag = (x0: number, y0: number, x1: number, y1: number, spread: number, depth: number): Array<[number, number]> => {
@@ -104,6 +181,72 @@ export function startSky(canvas: HTMLCanvasElement, read: () => SkyState): Sky {
 
   const flakeSprite = sprite(32, [[0, "rgb(255 255 255 / 1)"], [0.35, "rgb(255 255 255 / 0.85)"], [1, "rgb(255 255 255 / 0)"]]);
   const starSprite = sprite(16, [[0, "rgb(255 255 255 / 1)"], [0.25, "rgb(235 240 255 / 0.8)"], [1, "rgb(235 240 255 / 0)"]]);
+
+  /* The cloud deck: three sheets of different grain drifting at their own
+     pace over each other — a broad body, a finer one through it, and long
+     wisps stretched across — so the sky seems to change as well as move.
+     Drawn on a layer of its own, then coloured and thinned towards the foot
+     in one step (source-in), and laid over the sky. */
+  const SHEET = 384;
+  const sheets = new Map<number, HTMLCanvasElement[]>();
+  const sheetsFor = (cover: number) => {
+    let found = sheets.get(cover);
+    if (!found) {
+      found = [
+        cloudSheet(SHEET, 11, 3, 6, cover, 0.075),
+        cloudSheet(SHEET, 29, 6, 5, cover + 0.03, 0.06),
+        cloudSheet(SHEET, 47, 4, 6, cover + 0.05, 0.09),
+      ];
+      sheets.set(cover, found);
+    }
+    return found;
+  };
+  const layer = document.createElement("canvas");
+  const lc = layer.getContext("2d")!;
+  /* Each sheet: its scale (screen widths a tile spans), how much wider than
+     tall (wisps), its drift in px/s, and how much of it shows. */
+  const DECK: Array<{ span: number; stretch: number; speed: number; alpha: number }> = [
+    { span: 1.8, stretch: 1.3, speed: 5, alpha: 0.95 },
+    { span: 1.05, stretch: 1.15, speed: 9, alpha: 0.6 },
+    { span: 1.4, stretch: 2.6, speed: 14, alpha: 0.45 },
+  ];
+  function drawClouds(s: SkyState) {
+    const look = CLOUD_LOOK[s.scene];
+    if (!look || !w || !h) return;
+    if (layer.width !== canvas.width || layer.height !== canvas.height) {
+      layer.width = canvas.width;
+      layer.height = canvas.height;
+    }
+    lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lc.globalCompositeOperation = "source-over";
+    lc.globalAlpha = 1;
+    lc.clearRect(0, 0, w, h);
+    const tiles = sheetsFor(look.cover);
+    const breeze = look.drift * (0.7 + clamp((s.wind ?? 10) / 40, 0, 1.2));
+    DECK.forEach((sheet, i) => {
+      const pattern = lc.createPattern(tiles[i]!, "repeat");
+      if (!pattern) return;
+      const k = (w * sheet.span) / SHEET;
+      const tileW = SHEET * k * sheet.stretch;
+      const x = -((time * sheet.speed * breeze) % tileW);
+      pattern.setTransform(new DOMMatrix().translateSelf(x, -i * 37).scaleSelf(k * sheet.stretch, k));
+      lc.globalAlpha = sheet.alpha;
+      lc.fillStyle = pattern;
+      lc.fillRect(0, 0, w, h);
+    });
+    const [top, foot] = s.night ? look.night : look.day;
+    const tint = lc.createLinearGradient(0, 0, 0, h);
+    tint.addColorStop(0, `rgb(${top} / 1)`);
+    tint.addColorStop(0.55, `rgb(${foot} / 0.95)`);
+    tint.addColorStop(1, `rgb(${foot} / 0.75)`);
+    lc.globalAlpha = 1;
+    lc.globalCompositeOperation = "source-in";
+    lc.fillStyle = tint;
+    lc.fillRect(0, 0, w, h);
+    lc.globalCompositeOperation = "source-over";
+    ctx!.globalAlpha = 1;
+    ctx!.drawImage(layer, 0, 0, w, h);
+  }
 
   const area = () => (w * h) / 10000;
   const rainy = (s: SkyState) => s.scene === "rain" || s.scene === "storm";
@@ -277,6 +420,9 @@ export function startSky(canvas: HTMLCanvasElement, read: () => SkyState): Sky {
       ctx!.stroke();
     }
 
+    /* The cloud deck, over the stars and under the glare and the weather. */
+    drawClouds(s);
+
     /* The sun's glare: a few soft rings along the line from it through the
        middle, breathing slowly — the camera's flare, not the sun itself. */
     if (!s.night && (s.scene === "sun" || s.scene === "partly")) {
@@ -387,7 +533,8 @@ export function startSky(canvas: HTMLCanvasElement, read: () => SkyState): Sky {
   let raf = 0;
   let last = 0;
   let visible = true;
-  const moving = (s: SkyState) => rainy(s) || s.scene === "snow" || s.scene === "wind" || stars.length > 0 || (!s.night && (s.scene === "sun" || s.scene === "partly"));
+  const moving = (s: SkyState) =>
+    rainy(s) || s.scene === "snow" || s.scene === "wind" || !!CLOUD_LOOK[s.scene] || stars.length > 0 || (!s.night && (s.scene === "sun" || s.scene === "partly"));
 
   function frame(now: number) {
     raf = 0;
