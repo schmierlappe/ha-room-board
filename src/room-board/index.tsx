@@ -1532,7 +1532,9 @@ function RoomBoard(props: { config: Config }) {
     const grid = gridEl();
     const board = rootEl;
     current();
-    if (!grid || !board || !narrow()) return;
+    /* Arranging: the tiles start under the header as they always did, and
+       nothing on it moves. */
+    if (!grid || !board || !narrow() || arranging()) return;
     let last = -1;
     let frame = 0;
     const apply = () => {

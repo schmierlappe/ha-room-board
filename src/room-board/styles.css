@@ -18407,21 +18407,22 @@
   --rb-head-c: calc(5.2rem + var(--rb-float) + var(--rb-bleed-top, 0px));
   grid-template-rows: var(--rb-head-e) 1fr;
 }
-/* A header with a picture or a sky: its row is only the strip, and the
-   scene is drawn at its full height under the tiles, which start below it
-   by the grid's padding. Scrolling is then the browser's own — nothing is
+/* A header with a picture or a sky (and not while arranging, when the tiles
+   and the list of those taken off the board start under it as they always
+   did): its row is only the strip, and the scene is drawn at its full
+   height under the tiles, which start below it by the grid's padding. Scrolling is then the browser's own — nothing is
    laid out again as the tiles move; what changes on the picture changes by
    transform and opacity only (--rb-s, --rb-c; index.tsx), so it stays
    smooth under a flick. */
-.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) { grid-template-rows: var(--rb-head-c) 1fr; }
-.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) > .rb-scene { align-self: start; height: var(--rb-head-e); }
-.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) .rb-grid { padding-top: calc(var(--rb-head-e) - var(--rb-head-c)); }
+.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)):not(:has(.rb-grid[data-arranging="true"])) { grid-template-rows: var(--rb-head-c) 1fr; }
+.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)):not(:has(.rb-grid[data-arranging="true"])) > .rb-scene { align-self: start; height: var(--rb-head-e); }
+.rb-board[data-narrow="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)):not(:has(.rb-grid[data-arranging="true"])) .rb-grid { padding-top: calc(var(--rb-head-e) - var(--rb-head-c)); }
 /* The tiles' empty top still takes touches, so a swipe on the picture
    scrolls the tiles as a swipe on a tile does (turning them off there
    stopped iOS scrolling the grid at all); a tap on it is handed on to what
    is under it — the weather, who is home, the name (index.tsx). */
 /* An overlay opens where the tiles start — higher once they have scrolled up. */
-.rb-board[data-narrow="true"][data-overlay="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) > .rb-panel {
+.rb-board[data-narrow="true"][data-overlay="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)):not(:has(.rb-grid[data-arranging="true"])) > .rb-panel {
   margin-top: calc(var(--rb-head-e) - var(--rb-head-c) - var(--rb-float) - var(--rb-s, 0px));
 }
 .rb-board[data-narrow="true"] .rb-scene {
@@ -18459,7 +18460,7 @@
   right: var(--rb-pad);
   z-index: 3;
 }
-.rb-board[data-narrow="true"]:not([data-overlay="true"]):has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)) .rb-panel-head {
+.rb-board[data-narrow="true"]:not([data-overlay="true"]):has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)):not(:has(.rb-grid[data-arranging="true"])) .rb-panel-head {
   top: calc(var(--rb-head-e) - var(--rb-head-c) - 2.75rem);
   transform: translateY(calc(var(--rb-s, 0px) * -1));
 }
