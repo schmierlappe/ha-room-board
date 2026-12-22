@@ -18884,3 +18884,59 @@
 .rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big { align-items: flex-start; transform-origin: 0 0; }
 .rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-temp { padding-left: 0; margin: 0.1rem 0 0.15rem -0.05em; }
 .rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts { justify-content: flex-start; }
+
+/* A tablet's weather, cleaner: the temperature first and large, the
+   condition under it with today's high and low on a line of their own, the
+   place as a small label, and the figures as a quiet row of icon and value
+   rather than pills. */
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big { gap: 0; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-temp {
+  order: -2;
+  margin: -0.2rem 0 0 -0.06em;
+  font-size: clamp(5.5rem, 9cqw, 7.5rem);
+  font-weight: 200;
+  line-height: 0.95;
+}
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-cond {
+  order: -1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  margin-top: 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 560;
+}
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-hilo { font-size: 1rem; font-weight: 520; opacity: 0.75; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-place {
+  margin-top: 0.9rem;
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts {
+  gap: 0.35rem 1.1rem;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgb(255 255 255 / 0.18);
+}
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts > span {
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  font-size: 0.9rem;
+  font-weight: 560;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts > span > svg { opacity: 0.7; }
+/* A smaller tablet: the four figures two by two rather than three and one. */
+@container (max-width: 68rem) {
+  .rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.55rem 1.6rem;
+  }
+}
