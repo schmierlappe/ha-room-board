@@ -18724,75 +18724,6 @@
 .rb-board[data-narrow="true"] .rb-vacm-side { gap: clamp(0.6rem, 2.5cqh, 1.4rem); }
 .rb-board[data-narrow="true"] .rb-vacm-hero .rb-fan { grid-template-rows: auto clamp(7rem, calc(100cqh - 24rem), 12rem) auto; }
 
-/* ---------- a tablet: the weather as part of the sky ----------
- *
- * The figures on one line, and the hours and the days in frosted glass over
- * the sky — the sky shows through, softened, so the panels read as part of
- * it rather than as boxes laid on top. Each with a small heading, the days
- * as rows parted by hairlines, every day's low and high a bar against the
- * whole week. */
-.rb-scene-wx[data-part="all"] { gap: 0.7rem; }
-.rb-scene-wx[data-part="all"] .rb-scene-wx-facts { flex-wrap: nowrap; overflow: hidden; }
-.rb-scene-wx[data-part="all"] :is(.rb-scene-wx-hours, .rb-scene-wx-days) {
-  display: block;
-  padding: 0.6rem 0.8rem 0.65rem;
-  border-radius: 1.15rem;
-  text-shadow: none;
-  background: rgb(255 255 255 / 0.1);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 14px 34px -22px rgb(0 0 0 / 0.55);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
-  backdrop-filter: blur(18px) saturate(1.25);
-}
-.rb-scene-wx[data-part="all"] .rb-scene-wx-hours .rb-wx-col {
-  padding: 0;
-  overflow: visible;
-  background: none;
-  box-shadow: none;
-  /* The panel is the glass; a second blur inside it showed as a lighter box. */
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.rb-scene-wx[data-part="all"] .rb-scene-wx-hours .rb-wx-col::before { display: none; }
-.rb-scene-wx[data-part="all"] .rb-scene-wx-hours .rb-wx-col-head,
-.rb-scene-wx-mod-head {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0 0 0.45rem;
-  margin-bottom: 0.35rem;
-  border-bottom: 1px solid rgb(255 255 255 / 0.14);
-  font-size: 0.62rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.7);
-}
-.rb-scene-wx[data-part="all"] .rb-scene-wx-hours .rb-wx-tick[data-first="true"] { background: rgb(255 255 255 / 0.12); }
-.rb-scene-wx-day {
-  display: grid;
-  grid-template-columns: 2.9rem 1.4rem 2.1rem 1.8rem minmax(1.5rem, 1fr) 1.8rem;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.32rem 0;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-.rb-scene-wx-day + .rb-scene-wx-day { border-top: 1px solid rgb(255 255 255 / 0.1); }
-.rb-scene-wx-day > b { font-weight: 640; }
-.rb-scene-wx-day-sky { display: grid; place-items: center; }
-.rb-scene-wx-day-wet { font-size: 0.66rem; font-weight: 650; color: #9fd0ff; }
-.rb-scene-wx-day-low { text-align: right; color: rgb(255 255 255 / 0.6); }
-.rb-scene-wx-day-high { text-align: right; font-weight: 650; }
-.rb-scene-wx-day-track {
-  position: relative;
-  height: 0.3rem;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.22);
-}
-.rb-scene-wx-day-track > i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
-/* Today's chance of rain is in the days' first row, so its chip goes when
-   the days are shown — four chips did not fit a smaller tablet's column. */
-.rb-scene-wx[data-part="all"]:has(.rb-scene-wx-days) .rb-scene-wx-facts > span[title="Chance of rain today"] { display: none; }
 /* A short phone (an SE): not the height to centre the reading under the
    chip — it sits level with the chip again, a size smaller, clear of the
    row of who is home. */
@@ -18916,3 +18847,26 @@
   grid-auto-rows: minmax(9.5rem, 1fr);
   align-content: stretch;
 }
+
+/* ---------- a tablet: the picture without the clock ----------
+ *
+ * The heading over the cards has the date and the time, so the picture does
+ * not repeat them: a photo keeps only the room's name, and Home's sky the
+ * weather alone — the reading centred in the column as on a phone, larger,
+ * with the figures under it (the forecast is a tap on it). */
+.rb-board:not([data-narrow="true"]) .rb-scene :is(.rb-clock-time, .rb-clock-day) { display: none; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-scene-clock { display: none; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] > .rb-scene-wx[data-part="hero"] { margin: auto 0; padding-bottom: 4rem; padding-right: var(--rb-overlap); }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-label { display: none; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-mini { display: none; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big { gap: 0.2rem; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-place { font-size: clamp(1.6rem, 2.4cqw, 2.2rem); white-space: normal; text-wrap: balance; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-temp { font-size: clamp(5rem, 8cqw, 7rem); }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-cond { font-size: 1.1rem; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 1.1rem;
+  gap: 0.45rem;
+}
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts > span { padding: 0.35rem 0.75rem 0.35rem 0.6rem; font-size: 0.82rem; }

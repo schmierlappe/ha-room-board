@@ -2298,13 +2298,9 @@ function RoomBoard(props: { config: Config }) {
                   above the room picker. */}
               <Show when={weathers().length}>
                 <Guard name="Weather">
-                  {/* Keyed on the width: the hero is a different element. */}
-                  <Show
-                    when={narrow()}
-                    fallback={<SceneWeather forecast={forecast} part="all" onOpen={() => openPanel("weather")} />}
-                  >
-                    <SceneWeather forecast={forecast} part="hero" room={name()} onOpen={() => openPanel("weather")} />
-                  </Show>
+                  {/* The centred reading on a phone and a tablet alike; the
+                      tablet's has the figures under it. */}
+                  <SceneWeather forecast={forecast} part="hero" room={name()} facts={!narrow()} onOpen={() => openPanel("weather")} />
                 </Guard>
               </Show>
 

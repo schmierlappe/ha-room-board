@@ -141,6 +141,8 @@ export function SceneWeather(props: {
   part: "all" | "stack" | "hero";
   /** The room's name, over the place in the hero. */
   room?: string;
+  /** The hero with the figures (feels like, humidity, wind, rain) under it: a tablet's. */
+  facts?: boolean;
   onOpen: () => void;
 }) {
   const entity = () => props.forecast.entity();
@@ -158,8 +160,6 @@ export function SceneWeather(props: {
      Met.no entry is the place ("Kraichtal-Gochsheim"), without a provider's
      "Forecast" in front of it. */
   const place = () => (entity()?.friendlyName ?? "").replace(/^forecast\s+/i, "").trim();
-  /* The tablet's days: today and the four after it. */
-  const week = () => daily().slice(0, 5);
   /* From the hour we are in: a provider's list can start an hour back. */
   const hours = () => {
     const from = Date.now() - 60 * 60_000;
@@ -177,6 +177,24 @@ export function SceneWeather(props: {
   /* Short ("Mon, Dec 21"): the line sits beside the temperature chip. */
   const day = () => now().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
   const label = () => `Weather${place() ? ` in ${place()}` : ""}: ${conditionLabel(entity()?.state)}, ${temp(tempOf(entity()))}`;
+
+  /* The figures as chips: feels like, humidity, wind, today's chance of rain. */
+  const facts = () => (
+    <span class="rb-scene-wx-facts">
+      <Show when={feels() !== undefined}>
+        <span title="Feels like"><Icon icon="mdi:thermometer" width="12" />{temp(feels())}</span>
+      </Show>
+      <Show when={humidity() !== undefined}>
+        <span title="Humidity"><Icon icon="mdi:water-percent" width="12" />{Math.round(humidity()!)}%</span>
+      </Show>
+      <Show when={wind() !== undefined}>
+        <span title="Wind"><Icon icon="mdi:weather-windy" width="12" />{Math.round(wind()!)} {windUnit()}</span>
+      </Show>
+      <Show when={rain() !== undefined}>
+        <span title="Chance of rain today"><Icon icon="mdi:umbrella-outline" width="12" />{rain()}%</span>
+      </Show>
+    </span>
+  );
 
   /* A phone: the room and the day, the place, the temperature large, the
      condition with today's high and low — centred over the sky. As the tiles
@@ -208,6 +226,7 @@ export function SceneWeather(props: {
               </span>
             </Show>
           </span>
+          <Show when={props.facts}>{facts()}</Show>
         </span>
         <span class="rb-wxh-mini">
           <b class="rb-truncate">{place() || props.room || conditionLabel(entity()?.state)}</b>
@@ -253,20 +272,7 @@ export function SceneWeather(props: {
         </span>
       </span>
 
-      <span class="rb-scene-wx-facts">
-        <Show when={feels() !== undefined}>
-          <span title="Feels like"><Icon icon="mdi:thermometer" width="12" />{temp(feels())}</span>
-        </Show>
-        <Show when={humidity() !== undefined}>
-          <span title="Humidity"><Icon icon="mdi:water-percent" width="12" />{Math.round(humidity()!)}%</span>
-        </Show>
-        <Show when={wind() !== undefined}>
-          <span title="Wind"><Icon icon="mdi:weather-windy" width="12" />{Math.round(wind()!)} {windUnit()}</span>
-        </Show>
-        <Show when={rain() !== undefined}>
-          <span title="Chance of rain today"><Icon icon="mdi:umbrella-outline" width="12" />{rain()}%</span>
-        </Show>
-      </span>
+      {facts()}
 
       <Show when={props.part === "all" && hours().length}>
         <span class="rb-scene-wx-hours">
@@ -278,45 +284,6 @@ export function SceneWeather(props: {
         </span>
       </Show>
 
-      {/* The days ahead on a tablet, in the same glass as the hours: each day
-          its sky, its chance of rain, and its low and high as a bar against
-          the whole week, so the rows read together as the week's shape. */}
-      <Show when={props.part === "all" && week().length > 1}>
-        <span class="rb-scene-wx-days">
-          <span class="rb-scene-wx-mod-head">
-            <Icon icon="mdi:calendar-month-outline" width="12" />
-            {week().length}-day forecast
-          </span>
-          <For each={week()}>
-            {(day, index) => {
-              const range = () => span(week());
-              const total = () => range().max - range().min || 1;
-              const high = () => day.temperature ?? range().max;
-              const low = () => day.templow ?? high();
-              return (
-                <span class="rb-scene-wx-day">
-                  <b>{index() === 0 ? "Today" : dayLabel(day)}</b>
-                  <span class="rb-scene-wx-day-sky">
-                    <WeatherScene scene={sceneFor(day.condition)} size="1.05rem" />
-                  </span>
-                  <span class="rb-scene-wx-day-wet">{rainOdds(day) ? `${rainOdds(day)}%` : ""}</span>
-                  <span class="rb-scene-wx-day-low">{temp(day.templow)}</span>
-                  <span class="rb-scene-wx-day-track">
-                    <i
-                      style={{
-                        left: `${((low() - range().min) / total()) * 100}%`,
-                        right: `${100 - ((high() - range().min) / total()) * 100}%`,
-                        background: `linear-gradient(90deg, ${shade(low())}, ${shade(high())})`,
-                      }}
-                    />
-                  </span>
-                  <span class="rb-scene-wx-day-high">{temp(day.temperature)}</span>
-                </span>
-              );
-            }}
-          </For>
-        </span>
-      </Show>
     </button>
   );
 }
