@@ -104,7 +104,7 @@ import {
   type RoomLayout,
   type Size,
 } from "./arrange";
-import { AreaTile, RoomMenuRow, StatusChips, roomStatus } from "./roomstatus";
+import { AreaTile } from "./roomstatus";
 /* The weather scenes are the weather widget's own drawings, and they come
    with the widget's own stylesheet — both are prefixed, so the two live in
    this shadow root side by side. */
@@ -1424,29 +1424,12 @@ function RoomBoard(props: { config: Config }) {
 
   const swallow = (e: Event) => e.stopPropagation();
 
-  /* The room menu, held to the room the board has for it: from the button up
-     to the board's top edge (down to its foot when it opens downward on a
-     phone). Within that it shows every room unscrolled as before; a house
-     with more rooms than that scrolls, starting at the room you are in. */
   /** To another room: the picker closed first, the room a frame later (see the menu). */
   const goToRoom = (position: number) => {
     setRoomsOpen(false);
     if (position === index()) return;
     if (panel()) closePanel();
     requestAnimationFrame(() => setTimeout(() => setIndex(position), 0));
-  };
-
-  const fitRoomMenu = (menu: HTMLElement) => {
-    const board = rootEl?.getBoundingClientRect();
-    const pick = menu.parentElement?.getBoundingClientRect();
-    if (!board || !pick) return;
-    const gap = 12;
-    const room = narrow() ? board.bottom - pick.bottom - gap : pick.top - board.top - gap;
-    menu.style.maxHeight = `${Math.max(120, Math.floor(room))}px`;
-    const active = menu.querySelector<HTMLElement>('[data-active="true"]');
-    if (active && menu.scrollHeight > menu.clientHeight) {
-      menu.scrollTop = active.offsetTop - menu.clientHeight / 2 + active.offsetHeight / 2;
-    }
   };
 
   /* The board is a tablet layout, and on a narrow card the two panels stack
@@ -2310,85 +2293,6 @@ function RoomBoard(props: { config: Config }) {
                 </div>
               </Show>
 
-              <Show when={rooms().length > 1 && !narrow()}>
-                <div class="rb-roompick" onPointerDown={swallow}>
-                  <Show when={roomsOpen()}>
-                    {/* Inside the photo rather than over the page: a fixed,
-                        full-viewport catcher that outlives its menu takes
-                        every click on the dashboard with it, which is exactly
-                        what "one change and then it freezes" looks like. */}
-                    <div
-                      class="rb-roommenu-backdrop"
-                      onPointerDown={(event) => {
-                        event.stopPropagation();
-                        setRoomsOpen(false);
-                      }}
-                    />
-                    <div class="rb-roommenu" ref={(el) => requestAnimationFrame(() => fitRoomMenu(el))}>
-                      {/* By position: a config handed over afresh would
-                          otherwise rebuild every row, and each row's own
-                          area subscription with it — the menu blinked empty
-                          and filled again. */}
-                      <Index each={rooms()}>
-                        {(room, position) => {
-                          const name = () => room().label || room().area || "Room";
-                          return (
-                            <RoomMenuRow
-                              area={room().area ?? ""}
-                              name={name()}
-                              icon={safeIcon(room().icon, roomIcon(name()))}
-                              active={position === index()}
-                              entities={position === index() ? entities() : undefined}
-                              hidden={hidden()}
-                              onPick={() => {
-                                /* Closed first: whatever the switch costs in
-                                   re-rendering happens with the menu already
-                                   gone, so nothing is left floating over the
-                                   board if that work is slow. */
-                                setRoomsOpen(false);
-                                /* An overlay open over the board belongs to
-                                   the room being left: it closes, and the new
-                                   room's board is what the tap lands on. */
-                                if (position !== index() && panel()) closePanel();
-                                /* And the new room a frame later. Set in the
-                                   same breath, the menu stayed on screen until
-                                   the whole board had been rebuilt for the new
-                                   room — the tap seemed to do nothing. Now the
-                                   menu goes at once, and the board follows. */
-                                if (position !== index()) {
-                                  const next = position;
-                                  requestAnimationFrame(() => setTimeout(() => setIndex(next), 0));
-                                }
-                              }}
-                            />
-                          );
-                        }}
-                      </Index>
-                    </div>
-                  </Show>
-
-                  <button
-                    class="rb-roomswitch"
-                    data-open={roomsOpen()}
-                    aria-haspopup="listbox"
-                    aria-expanded={roomsOpen()}
-                    onClick={() => setRoomsOpen((was) => !was)}
-                  >
-                    <Icon
-                      icon={safeIcon(
-                        current()?.icon,
-                        roomIcon(current()?.label || current()?.area || "Room"),
-                      )}
-                      width="17"
-                    />
-                    <span class="rb-truncate">
-                      {current()?.label || current()?.area || "Room"}
-                    </span>
-                    <StatusChips marks={roomStatus(entities()).marks} compact />
-                    <Icon class="rb-roomswitch-caret" icon="mdi:chevron-up" width="16" />
-                  </button>
-                </div>
-              </Show>
 
             </aside>
 

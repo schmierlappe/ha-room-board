@@ -18870,3 +18870,17 @@
   gap: 0.45rem;
 }
 .rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts > span { padding: 0.35rem 0.75rem 0.35rem 0.6rem; font-size: 0.82rem; }
+
+/* A tablet's weather at the top left of the sky, as a reading rather than a
+   poster: the place, the temperature large, the condition with today's high
+   and low, the figures under them — all from the left edge. The rooms are
+   the heading's tabs, so the picture has no room menu at its foot. */
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] > .rb-scene-wx[data-part="hero"] {
+  margin: 0.4rem 0 0;
+  padding: 0 var(--rb-overlap) 0 0;
+  align-items: flex-start;
+  text-align: left;
+}
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big { align-items: flex-start; transform-origin: 0 0; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-temp { padding-left: 0; margin: 0.1rem 0 0.15rem -0.05em; }
+.rb-board:not([data-narrow="true"]) .rb-scene[data-weather="true"] .rb-wxh-big > .rb-scene-wx-facts { justify-content: flex-start; }
