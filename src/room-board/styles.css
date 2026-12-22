@@ -18803,3 +18803,106 @@
   .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-wxh-temp { font-size: 3.3rem; }
   .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-wxh-cond { font-size: 0.88rem; }
 }
+
+/* ---------- a tablet: the heading over the cards ----------
+ *
+ * Three lines, as a dashboard's head: the rooms as tabs (the one shown
+ * bright); "Overview" large and light, with the date and time, the updates
+ * bell, the room's settings and who is home at the right in round keys;
+ * and the running washer and Arrange as pills under them, at the right.
+ * The gear is the room's menu, so the one in the picture's corner goes. */
+.rb-board:not([data-narrow="true"]) .rb-scene-menu { display: none; }
+.rb-panel-head.rb-top {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+.rb-top-tabs {
+  display: flex;
+  gap: 1.7rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rb-top-tabs::-webkit-scrollbar { display: none; }
+.rb-top-tab {
+  position: relative;
+  flex: none;
+  padding: 0.25rem 0 0.35rem;
+  border: 0;
+  color: var(--rb-dim);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 520;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  transition: color 0.2s ease;
+}
+.rb-top-tab:hover { color: color-mix(in srgb, var(--rb-ink) 80%, transparent); }
+.rb-top-tab[data-active="true"] { color: var(--rb-ink); }
+/* A short line under the room shown. */
+.rb-top-tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1.1rem;
+  height: 2px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: var(--rb-primary, #7c6cf0);
+}
+.rb-top-row { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.rb-panel-head.rb-top .rb-panel-title {
+  margin: 0;
+  font-size: clamp(2.1rem, 3.3cqw, 3rem);
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+.rb-top-side { display: flex; align-items: center; gap: 0.6rem; min-width: 0; margin-left: auto; }
+.rb-top-when {
+  margin-right: 0.6rem;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--rb-dim);
+}
+.rb-top-round {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rb-ink) 8%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rb-edge);
+  transition: background 0.16s ease, transform 0.12s ease;
+}
+.rb-top-round:hover { background: color-mix(in srgb, var(--rb-ink) 14%, transparent); }
+.rb-top-round:active { transform: scale(0.94); }
+.rb-top-badge {
+  position: absolute;
+  top: -0.15rem;
+  right: -0.15rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--rb-on-primary, #fff);
+  background: var(--rb-primary, #7c6cf0);
+}
+.rb-top-side > .rb-faces { margin-left: 0.2rem; }
+.rb-top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; min-height: 2.4rem; }
+.rb-top-actions > .rb-arrange-toggle { margin-left: 0; padding: 0.55rem 1.05rem 0.55rem 0.85rem; font-size: 0.84rem; }
+.rb-top-actions > .rb-laundry-pill { padding-block: 0.45rem; }

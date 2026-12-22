@@ -13,6 +13,7 @@ import {
   createSignal,
   on,
   onCleanup,
+  onMount,
   untrack,
   type JSX,
 } from "solid-js";
@@ -1955,6 +1956,42 @@ function RoomBoard(props: { config: Config }) {
     </button>
   );
 
+  /* Arrange: move the cards and choose the big ones — in the phone's heading
+     and the tablet's alike. */
+  const arrangeToggle = () => (
+    <button
+      class="rb-arrange-toggle"
+      data-on={arranging()}
+      aria-pressed={arranging()}
+      onPointerDown={swallow}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (arranging()) finishArranging();
+        else setArranging(true);
+      }}
+    >
+      <Icon icon={arranging() ? "mdi:check" : "mdi:view-dashboard-edit-outline"} width="16" />
+      <span>{arranging() ? "Done" : "Arrange"}</span>
+    </button>
+  );
+
+  /* The tablet heading's "December 22 · 20:56", kept to the minute. */
+  const [topNow, setTopNow] = createSignal(new Date());
+  onMount(() => {
+    const timer = setInterval(() => setTopNow(new Date()), 15_000);
+    onCleanup(() => clearInterval(timer));
+  });
+  const topWhen = () => {
+    const now = topNow();
+    const day = now.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+    const time = now.toLocaleTimeString(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: props.config.clock === "12h",
+    });
+    return `${day} · ${time}`;
+  };
+
   const PhoneNav = (nav: { uptime?: boolean }) => (
     <div class="rb-dock rb-navdock" data-now={nowPage() ?? "none"}>
       <Show when={nowPage()}>
@@ -2361,47 +2398,105 @@ function RoomBoard(props: { config: Config }) {
 
             {/* Right: whatever that area is measuring. */}
             <section class="rb-panel" onPointerDown={swallow}>
-              <header class="rb-panel-head">
-                <h2 class="rb-panel-title">Overview</h2>
-                <span class="rb-panel-meta">
-                  {entities().length} {entities().length === 1 ? "entity" : "entities"}
-                </span>
+              {/* A tablet's heading, in three lines: the rooms as tabs; the
+                  title large, with the day and the time, updates, the room's
+                  settings and who is home at the right; under them, the
+                  running washer and Arrange as pills. A phone keeps its own
+                  (only Arrange shows there, over the picture). */}
+              <Show
+                when={!narrow()}
+                fallback={
+                  <header class="rb-panel-head">
+                  <h2 class="rb-panel-title">Overview</h2>
+                  <span class="rb-panel-meta">
+                    {entities().length} {entities().length === 1 ? "entity" : "entities"}
+                  </span>
 
-                {/* Waiting updates, beside Arrange on a wide screen; on a
-                    phone they are in the bar at the foot instead. */}
-                {/* A washer or dryer running elsewhere in the house. */}
-                <Show when={!narrow() && laundryPill()}>
-                  <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
-                </Show>
+                  {/* Waiting updates, beside Arrange on a wide screen; on a
+                      phone they are in the bar at the foot instead. */}
+                  {/* A washer or dryer running elsewhere in the house. */}
+                  <Show when={!narrow() && laundryPill()}>
+                    <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
+                  </Show>
 
-                <Show when={!narrow() && (updates().length || restartNeeded())}>
-                  <UpdatesButton updates={updates()} restart={restartNeeded()} onOpen={() => openPanel("updates")} />
-                </Show>
+                  <Show when={!narrow() && (updates().length || restartNeeded())}>
+                    <UpdatesButton updates={updates()} restart={restartNeeded()} onOpen={() => openPanel("updates")} />
+                  </Show>
 
-                {/* Arrange: move the cards and choose the big ones. */}
-                <button
-                  class="rb-arrange-toggle"
-                  data-on={arranging()}
-                  aria-pressed={arranging()}
-                  onPointerDown={swallow}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    if (arranging()) finishArranging();
-                    else setArranging(true);
-                  }}
-                >
-                  <Icon icon={arranging() ? "mdi:check" : "mdi:view-dashboard-edit-outline"} width="16" />
-                  <span>{arranging() ? "Done" : "Arrange"}</span>
-                </button>
+                  {/* Arrange: move the cards and choose the big ones. */}
+                  {arrangeToggle()}
 
-                <Show when={!narrow() && people().length}>
-                  <PersonRow
-                    people={people()}
-                    haBaseUrl={NO_ADDRESS}
-                    onOpen={() => openPanel("people")}
-                  />
-                </Show>
-              </header>
+                  <Show when={!narrow() && people().length}>
+                    <PersonRow
+                      people={people()}
+                      haBaseUrl={NO_ADDRESS}
+                      onOpen={() => openPanel("people")}
+                    />
+                  </Show>
+                </header>
+                }
+              >
+                <header class="rb-panel-head rb-top">
+                  <Show when={rooms().length > 1}>
+                    <nav class="rb-top-tabs" aria-label="Rooms">
+                      <Index each={rooms()}>
+                        {(room, position) => (
+                          <button
+                            type="button"
+                            class="rb-top-tab"
+                            data-active={position === index()}
+                            aria-current={position === index() ? "page" : undefined}
+                            onPointerDown={swallow}
+                            onClick={() => goToRoom(position)}
+                          >
+                            {room().label || room().area || "Room"}
+                          </button>
+                        )}
+                      </Index>
+                    </nav>
+                  </Show>
+                  <div class="rb-top-row">
+                    <h2 class="rb-panel-title">Overview</h2>
+                    <div class="rb-top-side">
+                      <span class="rb-top-when">{topWhen()}</span>
+                      <Show when={updates().length || restartNeeded()}>
+                        <button
+                          type="button"
+                          class="rb-top-round"
+                          aria-label="Updates"
+                          title="Updates"
+                          onPointerDown={swallow}
+                          onClick={() => openPanel("updates")}
+                        >
+                          <Icon icon={restartNeeded() && !updates().length ? "mdi:restart-alert" : "mdi:bell-outline"} width="19" />
+                          <Show when={updates().length}>
+                            <b class="rb-top-badge">{updates().length}</b>
+                          </Show>
+                        </button>
+                      </Show>
+                      <button
+                        type="button"
+                        class="rb-top-round"
+                        aria-label="Choose what this room shows"
+                        title="Choose what this room shows"
+                        onPointerDown={swallow}
+                        onClick={() => openPanel("setup")}
+                      >
+                        <Icon icon="mdi:cog-outline" width="19" />
+                      </button>
+                      <Show when={people().length}>
+                        <PersonRow people={people()} haBaseUrl={NO_ADDRESS} onOpen={() => openPanel("people")} />
+                      </Show>
+                    </div>
+                  </div>
+                  <div class="rb-top-actions">
+                    <Show when={laundryPill()}>
+                      <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
+                    </Show>
+                    {arrangeToggle()}
+                  </div>
+                </header>
+              </Show>
 
               <Show
                 when={
