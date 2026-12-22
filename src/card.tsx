@@ -94,22 +94,6 @@ const HOST_CSS = `
 .ha-rb-error { padding: 16px; color: var(--error-color, #db4437); }
 ${AURORA_CSS}
 ${FOREST_CSS}
-/* Lite: for a slow screen (a wall display's small chip). Frosted glass
-   re-blurs whatever is behind it on every frame anything there moves, and
-   the looping animations keep the screen redrawing while nothing happens;
-   measured with the CPU slowed to a wall display's, the idle board drew 20
-   frames a second and kept the main thread a fifth busy. Without both it
-   drew 60 and idled at 2%. Surfaces keep their tint; animations play once,
-   so what appears still eases in. */
-:host([data-lite]) *, :host([data-lite]) *::before, :host([data-lite]) *::after {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  animation-iteration-count: 1 !important;
-}
-/* The aurora's glow: a screen-sized layer blurred by 18px and drifting for
-   46 seconds a pass, the most expensive thing on the board. Held still and
-   unblurred — its radial gradients are soft on their own. */
-:host([data-lite]) .ha-rb-widget::before { animation: none !important; filter: none !important; }
 /* Reads the safe-area insets for the card (--rb-safe-* stand in for them in
    a test page). */
 .ha-rb-safe {
@@ -125,10 +109,6 @@ ${FOREST_CSS}
    under the status bar, the digits' own leading trimmed off. */
 :host([data-bleed]) .rb-board[data-narrow="true"] .rb-scene { padding-top: calc(0.2rem + var(--rb-bleed-top, 0px)); }
 :host(:is([data-bleed], [data-screen])) .rb-board[data-narrow="true"] .rb-clock-time { line-height: 0.9; }
-/* With the status bar hidden, up into its strip: the clock on one side of
-   the camera, the temperature on the other, kept clear of the screen's
-   rounded corners. The photo band keeps the strip's height. */
-:host([data-statusbar-hidden][data-bleed]) .rb-board[data-narrow="true"] .rb-scene { padding-top: 1.75rem; }
 /* The picture band on a phone gains the status bar's height (styles.css,
    "the cards over the picture", adds --rb-bleed-top to its rows). */
 :host([data-bleed]) .rb-board:not([data-narrow="true"]) .rb-panel { padding-top: calc(var(--rb-pad) + var(--rb-bleed-top, 0px)); }
@@ -136,46 +116,6 @@ ${FOREST_CSS}
 
 type Config = Record<string, unknown> & { type?: string; storage_key?: string; height?: string; theme?: string };
 
-/* Where Auto remembers what it measured on this screen. Per browser, so the
-   wall display and the phone that share a dashboard each keep their own. */
-const PERF_KEY = "ha-room-board-perf";
-function readPerf(): string {
-  try {
-    return localStorage.getItem(PERF_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-function writePerf(value: string): void {
-  try {
-    if (value) localStorage.setItem(PERF_KEY, value);
-    else localStorage.removeItem(PERF_KEY);
-  } catch {
-    /* No storage: Auto measures again next time. */
-  }
-}
-/* Chosen on this screen in the room's menu (Lite or Full), over Auto and
-   over the card's own setting: the one wall display that is slow gets Lite
-   without every screen sharing the dashboard getting it too. */
-const SCREEN_KEY = "ha-room-board-perf-screen";
-function readScreen(): "lite" | "full" | "" {
-  try {
-    const value = localStorage.getItem(SCREEN_KEY);
-    return value === "lite" || value === "full" ? value : "";
-  } catch {
-    return "";
-  }
-}
-function writeScreen(value: "lite" | "full" | ""): void {
-  try {
-    if (value) localStorage.setItem(SCREEN_KEY, value);
-    else localStorage.removeItem(SCREEN_KEY);
-  } catch {
-    /* No storage: the choice lasts until the page reloads. */
-  }
-}
-/** A median frame slower than this (about 35 fps) at rest is a slow screen. */
-const SLOW_FRAME_MS = 28;
 
 class RoomBoardCard extends HTMLElement {
   private readonly configSignal = createSignal<Config>({});
@@ -185,18 +125,6 @@ class RoomBoardCard extends HTMLElement {
   /** Whether this screen has saved a layout of its own. */
   private readonly ownLayoutSignal = createSignal(false);
   private readonly device = deviceId();
-  /** Lite on this screen, for the board (the room picker), as the attribute is for the styles. */
-  private readonly liteSignal = createSignal(false);
-  private readonly screenSignal = createSignal<"lite" | "full" | "">(readScreen());
-  private setLite(on: boolean): void {
-    this.toggleAttribute("data-lite", on);
-    this.liteSignal[1](on);
-  }
-  private chooseScreen(value: "lite" | "full" | ""): void {
-    writeScreen(value);
-    this.screenSignal[1](value);
-    this.applyPerformance();
-  }
 
   /** Each screen its own layout, unless the card says to share one. */
   private get perDevice(): boolean {
@@ -224,77 +152,6 @@ class RoomBoardCard extends HTMLElement {
     /* Forest is Aurora's glass and glow in greens, on a deep blue-green
        night: the same theme, another palette. */
     this.toggleAttribute("data-forest", config.theme === "forest" || config.theme === "green");
-    /* The status bar hidden (the companion app's full screen): nothing of the
-       system's is drawn at the top, so the clock may go up into that strip.
-       A page cannot tell on its own — the safe area is the same either way. */
-    this.toggleAttribute("data-statusbar-hidden", config.statusBar === "hidden" || config.statusBar === false);
-    this.applyPerformance();
-  }
-
-  /* `performance`: lite, full, or auto (the default) — auto measures the
-     frame rate once the board has settled and keeps the answer. */
-  private perfTimer?: ReturnType<typeof setTimeout>;
-  private slowOnce = false;
-  private get perfMode(): string {
-    const mode = this.configSignal[0]().performance;
-    return mode === "lite" || mode === "full" ? mode : "auto";
-  }
-
-  private applyPerformance(): void {
-    clearTimeout(this.perfTimer);
-    const screen = this.screenSignal[0]();
-    if (screen) {
-      this.setLite(screen === "lite");
-      return;
-    }
-    const mode = this.perfMode;
-    if (mode !== "auto") {
-      // Chosen outright; going back to Auto measures afresh.
-      writePerf("");
-      this.setLite(mode === "lite");
-      return;
-    }
-    const remembered = readPerf();
-    this.setLite(remembered === "lite");
-    if (!remembered && this.isConnected) this.perfTimer = setTimeout(this.measure, 6000);
-  }
-
-  private readonly measure = () => {
-    if (!this.isConnected || this.perfMode !== "auto") return;
-    // A screen that is off draws no frames; ask again when it is on.
-    if (document.visibilityState !== "visible") {
-      this.perfTimer = setTimeout(this.measure, 15000);
-      return;
-    }
-    const gaps: number[] = [];
-    let last = performance.now();
-    const end = last + 2000;
-    const step = (now: number) => {
-      gaps.push(now - last);
-      last = now;
-      if (now < end) requestAnimationFrame(step);
-      else this.judge(gaps);
-    };
-    requestAnimationFrame(step);
-  };
-
-  private judge(gaps: number[]): void {
-    if (gaps.length < 8 || document.visibilityState !== "visible") {
-      this.perfTimer = setTimeout(this.measure, 15000);
-      return;
-    }
-    const sorted = [...gaps].sort((a, b) => a - b);
-    const slow = sorted[sorted.length >> 1] > SLOW_FRAME_MS;
-    /* Slow once may be Home Assistant still loading around the card: slow
-       twice, 20 seconds apart, is the screen. */
-    if (slow && !this.slowOnce) {
-      this.slowOnce = true;
-      this.perfTimer = setTimeout(this.measure, 20000);
-      return;
-    }
-    this.slowOnce = false;
-    writePerf(slow ? "lite" : "full");
-    if (this.perfMode === "auto" && !this.screenSignal[0]()) this.setLite(slow);
   }
 
   set hass(next: Hass) {
@@ -374,13 +231,11 @@ class RoomBoardCard extends HTMLElement {
 
   connectedCallback(): void {
     this.startFitting();
-    this.applyPerformance();
     if (hasHass()) this.mount();
   }
 
   disconnectedCallback(): void {
     this.stopFitting();
-    clearTimeout(this.perfTimer);
     this.dispose?.();
     this.dispose = undefined;
   }
@@ -478,11 +333,6 @@ class RoomBoardCard extends HTMLElement {
         own: () => this.ownLayoutSignal[0](),
         reset: () => this.resetDeviceLayout(),
         share: () => this.shareDeviceLayout(),
-      },
-      performance: {
-        lite: () => this.liteSignal[0](),
-        screen: () => this.screenSignal[0](),
-        choose: (value: "lite" | "full" | "") => this.chooseScreen(value),
       },
       get storageKey() {
         return storageKey();

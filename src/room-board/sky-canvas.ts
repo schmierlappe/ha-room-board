@@ -10,8 +10,8 @@
  * the clouds. Repeating CSS gradients can only slide a sheet of identical
  * marks; particles can each be different.
  *
- * It costs nothing it does not have to: one still frame on a slow screen
- * (Lite) or with reduced motion, nothing while the board is off screen or
+ * It costs nothing it does not have to: one still frame with reduced
+ * motion, nothing while the board is off screen or
  * the tab hidden, no more than twice the CSS pixels, and sprites drawn once
  * for the soft things (flakes, stars) instead of blurring each frame.
  */
@@ -84,9 +84,8 @@ export function startSky(canvas: HTMLCanvasElement, read: () => SkyState): Sky {
   const ctx = canvas.getContext("2d");
   if (!ctx) return { stop: () => {}, refresh: () => {} };
 
-  const host = (canvas.getRootNode() as ShadowRoot).host as HTMLElement | undefined;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  const still = () => !!host?.hasAttribute("data-lite") || !!reduced?.matches;
+  const still = () => !!reduced?.matches;
 
   let w = 0;
   let h = 0;
@@ -428,9 +427,6 @@ export function startSky(canvas: HTMLCanvasElement, read: () => SkyState): Sky {
   seen.observe(canvas);
   document.addEventListener("visibilitychange", wake);
   reduced?.addEventListener?.("change", wake);
-  /* Lite switched on or off at the card. */
-  const lite = new MutationObserver(wake);
-  if (host) lite.observe(host, { attributes: true, attributeFilter: ["data-lite"] });
   schedule();
 
   return {
@@ -441,7 +437,6 @@ export function startSky(canvas: HTMLCanvasElement, read: () => SkyState): Sky {
       raf = 0;
       sizer.disconnect();
       seen.disconnect();
-      lite.disconnect();
       document.removeEventListener("visibilitychange", wake);
       reduced?.removeEventListener?.("change", wake);
     },

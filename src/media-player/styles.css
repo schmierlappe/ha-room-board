@@ -5658,7 +5658,6 @@
   filter: blur(42px) saturate(1.3);
   opacity: 0.42;
 }
-:host([data-lite]) .mp-ambient { filter: none; opacity: 0.18; }
 .mp-banner[data-card="true"] > :not(.mp-ambient),
 .mp-vbanner[data-card="true"] > :not(.mp-ambient) { position: relative; z-index: 1; }
 

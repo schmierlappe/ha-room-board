@@ -602,13 +602,6 @@ export type WidgetContextValue = {
     /** Make this screen's layout the one new screens start from. */
     share: () => void;
   };
-  /** Lite (no glass, no looping animations, the simple room picker) on this screen. */
-  performance?: {
-    lite: () => boolean;
-    /** This screen's own choice: lite, full, or "" for the card's setting / Auto. */
-    screen: () => "lite" | "full" | "";
-    choose: (value: "lite" | "full" | "") => void;
-  };
 };
 
 export const WidgetContext = createContext<WidgetContextValue>();

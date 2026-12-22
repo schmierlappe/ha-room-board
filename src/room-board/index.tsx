@@ -551,8 +551,6 @@ function fullSize(picture: string | null | undefined): string | undefined {
 function RoomBoard(props: { config: Config }) {
   const domains = useDomains();
   const ctx = useWidgetContext();
-  /* Lite on this screen (a wall display's slow chip): the simple room picker. */
-  const lite = () => ctx.performance?.lite() ?? false;
   const dialog = useWidgetDialog("controls");
 
   const rooms = () => (props.config.rooms ?? []) as RoomConfig[];
@@ -2112,38 +2110,9 @@ function RoomBoard(props: { config: Config }) {
             data-overlay={panel() !== undefined}
             data-scheme={themeVars()["color-scheme"]}
           >
-            {/* The room picker on a slow screen: every room as a big tile over
-                the whole board, nothing in it that has to be worked out —
-                no live summary per room, no glass, no animation — so it is
-                there the moment it is asked for, and easy to hit on a small
-                wall display. */}
-            <Show when={roomsOpen() && lite()}>
-              <div class="rb-roomgrid" role="dialog" aria-label="Rooms" onPointerDown={swallow}>
-                <header class="rb-roomgrid-head">
-                  <h2>Rooms</h2>
-                  <button class="rb-roomgrid-close" aria-label="Close" onClick={() => setRoomsOpen(false)}>
-                    <Icon icon="mdi:close" width="22" />
-                  </button>
-                </header>
-                <div class="rb-roomgrid-tiles">
-                  <Index each={rooms()}>
-                    {(room, position) => {
-                      const name = () => room().label || room().area || "Room";
-                      return (
-                        <button class="rb-roomgrid-tile" data-active={position === index()} onClick={() => goToRoom(position)}>
-                          <Icon icon={safeIcon(room().icon, roomIcon(name()))} width="30" />
-                          <span>{name()}</span>
-                        </button>
-                      );
-                    }}
-                  </Index>
-                </div>
-              </div>
-            </Show>
-
             {/* The areas on a phone: a sheet up from the foot, every area a
                 tile saying what is going on in it, over a dimmed board. */}
-            <Show when={roomsOpen() && narrow() && !lite()}>
+            <Show when={roomsOpen() && narrow()}>
               <div class="rb-areasheet" onPointerDown={swallow}>
                 <button
                   type="button"
@@ -2308,7 +2277,7 @@ function RoomBoard(props: { config: Config }) {
 
               <Show when={rooms().length > 1 && !narrow()}>
                 <div class="rb-roompick" onPointerDown={swallow}>
-                  <Show when={roomsOpen() && !lite()}>
+                  <Show when={roomsOpen()}>
                     {/* Inside the photo rather than over the page: a fixed,
                         full-viewport catcher that outlives its menu takes
                         every click on the dashboard with it, which is exactly

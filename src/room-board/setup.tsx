@@ -183,7 +183,6 @@ export function SetupPanel(props: {
      make this one what new screens start from. Both ask twice — a layout
      tuned for a wall display is easy to lose and tedious to redo. */
   const layout = useWidgetContext().layout;
-  const performance = useWidgetContext().performance;
   const [asking, setAsking] = createSignal<"reset" | "share">();
   const [done, setDone] = createSignal("");
   let askTimer: ReturnType<typeof setTimeout> | undefined;
@@ -219,38 +218,6 @@ export function SetupPanel(props: {
           </span>
           <Icon icon="mdi:chevron-right" width="18" />
         </button>
-      </Show>
-
-      {/* This screen alone: Lite for a slow wall display, without every
-          screen that shares the dashboard getting it. */}
-      <Show when={performance}>
-        <div class="rb-setup-device">
-          <span class="rb-setup-ha-icon" data-own={performance!.screen() !== ""}>
-            <Icon icon={performance!.lite() ? "mdi:speedometer-slow" : "mdi:speedometer"} width="20" />
-          </span>
-          <span class="rb-setup-ha-text">
-            <b>This screen: {performance!.lite() ? "Lite" : "Full"}</b>
-            <small>
-              {performance!.screen()
-                ? "Chosen here, for this screen only"
-                : "Measured by itself. Lite: no glass, no moving glow, a simple room picker"}
-            </small>
-          </span>
-          <span class="rb-setup-device-actions">
-            <For each={[["", "Auto"], ["lite", "Lite"], ["full", "Full"]] as const}>
-              {([value, label]) => (
-                <button
-                  class="rb-setup-device-btn"
-                  data-on={performance!.screen() === value}
-                  aria-pressed={performance!.screen() === value}
-                  onClick={() => performance!.choose(value)}
-                >
-                  {label}
-                </button>
-              )}
-            </For>
-          </span>
-        </div>
       </Show>
 
       <Show when={layout?.perDevice()}>
