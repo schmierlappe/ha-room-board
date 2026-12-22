@@ -18663,7 +18663,13 @@
 /* With the temperature in the corner, the weather's first line sits level
    with it rather than under it, which leaves the sky room above who is home;
    the line keeps clear of the chip on both sides. */
-.rb-board[data-narrow="true"] .rb-scene[data-weather="true"]:has(> .rb-scene-head > .rb-scene-corner > .rb-scene-temp) > .rb-scene-wx[data-part="hero"] { margin-top: -1.55rem; }
+/* Centred in the height as well: between the sky's top and the row of who
+   is home and Arrange (kept clear below it), so a taller phone does not
+   leave the sky empty under the reading. With the temperature chip at the
+   top, the reserve grows by the chip's height, so the reading centres on
+   the whole sky rather than on what is under the chip. */
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-wx[data-part="hero"] { margin: auto 0; padding-bottom: 3.2rem; }
+.rb-board[data-narrow="true"] .rb-scene[data-weather="true"]:has(> .rb-scene-head > .rb-scene-corner > .rb-scene-temp) > .rb-scene-wx[data-part="hero"] { margin: auto 0; padding-bottom: 5.3rem; }
 .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-wxh-label { max-width: calc(100% - 10rem); }
 /* The corner's temperature alone at the top now; the weather starts beside it. */
 .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-head { justify-content: flex-end; }
@@ -18787,3 +18793,13 @@
 /* Today's chance of rain is in the days' first row, so its chip goes when
    the days are shown — four chips did not fit a smaller tablet's column. */
 .rb-scene-wx[data-part="all"]:has(.rb-scene-wx-days) .rb-scene-wx-facts > span[title="Chance of rain today"] { display: none; }
+/* A short phone (an SE): not the height to centre the reading under the
+   chip — it sits level with the chip again, a size smaller, clear of the
+   row of who is home. */
+@media (max-height: 760px) {
+  .rb-board[data-narrow="true"] .rb-scene[data-weather="true"]:has(> .rb-scene-head > .rb-scene-corner > .rb-scene-temp) > .rb-scene-wx[data-part="hero"] { margin: -1.55rem 0 0; padding-bottom: 0; }
+  .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] > .rb-scene-wx[data-part="hero"] { margin: 0.3rem 0 0; padding-bottom: 0; }
+  .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-wxh-place { font-size: 1.5rem; }
+  .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-wxh-temp { font-size: 3.3rem; }
+  .rb-board[data-narrow="true"] .rb-scene[data-weather="true"] .rb-wxh-cond { font-size: 0.88rem; }
+}
