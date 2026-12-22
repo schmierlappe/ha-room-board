@@ -18815,8 +18815,8 @@
 .rb-panel-head.rb-top {
   flex-direction: column;
   align-items: stretch;
-  gap: 0.75rem;
-  margin-bottom: 0.35rem;
+  gap: 1.6rem;
+  margin-bottom: 0.6rem;
 }
 .rb-top-tabs {
   display: flex;
@@ -18903,6 +18903,16 @@
   background: var(--rb-primary, #7c6cf0);
 }
 .rb-top-side > .rb-faces { margin-left: 0.2rem; }
-.rb-top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; min-height: 2.4rem; }
-.rb-top-actions > .rb-arrange-toggle { margin-left: 0; padding: 0.55rem 1.05rem 0.55rem 0.85rem; font-size: 0.84rem; }
-.rb-top-actions > .rb-laundry-pill { padding-block: 0.45rem; }
+/* Arrange and the washer beside the round keys, as pills of their height. */
+.rb-top-side > .rb-arrange-toggle { align-self: center; margin-left: 0; height: 2.75rem; padding: 0 1.05rem 0 0.85rem; font-size: 0.84rem; }
+.rb-top-side > .rb-laundry-pill { height: 2.75rem; }
+.rb-top-side > .rb-laundry-pill + .rb-arrange-toggle { margin-left: 0; }
+
+/* The cards reach the foot of the panel: each row of the grid at least its
+   size and otherwise an even share of the height, so a room with a few
+   cards fills the screen instead of ending part way down; a room with more
+   than fits keeps the rows' size and scrolls as before. */
+.rb-board:not([data-narrow="true"]) .rb-grid {
+  grid-auto-rows: minmax(9.5rem, 1fr);
+  align-content: stretch;
+}

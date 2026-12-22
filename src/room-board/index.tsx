@@ -2398,11 +2398,11 @@ function RoomBoard(props: { config: Config }) {
 
             {/* Right: whatever that area is measuring. */}
             <section class="rb-panel" onPointerDown={swallow}>
-              {/* A tablet's heading, in three lines: the rooms as tabs; the
-                  title large, with the day and the time, updates, the room's
-                  settings and who is home at the right; under them, the
-                  running washer and Arrange as pills. A phone keeps its own
-                  (only Arrange shows there, over the picture). */}
+              {/* A tablet's heading, in two lines: the rooms as tabs; then the
+                  title large, with the day and the time, the running washer,
+                  Arrange, updates, the room's settings and who is home at the
+                  right. A phone keeps its own (only Arrange shows there, over
+                  the picture). */}
               <Show
                 when={!narrow()}
                 fallback={
@@ -2459,6 +2459,10 @@ function RoomBoard(props: { config: Config }) {
                     <h2 class="rb-panel-title">Overview</h2>
                     <div class="rb-top-side">
                       <span class="rb-top-when">{topWhen()}</span>
+                      <Show when={laundryPill()}>
+                        <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
+                      </Show>
+                      {arrangeToggle()}
                       <Show when={updates().length || restartNeeded()}>
                         <button
                           type="button"
@@ -2488,12 +2492,6 @@ function RoomBoard(props: { config: Config }) {
                         <PersonRow people={people()} haBaseUrl={NO_ADDRESS} onOpen={() => openPanel("people")} />
                       </Show>
                     </div>
-                  </div>
-                  <div class="rb-top-actions">
-                    <Show when={laundryPill()}>
-                      <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
-                    </Show>
-                    {arrangeToggle()}
                   </div>
                 </header>
               </Show>
