@@ -83,6 +83,18 @@ export async function listClips(folder: string, camera: string): Promise<Clip[]>
   return clips;
 }
 
+/* The last list per folder, for this page's life: a camera's folder can hold
+   thousands of clips on a network share, and listing them takes Home
+   Assistant a while — reopening the overlay shows the last list at once
+   while a fresh one is fetched. */
+const remembered = new Map<string, Clip[]>();
+export const rememberedClips = (folder: string, camera: string) => remembered.get(folderId(folder, camera));
+export async function freshClips(folder: string, camera: string): Promise<Clip[]> {
+  const clips = await listClips(folder, camera);
+  remembered.set(folderId(folder, camera), clips);
+  return clips;
+}
+
 /** A playable URL for a clip, signed for an hour. */
 export async function clipUrl(id: string): Promise<string> {
   const reply = await hass().connection.sendMessagePromise<{ url: string }>({

@@ -10,7 +10,7 @@ import { Keyed } from "./keyed";
 import { openable } from "./util";
 import { errorMessage } from "../errors";
 import { Half } from "./half";
-import { clipLabel, clipUrl, folderLabel, listClips, type Clip } from "./clips";
+import { clipLabel, clipUrl, folderLabel, freshClips, rememberedClips, type Clip } from "./clips";
 
 /** The still, as a background rather than an <img>, so it can crop freely. */
 function Shot(props: { camera: EntityView | undefined; tick: number }) {
@@ -240,12 +240,15 @@ export function CameraPanel(props: {
     const where = folder();
     setPlaying(undefined);
     setVideo(undefined);
-    setClips(undefined);
     setClipsError(undefined);
-    if (!id || !where) return;
+    if (!id || !where) {
+      setClips(undefined);
+      return;
+    }
+    setClips(rememberedClips(where, id));
     let live = true;
     const load = () =>
-      listClips(where, id).then(
+      freshClips(where, id).then(
         (found) => live && (setClips(found), setClipsError(undefined)),
         (error) => live && (setClips((now) => now ?? []), setClipsError(errorMessage(error, "Home Assistant could not open the folder"))),
       );
