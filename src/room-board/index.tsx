@@ -1519,30 +1519,68 @@ function RoomBoard(props: { config: Config }) {
     /* Arranging: the tiles start under the header as they always did, and
        nothing on it moves. */
     if (!grid || !board || !narrow() || arranging()) return;
-    let last = -1;
+    /* `shown` is the scroll the header is drawn at: the grid's own, or, while
+       an overlay is open, all the way up — the sheet then has the height it
+       would have after a scroll, and opening one from the top folds the
+       header up as a scroll would, in one short animation (and back, on
+       closing, to where the tiles are). */
+    let shown = -1;
     let frame = 0;
-    const apply = () => {
-      frame = 0;
+    let anim = 0;
+    const open = () => panel() !== undefined;
+    const measure = () => {
       const scene = sceneEl;
       const probe = scene?.querySelector<HTMLElement>(":scope > .rb-head-probe");
       const tall = !!scene?.querySelector(":scope > :is(.rb-scene-photo, .rb-sky)");
-      const range = scene && probe && tall ? Math.max(0, scene.offsetHeight - probe.offsetHeight) : 0;
-      const top = range ? Math.max(grid.scrollTop, 0) : 0;
-      if (Math.abs(top - last) < 0.5) return;
-      last = top;
+      return scene && probe && tall ? Math.max(0, scene.offsetHeight - probe.offsetHeight) : 0;
+    };
+    const write = (top: number, range: number) => {
+      shown = top;
       const fade = range ? Math.min(top / (range * FADE_SPAN), 1) : 0;
       board.style.setProperty("--rb-s", `${Math.min(top, range).toFixed(1)}px`);
       board.style.setProperty("--rb-c", fade.toFixed(3));
       board.toggleAttribute("data-collapsed", fade > 0.55);
+    };
+    const target = (range: number) => (!range ? 0 : open() ? range * FADE_SPAN : Math.max(grid.scrollTop, 0));
+    const apply = () => {
+      frame = 0;
+      if (anim) return;
+      const range = measure();
+      const top = target(range);
+      if (Math.abs(top - shown) < 0.5) return;
+      write(top, range);
+    };
+    const glide = () => {
+      if (anim) cancelAnimationFrame(anim);
+      anim = 0;
+      const range = measure();
+      const to = target(range);
+      const from = shown < 0 ? to : shown;
+      if (!range || Math.abs(to - from) < 0.5) {
+        write(to, range);
+        return;
+      }
+      const started = performance.now();
+      const DURATION = 340;
+      const step = (now: number) => {
+        /* A frame's time can be a moment before `started`: never below 0. */
+        const t = Math.min(Math.max((now - started) / DURATION, 0), 1);
+        const eased = 1 - (1 - t) ** 3;
+        write(from + (to - from) * eased, range);
+        anim = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      anim = requestAnimationFrame(step);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(apply);
     };
     grid.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
+    createEffect(on(open, glide, { defer: true }));
     onCleanup(() => {
       grid.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
+      if (anim) cancelAnimationFrame(anim);
       board.style.removeProperty("--rb-s");
       board.style.removeProperty("--rb-c");
       board.removeAttribute("data-collapsed");
