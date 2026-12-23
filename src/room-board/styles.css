@@ -19006,3 +19006,122 @@
   background: color-mix(in srgb, var(--rb-primary, #3b82f6) 14%, transparent);
 }
 .rb-cam-clip[data-active="true"] .rb-cam-clip-icon { color: #fff; background: var(--rb-primary, #3b82f6); }
+
+/* ---------- the camera overlay, clean ---------- */
+/* The picture first and largest, with what it is and the two things to do
+   on it; the cameras as tabs over it; the clips by day as plain times. */
+.rb-camx { gap: 0.9rem; }
+.rb-camx-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rb-ink) 6%, transparent);
+  overflow-x: auto;
+  scrollbar-width: none;
+  align-self: flex-start;
+  max-width: 100%;
+}
+.rb-camx-tabs::-webkit-scrollbar { display: none; }
+.rb-camx-tab {
+  flex: none;
+  max-width: 12rem;
+  padding: 0.45rem 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--rb-dim);
+  background: none;
+  cursor: pointer;
+}
+.rb-camx-tab[aria-selected="true"] { color: var(--rb-ink); background: color-mix(in srgb, var(--rb-ink) 12%, transparent); }
+
+.rb-camx-stage { max-height: none; border-radius: 1.4rem; background: #0b0d12; }
+.rb-camx-stage .rb-cam-img { object-fit: cover; }
+.rb-camx-top {
+  position: absolute;
+  inset: 0.65rem 0.65rem auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.rb-camx-top > * { pointer-events: auto; }
+.rb-camx-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgb(0 0 0 / 0.42);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.rb-camx-state > i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #4ade80; }
+.rb-camx-state[data-live="true"] > i { background: #ef4444; box-shadow: 0 0 0 3px rgb(239 68 68 / 0.3); }
+.rb-camx-keys { display: inline-flex; gap: 0.35rem; }
+.rb-camx-key {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(0 0 0 / 0.42);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+.rb-camx-key:disabled { opacity: 0.6; }
+.rb-camx-key[data-off="true"] { color: #fbbf24; }
+.rb-camx-foot {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: grid;
+  gap: 0.1rem;
+  padding: 2.4rem 0.95rem 0.8rem;
+  color: #fff;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.6));
+  pointer-events: none;
+}
+.rb-camx-foot > b { font-size: 1.05rem; font-weight: 700; }
+.rb-camx-foot > span { font-size: 0.76rem; opacity: 0.8; }
+
+.rb-camx-facts { display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; margin: 0; font-size: 0.78rem; color: var(--rb-dim); }
+.rb-camx-facts b { font-weight: 600; color: var(--rb-ink); font-variant-numeric: tabular-nums; }
+.rb-camx-facts > i { font-style: normal; opacity: 0.5; }
+
+.rb-camx-clips { display: grid; gap: 0.75rem; min-width: 0; }
+.rb-camx-clips-head { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.95rem; font-weight: 700; }
+.rb-camx-clips-head > small { font-size: 0.78rem; font-weight: 500; color: var(--rb-dim); }
+.rb-camx-day { display: grid; gap: 0.4rem; }
+.rb-camx-day-name { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--rb-dim); }
+.rb-camx-times { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rb-camx-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.42rem 0.75rem 0.42rem 0.55rem;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--rb-ink);
+  background: color-mix(in srgb, var(--rb-ink) 7%, transparent);
+  cursor: pointer;
+}
+.rb-camx-time > :first-child { color: var(--rb-primary, #3b82f6); }
+.rb-camx-time[data-active="true"] { color: #fff; background: var(--rb-primary, #3b82f6); }
+.rb-camx-time[data-active="true"] > :first-child { color: #fff; }
+.rb-board:not([data-narrow="true"]) .rb-camx-stage { max-height: 56vh; }

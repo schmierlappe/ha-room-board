@@ -285,14 +285,42 @@ export function CameraPanel(props: {
     return (bare || name).replace(/^./, (c) => c.toUpperCase());
   };
 
+  /* The clips by day: "Today" with its times, then "Yesterday", … */
+  const days = createMemo(() => {
+    const out: { day: string; clips: Clip[] }[] = [];
+    for (const clip of (clips() ?? []).slice(0, 48)) {
+      const day = clipLabel(clip).replace(/ \d{1,2}:\d{2}.*$/, "");
+      const last = out[out.length - 1];
+      if (last && last.day === day) last.clips.push(clip);
+      else out.push({ day, clips: [clip] });
+    }
+    return out;
+  });
+  const clipTimeText = (clip: Clip) =>
+    clip.at ? clip.at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : clip.title;
+
   return (
-    <div class="rb-cam-panel">
-      {/* The picker rides beside the picture rather than under the controls:
-          it is how you change what you are looking at, so it belongs next to
-          what you are looking at. It drops below the stage on a narrow
-          overlay, where a column would leave the still too small to read. */}
-      <div class="rb-cam-main">
-      <div class="rb-cam-stage" data-playing={!!playing()}>
+    <div class="rb-cam-panel rb-camx">
+      {/* The cameras as tabs: a name is what you pick by, and a row of
+          names stays one line where a strip of pictures took a third of it. */}
+      <Show when={props.cameras.length > 1}>
+        <div class="rb-camx-tabs" role="tablist">
+          <Keyed each={props.cameras}>
+            {(camera) => (
+              <button
+                class="rb-camx-tab"
+                role="tab"
+                aria-selected={camera.id === active()?.id}
+                onClick={() => props.onSelect(camera.id)}
+              >
+                <span class="rb-truncate">{camera.friendlyName ?? camera.id}</span>
+              </button>
+            )}
+          </Keyed>
+        </div>
+      </Show>
+
+      <div class="rb-cam-stage rb-camx-stage" data-playing={!!playing()}>
         <Show when={playing()} fallback={<Shot camera={active()} tick={tick()} />}>
           <Show when={video()} fallback={<div class="rb-cam-empty"><span class="rb-cam-spinner" /></div>}>
             {(src) => (
@@ -304,88 +332,85 @@ export function CameraPanel(props: {
                 playsinline
                 preload="auto"
                 onEnded={(event) => {
-                  /* Back to the start, paused, rather than a black frame. */
                   event.currentTarget.currentTime = 0;
                 }}
               />
             )}
           </Show>
-          <button class="rb-cam-close" aria-label="Back to the still" onClick={stopClip}>
-            <Icon icon="mdi:close" width="18" />
-          </button>
         </Show>
 
-        <div class="rb-cam-top">
-          <span class="rb-cam-badge" data-live={moving()}>
+        <div class="rb-camx-top">
+          <span class="rb-camx-state" data-live={moving()}>
             <i />
-            <span>{moving() ? "Motion" : "Clear"}</span>
+            {playing() ? clipLabel(playing()!) : moving() ? "Motion" : "Clear"}
           </span>
-          <span class="rb-cam-stage-name rb-truncate">
-            {active()?.friendlyName ?? "Camera"}
-          </span>
-        </div>
-
-        <span class="rb-cam-stage-age">{playing() ? clipLabel(playing()!) : sinceLabel(active()?.lastChanged)}</span>
-      </div>
-
-      <Show when={props.cameras.length > 1}>
-        <div class="rb-cam-strip">
-          <Keyed each={props.cameras}>
-            {(camera) => (
-              <button
-                class="rb-cam-thumb"
-                data-active={camera.id === active()?.id}
-                onClick={() => props.onSelect(camera.id)}
-              >
-                <Shot camera={camera} tick={tick()} />
-                <span class="rb-cam-thumb-name rb-truncate">
-                  {camera.friendlyName ?? camera.id}
-                </span>
+          <span class="rb-camx-keys">
+            <Show
+              when={playing()}
+              fallback={
+                <>
+                  <button class="rb-camx-key" disabled={busy()} aria-label="New still" title="New still" onClick={refresh}>
+                    <Icon icon={busy() ? "mdi:loading" : "mdi:camera-retake-outline"} width="18" />
+                  </button>
+                  <button
+                    class="rb-camx-key"
+                    data-off={!motionOn(active())}
+                    aria-label={motionOn(active()) ? "Motion recording on" : "Motion recording paused"}
+                    title={motionOn(active()) ? "Recording on motion" : "Recording paused"}
+                    onClick={() =>
+                      call("camera", motionOn(active()) ? "disable_motion_detection" : "enable_motion_detection", active()?.id ?? "")
+                    }
+                  >
+                    <Icon icon={motionOn(active()) ? "mdi:motion-sensor" : "mdi:motion-sensor-off"} width="18" />
+                  </button>
+                </>
+              }
+            >
+              <button class="rb-camx-key" aria-label="Back to the still" onClick={stopClip}>
+                <Icon icon="mdi:close" width="18" />
               </button>
-            )}
-          </Keyed>
+            </Show>
+          </span>
         </div>
-      </Show>
-      </div>
 
-      <div class="rb-cam-actions">
-        <button class="rb-vac-key rb-vac-key--go" disabled={busy()} onClick={refresh}>
-          <Icon icon="mdi:camera-retake-outline" width="18" />
-          <span>{busy() ? "Waking…" : "New still"}</span>
-        </button>
-
-        <button
-          class="rb-vac-key rb-cam-key"
-          data-active={motionOn(active())}
-          onClick={() =>
-            call(
-              "camera",
-              motionOn(active()) ? "disable_motion_detection" : "enable_motion_detection",
-              active()?.id ?? "",
-            )
-          }
-        >
-          <Icon
-            icon={motionOn(active()) ? "mdi:motion-sensor" : "mdi:motion-sensor-off"}
-            width="18"
-          />
-          <span>{motionOn(active()) ? "Recording" : "Paused"}</span>
-        </button>
+        <Show when={!playing()}>
+          <div class="rb-camx-foot">
+            <b class="rb-truncate">{active()?.friendlyName ?? "Camera"}</b>
+            <span>
+              {sinceLabel(active()?.lastChanged) || "No still yet"}
+              {motionOn(active()) ? "" : " · recording paused"}
+            </span>
+          </div>
+        </Show>
       </div>
 
       <Show when={note()}>
         <p class="rb-vac-status">{note()}</p>
       </Show>
 
+      <Show when={readings().length}>
+        <p class="rb-camx-facts">
+          <For each={readings()}>
+            {(sensor, at) => (
+              <>
+                {at() ? <i aria-hidden="true">·</i> : null}
+                <span>
+                  {shortName(sensor)} <b>{sensor.state}{sensor.unitOfMeasurement ? ` ${sensor.unitOfMeasurement}` : ""}</b>
+                </span>
+              </>
+            )}
+          </For>
+        </p>
+      </Show>
+
       <Show when={folder()}>
-        <section class="rb-cam-clips">
-          <header class="rb-cam-clips-head">
-            <Icon icon="mdi:filmstrip" width="16" />
-            <b>Clips</b>
+        <section class="rb-camx-clips">
+          <h4 class="rb-camx-clips-head">
+            Clips
             <Show when={clips()?.length}>
               <small>{clips()!.length}</small>
             </Show>
-          </header>
+          </h4>
           <Show
             when={clips()?.length}
             fallback={
@@ -398,46 +423,31 @@ export function CameraPanel(props: {
               </p>
             }
           >
-            <div class="rb-cam-clip-row">
-              <For each={clips()!.slice(0, 40)}>
-                {(clip) => (
-                  <button
-                    class="rb-cam-clip"
-                    data-active={playing()?.id === clip.id}
-                    aria-label={`Play the clip from ${clipLabel(clip)}`}
-                    onClick={() => void play(clip)}
-                  >
-                    <span class="rb-cam-clip-icon">
-                      <Icon icon={playing()?.id === clip.id && loadingClip() ? "mdi:loading" : "mdi:play"} width="16" />
-                    </span>
-                    <span class="rb-cam-clip-text">
-                      <b>{clipLabel(clip).replace(/ \d{1,2}:\d{2}.*$/, "")}</b>
-                      <small>{clip.at ? clip.at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""}</small>
-                    </span>
-                  </button>
-                )}
-              </For>
-            </div>
+            <For each={days()}>
+              {(group) => (
+                <div class="rb-camx-day">
+                  <span class="rb-camx-day-name">{group.day}</span>
+                  <div class="rb-camx-times">
+                    <For each={group.clips}>
+                      {(clip) => (
+                        <button
+                          class="rb-camx-time"
+                          data-active={playing()?.id === clip.id}
+                          aria-label={`Play the clip from ${clipLabel(clip)}`}
+                          onClick={() => void play(clip)}
+                        >
+                          <Icon icon={playing()?.id === clip.id && loadingClip() ? "mdi:loading" : "mdi:play"} width="13" />
+                          {clipTimeText(clip)}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              )}
+            </For>
           </Show>
         </section>
       </Show>
-
-      <Show when={readings().length}>
-        <div class="rb-cam-readings">
-          <For each={readings()}>
-            {(sensor) => (
-              <span class="rb-cam-reading">
-                <span class="rb-truncate">{shortName(sensor)}</span>
-                <b>
-                  {sensor.state}
-                  {sensor.unitOfMeasurement ? ` ${sensor.unitOfMeasurement}` : ""}
-                </b>
-              </span>
-            )}
-          </For>
-        </div>
-      </Show>
-
     </div>
   );
 }
