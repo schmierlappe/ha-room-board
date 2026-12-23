@@ -18394,9 +18394,14 @@
    scrolls the tiles as a swipe on a tile does (turning them off there
    stopped iOS scrolling the grid at all); a tap on it is handed on to what
    is under it — the weather, who is home, the name (index.tsx). */
-/* An overlay opens where the tiles start — higher once they have scrolled up. */
+/* An overlay opens under the strip, at the height it has after a scroll.
+   It is laid out there once, and while the header folds up it only rides
+   up with it by transform — moving its margin instead laid the whole sheet
+   out again on every frame, and it hung as it opened. */
 .rb-board[data-narrow="true"][data-overlay="true"]:has(> .rb-scene > :is(.rb-scene-photo, .rb-sky)):not(:has(.rb-grid[data-arranging="true"])) > .rb-panel {
-  margin-top: calc(var(--rb-head-e) - var(--rb-head-c) - var(--rb-float) - var(--rb-s, 0px));
+  margin-top: calc(var(--rb-head-e) - var(--rb-head-c) - var(--rb-float) - var(--rb-range, 0px));
+  transform: translate3d(0, calc(var(--rb-range, 0px) - var(--rb-s, 0px)), 0);
+  will-change: transform;
 }
 .rb-board[data-narrow="true"] .rb-scene {
   padding-bottom: calc(1rem + var(--rb-float) - var(--rb-overlap));

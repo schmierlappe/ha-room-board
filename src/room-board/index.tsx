@@ -1538,6 +1538,7 @@ function RoomBoard(props: { config: Config }) {
       shown = top;
       const fade = range ? Math.min(top / (range * FADE_SPAN), 1) : 0;
       board.style.setProperty("--rb-s", `${Math.min(top, range).toFixed(1)}px`);
+      board.style.setProperty("--rb-range", `${range.toFixed(1)}px`);
       board.style.setProperty("--rb-c", fade.toFixed(3));
       board.toggleAttribute("data-collapsed", fade > 0.55);
     };
@@ -1560,11 +1561,14 @@ function RoomBoard(props: { config: Config }) {
         write(to, range);
         return;
       }
-      const started = performance.now();
-      const DURATION = 340;
+      /* Timed from the first frame drawn, not from now: opening mounts the
+         overlay in this very frame, and a clock started before it would
+         spend its first stretch on that and then jump. */
+      let started = -1;
+      const DURATION = 380;
       const step = (now: number) => {
-        /* A frame's time can be a moment before `started`: never below 0. */
-        const t = Math.min(Math.max((now - started) / DURATION, 0), 1);
+        if (started < 0) started = now;
+        const t = Math.min((now - started) / DURATION, 1);
         const eased = 1 - (1 - t) ** 3;
         write(from + (to - from) * eased, range);
         anim = t < 1 ? requestAnimationFrame(step) : 0;
@@ -1583,6 +1587,7 @@ function RoomBoard(props: { config: Config }) {
       if (anim) cancelAnimationFrame(anim);
       board.style.removeProperty("--rb-s");
       board.style.removeProperty("--rb-c");
+      board.style.removeProperty("--rb-range");
       board.removeAttribute("data-collapsed");
     });
   });
