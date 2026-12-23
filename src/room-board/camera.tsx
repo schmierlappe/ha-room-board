@@ -10,7 +10,7 @@ import { Keyed } from "./keyed";
 import { openable } from "./util";
 import { errorMessage } from "../errors";
 import { Half } from "./half";
-import { clipLabel, clipUrl, listClips, type Clip } from "./clips";
+import { clipLabel, clipUrl, folderLabel, listClips, type Clip } from "./clips";
 
 /** The still, as a background rather than an <img>, so it can crop freely. */
 function Shot(props: { camera: EntityView | undefined; tick: number }) {
@@ -227,24 +227,27 @@ export function CameraPanel(props: {
      saves new ones every half hour). Played in the stage, in place of the
      still, until closed. */
   const [clips, setClips] = createSignal<Clip[] | undefined>();
-  const [clipsError, setClipsError] = createSignal(false);
+  const [clipsError, setClipsError] = createSignal<string | undefined>();
   const [playing, setPlaying] = createSignal<Clip | undefined>();
   const [video, setVideo] = createSignal<string | undefined>();
   const [loadingClip, setLoadingClip] = createSignal(false);
-  const folder = () => (props.clipsFolder ?? "").trim();
+  /* The folder: the option, else Blink's usual place — also when the option
+     never reached the card (an old config the schema did not parse). Only an
+     option set to empty turns the clips off. */
+  const folder = () => (props.clipsFolder ?? "/media/blink").trim();
   createEffect(() => {
     const id = active()?.id;
     const where = folder();
     setPlaying(undefined);
     setVideo(undefined);
     setClips(undefined);
-    setClipsError(false);
+    setClipsError(undefined);
     if (!id || !where) return;
     let live = true;
     const load = () =>
       listClips(where, id).then(
-        (found) => live && (setClips(found), setClipsError(false)),
-        () => live && (setClips((now) => now ?? []), setClipsError(true)),
+        (found) => live && (setClips(found), setClipsError(undefined)),
+        (error) => live && (setClips((now) => now ?? []), setClipsError(errorMessage(error, "Home Assistant could not open the folder"))),
       );
     void load();
     const timer = setInterval(load, 5 * 60_000);
@@ -384,7 +387,11 @@ export function CameraPanel(props: {
             when={clips()?.length}
             fallback={
               <p class="rb-cam-clips-none">
-                {clips() === undefined ? "Looking for clips…" : clipsError() ? "The clips could not be read." : "No clips saved yet."}
+                {clips() === undefined
+                  ? "Looking for clips…"
+                  : clipsError()
+                    ? `Could not read ${folderLabel(folder(), active()?.id ?? "")}: ${clipsError()}`
+                    : `No clips in ${folderLabel(folder(), active()?.id ?? "")} yet.`}
               </p>
             }
           >

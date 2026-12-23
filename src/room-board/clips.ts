@@ -43,22 +43,42 @@ export function clipTime(title: string): Date | undefined {
 
 const VIDEO = /\.(mp4|m4v|mov|webm)$/i;
 
-/** The camera's clips, newest first. Undefined folder contents (none saved yet) is an empty list. */
+/** The folder as a person reads it: "/media/blink/back_entrance". */
+export function folderLabel(folder: string, camera: string): string {
+  const slug = camera.split(".")[1] ?? camera;
+  const base = folder.trim().replace(/\/+$/, "");
+  return base.startsWith("media-source://") ? `${base}/${slug}` : `/${base.replace(/^\/+/, "")}/${slug}`;
+}
+
+export class ClipsError extends Error {}
+
+const browse = (id: string) =>
+  hass().connection.sendMessagePromise<{ children?: BrowseItem[] }>({ type: "media_source/browse_media", media_content_id: id });
+
+const isVideo = (item: BrowseItem) =>
+  item.can_play !== false &&
+  (item.media_class === "video" || VIDEO.test(item.title) || /^video/.test(item.media_content_type ?? ""));
+
+/** The camera's clips, newest first — also those one folder down (a folder per day). */
 export async function listClips(folder: string, camera: string): Promise<Clip[]> {
   let reply: { children?: BrowseItem[] };
   try {
-    reply = await hass().connection.sendMessagePromise<{ children?: BrowseItem[] }>({
-      type: "media_source/browse_media",
-      media_content_id: folderId(folder, camera),
-    });
+    reply = await browse(folderId(folder, camera));
   } catch (error) {
-    /* A folder that does not exist yet: no clips, not a failure. */
-    if (/not.?found|unknown|does not exist|invalid/i.test(String((error as { message?: string })?.message ?? error))) return [];
-    throw error;
+    const message = String((error as { message?: string })?.message ?? error);
+    throw new ClipsError(message || "Home Assistant could not open the folder");
   }
-  const clips = (reply?.children ?? [])
-    .filter((item) => item.can_play !== false && (item.media_class === "video" || VIDEO.test(item.title) || /^video/.test(item.media_content_type ?? "")))
-    .map((item) => ({ id: item.media_content_id, title: item.title, at: clipTime(item.title) }));
+  const children = reply?.children ?? [];
+  const items = children.filter(isVideo);
+  const folders = children.filter((item) => item.can_expand && !isVideo(item)).slice(0, 14);
+  for (const sub of folders) {
+    try {
+      items.push(...((await browse(sub.media_content_id))?.children ?? []).filter(isVideo));
+    } catch {
+      /* A folder that cannot be read is skipped; the rest still show. */
+    }
+  }
+  const clips = items.map((item) => ({ id: item.media_content_id, title: item.title, at: clipTime(item.title) }));
   clips.sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0) || b.title.localeCompare(a.title));
   return clips;
 }
