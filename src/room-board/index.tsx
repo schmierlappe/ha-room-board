@@ -1527,6 +1527,7 @@ function RoomBoard(props: { config: Config }) {
     let shown = -1;
     let frame = 0;
     let anim = 0;
+    let gliding = 0;
     const open = () => panel() !== undefined;
     const measure = () => {
       const scene = sceneEl;
@@ -1545,35 +1546,42 @@ function RoomBoard(props: { config: Config }) {
     const target = (range: number) => (!range ? 0 : open() ? range * FADE_SPAN : Math.max(grid.scrollTop, 0));
     const apply = () => {
       frame = 0;
-      if (anim) return;
+      if (anim || gliding) return;
       const range = measure();
       const top = target(range);
       if (Math.abs(top - shown) < 0.5) return;
       write(top, range);
     };
+    /* The fold on opening or closing an overlay is the browser's to run, as
+       CSS transitions of transform and opacity: they go on the compositor,
+       so building the overlay's content cannot make them stutter (stepping
+       the values from script each frame did, on a phone). Two frames first,
+       so the overlay is drawn where it starts before it moves. */
+    const GLIDE = 420;
     const glide = () => {
       if (anim) cancelAnimationFrame(anim);
+      if (gliding) clearTimeout(gliding);
       anim = 0;
+      gliding = 0;
       const range = measure();
       const to = target(range);
-      const from = shown < 0 ? to : shown;
-      if (!range || Math.abs(to - from) < 0.5) {
+      if (!range || Math.abs(to - shown) < 0.5) {
+        board.removeAttribute("data-gliding");
         write(to, range);
         return;
       }
-      /* Timed from the first frame drawn, not from now: opening mounts the
-         overlay in this very frame, and a clock started before it would
-         spend its first stretch on that and then jump. */
-      let started = -1;
-      const DURATION = 380;
-      const step = (now: number) => {
-        if (started < 0) started = now;
-        const t = Math.min((now - started) / DURATION, 1);
-        const eased = 1 - (1 - t) ** 3;
-        write(from + (to - from) * eased, range);
-        anim = t < 1 ? requestAnimationFrame(step) : 0;
-      };
-      anim = requestAnimationFrame(step);
+      anim = requestAnimationFrame(() => {
+        anim = requestAnimationFrame(() => {
+          anim = 0;
+          board.setAttribute("data-gliding", "");
+          write(target(range), range);
+          gliding = window.setTimeout(() => {
+            gliding = 0;
+            board.removeAttribute("data-gliding");
+            apply();
+          }, GLIDE + 80);
+        });
+      });
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(apply);
@@ -1585,6 +1593,8 @@ function RoomBoard(props: { config: Config }) {
       grid.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
       if (anim) cancelAnimationFrame(anim);
+      if (gliding) clearTimeout(gliding);
+      board.removeAttribute("data-gliding");
       board.style.removeProperty("--rb-s");
       board.style.removeProperty("--rb-c");
       board.style.removeProperty("--rb-range");

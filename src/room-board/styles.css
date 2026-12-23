@@ -18914,3 +18914,18 @@
   }
 }
 .rb-board[data-scheme="light"] .rb-wash-hero-meta .rb-wash-ready { color: #16a34a; }
+
+/* Opening or closing an overlay on a phone: the header folds and the sheet
+   rises as transitions (index.tsx sets data-gliding for their length), run
+   by the compositor; scrolling never sets it, so the picture still follows
+   a finger 1:1. The sheet fades in rather than also sliding sideways. */
+.rb-board[data-narrow="true"][data-gliding] > .rb-panel,
+.rb-board[data-narrow="true"][data-gliding] .rb-panel-head,
+.rb-board[data-narrow="true"][data-gliding] .rb-scene > .rb-scene-photo,
+.rb-board[data-narrow="true"][data-gliding] .rb-scene-head > *,
+.rb-board[data-narrow="true"][data-gliding] :is(.rb-wxh-big, .rb-wxh-mini) {
+  transition:
+    transform 0.42s cubic-bezier(0.22, 0.8, 0.24, 1),
+    opacity 0.42s cubic-bezier(0.22, 0.8, 0.24, 1) !important;
+}
+.rb-board[data-narrow="true"] .rb-sheet { animation: rb-fade 0.22s ease-out; }
