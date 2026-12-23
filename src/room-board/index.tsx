@@ -40,7 +40,7 @@ import {
   remoteProfilesField,
 } from "../media-player/remote-config";
 import { ActivityCard, ActivityPanel } from "./activity";
-import { ApplianceCard, AppliancePanel, LaundryButton, MachineGlyph, appliancesOf, canUnload, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
+import { ApplianceCard, AppliancePanel, LaundryButton, MachineGlyph, appliancesOf, isBusy, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
 import { RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
 import { z } from "zod";
@@ -1146,7 +1146,7 @@ function RoomBoard(props: { config: Config }) {
     openings: "Doors & windows",
     locks: "Locks",
     plex: "Recently added",
-    appliance: "Appliances",
+    appliance: "Laundry",
     routes: "Routes",
     vacuum: "Vacuum",
     climate: "Air temperature",
@@ -1274,7 +1274,7 @@ function RoomBoard(props: { config: Config }) {
   const houseMachines = createMemo(() => appliancesOf(laundryAll()));
   /* Running, or done and waiting to be emptied (WashData's Unload button). */
   const busyMachines = createMemo(
-    () => houseMachines().filter((machine) => isRunning(machine) || canUnload(machine)),
+    () => houseMachines().filter(isBusy),
     [],
     { equals: (a, b) => a.length === b.length && a.every((m, i) => m === b[i]) },
   );

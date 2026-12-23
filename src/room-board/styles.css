@@ -15925,35 +15925,40 @@
 .rb-card--wash[data-shape="small"] .rb-wash-stage { flex: 1; }
 
 /* ---------- the overlay ---------- */
+/* Only what is busy, each as one calm panel: the machine, its name and
+   programme, the minutes left large, a bar to "ready at", one quiet line. */
+.rb-wash-panel { gap: 0.9rem; }
 .rb-wash-block {
   --wash-accent: #38bdf8;
   position: relative;
   overflow: hidden;
-  gap: 0.9rem !important;
-  padding: 1.1rem !important;
+  gap: 1rem !important;
+  padding: 1.25rem !important;
+  border-radius: 1.5rem !important;
 }
 .rb-wash-block::before {
   content: "";
   position: absolute;
-  inset: -40% 40% 40% -20%;
+  inset: -50% 35% 35% -25%;
   pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--wash-accent) 22%, transparent), transparent);
-  opacity: 0.35;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--wash-accent) 24%, transparent), transparent);
 }
-.rb-wash-block:is([data-on="true"], [data-done="true"])::before { opacity: 1; }
 .rb-wash-block > * { position: relative; }
-.rb-wash-hero { gap: 1.2rem !important; }
-.rb-wash-hero-art { flex: none; width: 8.5rem; height: 8.5rem; }
+.rb-wash-hero { gap: 1.25rem !important; }
+.rb-wash-hero-art { flex: none; width: 7.5rem; height: 7.5rem; }
 .rb-wash-hero-art .rb-wash-svg { width: 100%; height: 100%; max-height: none; }
-.rb-wash-hero-meta { gap: 0.25rem; }
-.rb-wash-name { font-size: 1.35rem !important; font-weight: 700 !important; letter-spacing: -0.01em; }
-.rb-wash-state { opacity: 1 !important; color: var(--rb-dim); text-transform: none !important; }
-.rb-wash-countdown { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.35rem; }
-.rb-wash-countdown .rb-wash-big { font-size: 2.4rem; }
-.rb-wash-eta { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--rb-dim); }
-.rb-wash-eta b { color: var(--rb-ink); font-variant-numeric: tabular-nums; }
-.rb-wash-block .rb-wash-bar > i { background: var(--wash-accent); box-shadow: 0 0 10px color-mix(in srgb, var(--wash-accent) 60%, transparent); }
-.rb-wash-block .rb-wash-numbers { opacity: 1; color: var(--rb-dim); margin-top: 0.3rem; }
+.rb-wash-hero-meta { gap: 0.2rem; }
+.rb-wash-name { font-size: 1.3rem !important; font-weight: 700 !important; letter-spacing: -0.01em; }
+.rb-wash-state { opacity: 1 !important; color: var(--rb-dim); font-size: 0.86rem !important; text-transform: none !important; }
+.rb-wash-hero-meta .rb-wash-big { margin-top: 0.35rem; font-size: 2.8rem; }
+.rb-wash-hero-meta .rb-wash-ready { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.3rem; font-size: 1.15rem; font-weight: 700; }
+.rb-wash-hero-meta .rb-wash-unload { align-self: flex-start; margin-top: 0.6rem; }
+.rb-wash-progress { display: grid; gap: 0.45rem; }
+.rb-wash-block .rb-wash-bar--lg { height: 0.45rem; margin: 0; }
+.rb-wash-block .rb-wash-bar > i { background: var(--wash-accent); box-shadow: 0 0 10px color-mix(in srgb, var(--wash-accent) 55%, transparent); }
+.rb-wash-block .rb-wash-numbers { opacity: 1; font-size: 0.78rem; color: var(--rb-dim); }
+.rb-wash-numbers b { color: var(--rb-ink); font-weight: 650; }
+.rb-wash-quiet { font-size: 0.78rem; color: var(--rb-dim); font-variant-numeric: tabular-nums; }
 
 .rb-wash-care-banner {
   display: flex;
@@ -15969,54 +15974,17 @@
 .rb-wash-care-banner b { color: var(--rb-ink); font-size: 0.86rem; }
 .rb-wash-care-banner small { color: var(--rb-dim); font-size: 0.74rem; }
 
-.rb-wash-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); gap: 0.5rem; }
-.rb-wash-stat {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-  padding: 0.65rem 0.7rem;
-  border-radius: 0.9rem;
-  background: color-mix(in srgb, var(--rb-ink) 6%, transparent);
-}
-.rb-wash-stat-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.65rem;
-  color: var(--wash-accent);
-  background: color-mix(in srgb, var(--wash-accent) 16%, transparent);
-}
-.rb-wash-stat-text { display: grid; min-width: 0; }
-.rb-wash-stat-text small { font-size: 0.68rem; color: var(--rb-dim); }
-.rb-wash-stat-text b { font-size: 0.95rem; font-weight: 700; color: var(--rb-ink); font-variant-numeric: tabular-nums; }
-.rb-wash-stat-text > span { font-size: 0.7rem; color: var(--rb-dim); }
-
-.rb-wash-all > summary {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  width: fit-content;
-  padding: 0.35rem 0.7rem;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--rb-dim);
-  cursor: pointer;
-  list-style: none;
-  background: color-mix(in srgb, var(--rb-ink) 6%, transparent);
-}
-.rb-wash-all > summary::-webkit-details-marker { display: none; }
-.rb-wash-all > summary small { opacity: 0.7; }
-.rb-wash-all[open] .rb-wash-all-caret { rotate: 180deg; }
-.rb-wash-all > .rb-cam-readings { margin-top: 0.6rem; }
+/* Nothing busy: one quiet line per machine. */
+.rb-wash-idle { display: grid; justify-items: center; gap: 0.55rem; padding: 2.5rem 1rem; text-align: center; color: var(--rb-dim); }
+.rb-wash-idle-icon { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 50%; background: color-mix(in srgb, var(--rb-ink) 7%, transparent); }
+.rb-wash-idle > b { margin-bottom: 0.4rem; font-size: 1.05rem; color: var(--rb-ink); }
+.rb-wash-idle-row { display: flex; align-items: center; gap: 0.5rem; width: min(100%, 18rem); font-size: 0.86rem; }
+.rb-wash-idle-row > span { flex: 1; text-align: left; color: var(--rb-ink); }
+.rb-wash-idle-row > small { font-size: 0.78rem; }
 
 @media (max-width: 520px) {
-  .rb-wash-hero { flex-direction: column; align-items: flex-start !important; }
-  .rb-wash-hero-art { width: 7rem; height: 7rem; align-self: center; }
-  .rb-wash-hero-meta { width: 100%; }
+  .rb-wash-hero-art { width: 6.2rem; height: 6.2rem; }
+  .rb-wash-hero-meta .rb-wash-big { font-size: 2.4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rb-wash-pill > i { animation: none !important; }
@@ -18940,3 +18908,4 @@
     gap: 0.55rem 1.6rem;
   }
 }
+.rb-board[data-scheme="light"] .rb-wash-hero-meta .rb-wash-ready { color: #16a34a; }

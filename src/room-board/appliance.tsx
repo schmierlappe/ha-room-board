@@ -587,44 +587,6 @@ export function ApplianceCard(props: { machine: Appliance; onOpen: () => void })
   );
 }
 
-/** One figure in the overlay's grid. */
-function Stat(props: { icon: string; label: string; value: string; sub?: string }) {
-  return (
-    <div class="rb-wash-stat">
-      <span class="rb-wash-stat-icon">
-        <Icon icon={props.icon} width="16" />
-      </span>
-      <span class="rb-wash-stat-text">
-        <small>{props.label}</small>
-        <b class="rb-truncate">{props.value}</b>
-        <Show when={props.sub}>
-          <span class="rb-truncate">{props.sub}</span>
-        </Show>
-      </span>
-    </div>
-  );
-}
-
-/** "Washing Machine Current Power" → "Current Power", under the machine's own heading. */
-const shortName = (entity: EntityView, machine: Appliance) => {
-  const name = entity.friendlyName ?? entity.id;
-  const words = machine.name.toLowerCase();
-  const trimmed = name.replace(/^laundry\s+/i, "");
-  return trimmed.toLowerCase().startsWith(words) ? trimmed.slice(words.length).trim() || name : name;
-};
-
-const reading = (entity: EntityView) => {
-  if (entity.deviceClass === "timestamp") {
-    const since = sinceLabel(entity.state);
-    if (since) return since;
-  }
-  const value = numeric(entity);
-  const unit = entity.unitOfMeasurement ?? "";
-  if (value !== undefined && /^s$/i.test(unit) && value >= 60) return spoken(value / 60);
-  return `${label(entity.state)}${unit ? ` ${unit}` : ""}`;
-};
-
-/** The overlay: each machine at size, what it is doing, its last run, and everything it reports. */
 /**
  * In the Overview line of a room without the machines: what runs, how long
  * it has left, and the way to its overlay. "Washer · 42 min", both side by
@@ -663,79 +625,93 @@ export function LaundryButton(props: { machines: Appliance[]; onOpen: () => void
   );
 }
 
+/** Busy: running, or done with the drum still to be emptied. */
+export const isBusy = (machine: Appliance) => isRunning(machine) || canUnload(machine);
+
+/**
+ * The overlay: only the machines that are busy, each as one calm panel — the
+ * machine turning, its name and programme, the minutes left as the one big
+ * figure, a bar from start to "ready at", and a quiet line of what else
+ * matters now. Done, it says so in green with the button to mark it emptied.
+ * With nothing busy, a short line per machine says when it last ran.
+ */
 export function AppliancePanel(props: { machines: Appliance[] }) {
-  const readings = (machine: Appliance) =>
-    machine.all
-      .filter((entity) => known(entity))
-      .sort((a, b) => shortName(a, machine).localeCompare(shortName(b, machine)));
+  const busy = () => props.machines.filter(isBusy);
 
   return (
     <div class="rb-wash-panel">
-      <For each={props.machines}>
+      <For each={busy()}>
         {(machine) => {
           const m = () => readMachine(machine);
-          const headline = () => {
-            const now = m();
-            if (now.done) return `Ready to unload${now.finishedAgo ? ` · finished ${now.finishedAgo}` : ""}`;
-            if (now.running) return [now.program, now.phase].filter(Boolean).join(" · ") || now.stateText;
-            return now.lastAgo ? `Last ran ${now.lastAgo}` : now.stateText;
-          };
+          const time = () => splitTime(m().left);
+          const detail = () => [m().program, m().phase].filter(Boolean).join(" · ");
+          const finished = () => m().finishedAgo || sinceLabel(machine.state?.lastChanged);
+          const extras = () =>
+            [m().elapsed ? `${m().elapsed} in` : "", m().power].filter(Boolean);
 
           return (
             <section
               class="rb-wash-block"
               data-kind={m().kind}
               data-on={m().running}
-              data-done={m().done}
-              style={{ "--wash-accent": m().accent }}
+              data-done={!m().running}
+              style={{ "--wash-accent": m().running ? m().accent : "#22c55e" }}
             >
               <div class="rb-wash-hero">
                 <div class="rb-wash-hero-art">
-                  <Washer kind={m().kind} running={m().running} spinning={m().spinning} done={m().done} progress={m().percent} />
+                  <Washer kind={m().kind} running={m().running} spinning={m().spinning} done={!m().running} progress={m().percent} />
                 </div>
 
                 <div class="rb-wash-hero-meta">
-                  <span class="rb-wash-pill" data-live={m().running || m().done}>
-                    <i />
-                    <span>{m().pill}</span>
-                  </span>
                   <h3 class="rb-wash-name">{machine.name}</h3>
-                  <span class="rb-wash-state">{headline()}</span>
-                  <Show when={m().unload}>
-                    <UnloadButton machine={machine} size="lg" />
-                  </Show>
-
-                  <Show when={m().running}>
-                    <div class="rb-wash-countdown">
-                      <Show when={splitTime(m().left)}>
-                        {(parts) => (
-                          <b class="rb-wash-big">
-                            {parts()[0]}
-                            <small>{parts()[1]} left</small>
-                          </b>
-                        )}
-                      </Show>
-                      <Show when={readyAt(m().left)}>
-                        <span class="rb-wash-eta">
-                          <Icon icon="mdi:clock-check-outline" width="14" />
-                          Ready at <b>{readyAt(m().left)}</b>
-                        </span>
-                      </Show>
-                    </div>
-                    <Show when={m().percent !== undefined}>
-                      <span class="rb-wash-bar rb-wash-bar--lg" aria-hidden="true">
-                        <i style={{ width: `${m().percent}%` }} />
-                      </span>
-                      <span class="rb-wash-numbers">
-                        <span>{Math.round(m().percent!)}% done</span>
-                        <Show when={m().elapsed}>
-                          <span>{m().elapsed} in</span>
-                        </Show>
-                      </span>
+                  <Show
+                    when={m().running}
+                    fallback={
+                      <>
+                        <b class="rb-wash-ready">
+                          <Icon icon="mdi:check-circle" width="22" />
+                          Ready to unload
+                        </b>
+                        <span class="rb-wash-state">{finished() ? `Finished ${finished()}` : "Finished"}</span>
+                        <UnloadButton machine={machine} size="lg" />
+                      </>
+                    }
+                  >
+                    <Show when={detail()}>
+                      <span class="rb-wash-state">{detail()}</span>
+                    </Show>
+                    <Show
+                      when={time()}
+                      fallback={<b class="rb-wash-big">{m().percent !== undefined ? `${Math.round(m().percent!)}%` : m().stateText}</b>}
+                    >
+                      {(parts) => (
+                        <b class="rb-wash-big">
+                          {parts()[0]}
+                          <small>{parts()[1]} left</small>
+                        </b>
+                      )}
                     </Show>
                   </Show>
                 </div>
               </div>
+
+              <Show when={m().running && (m().percent !== undefined || readyAt(m().left))}>
+                <div class="rb-wash-progress">
+                  <span class="rb-wash-bar rb-wash-bar--lg" aria-hidden="true">
+                    <i style={{ width: `${m().percent ?? 0}%` }} />
+                  </span>
+                  <span class="rb-wash-numbers">
+                    <span>{m().percent !== undefined ? `${Math.round(m().percent!)}%` : ""}</span>
+                    <Show when={readyAt(m().left)}>
+                      <span>Ready at <b>{readyAt(m().left)}</b></span>
+                    </Show>
+                  </span>
+                </div>
+              </Show>
+
+              <Show when={m().running && extras().length}>
+                <span class="rb-wash-quiet">{extras().join(" · ")}</span>
+              </Show>
 
               <Show when={m().due}>
                 <div class="rb-wash-care-banner">
@@ -746,57 +722,30 @@ export function AppliancePanel(props: { machines: Appliance[] }) {
                   </span>
                 </div>
               </Show>
-
-              <div class="rb-wash-stats">
-                <Show when={m().running && m().power}>
-                  <Stat icon="mdi:flash" label="Power now" value={m().power} />
-                </Show>
-                <Show when={m().running && m().program}>
-                  <Stat icon="mdi:tune-variant" label="Programme" value={m().program} />
-                </Show>
-                <Show when={m().lastAgo || m().lastDuration}>
-                  <Stat
-                    icon="mdi:history"
-                    label="Last run"
-                    value={m().lastAgo || m().lastDuration}
-                    sub={m().lastAgo ? m().lastDuration : undefined}
-                  />
-                </Show>
-                <Show when={m().lastEnergy}>
-                  <Stat icon="mdi:lightning-bolt-outline" label="Last run used" value={m().lastEnergy} />
-                </Show>
-                <Show when={m().cycles !== undefined}>
-                  <Stat icon="mdi:counter" label="Cycles" value={String(m().cycles)} />
-                </Show>
-                <Show when={m().energy}>
-                  <Stat icon="mdi:chart-bar" label="Energy, all time" value={m().energy} />
-                </Show>
-              </div>
-
-              <details class="rb-wash-all">
-                <summary>
-                  <Icon icon="mdi:format-list-bulleted" width="14" />
-                  All sensors <small>{readings(machine).length}</small>
-                  <Icon class="rb-wash-all-caret" icon="mdi:chevron-down" width="16" />
-                </summary>
-                <div class="rb-cam-readings">
-                  <For each={readings(machine)}>
-                    {(entity) => (
-                      <span class="rb-cam-reading">
-                        <span class="rb-truncate">{shortName(entity, machine)}</span>
-                        <b>{reading(entity)}</b>
-                      </span>
-                    )}
-                  </For>
-                </div>
-              </details>
             </section>
           );
         }}
       </For>
 
-      <Show when={!props.machines.length}>
-        <p class="rb-act-none">No appliance in this room reports a programme yet.</p>
+      <Show when={!busy().length}>
+        <div class="rb-wash-idle">
+          <span class="rb-wash-idle-icon">
+            <Icon icon="mdi:washing-machine-off" width="26" />
+          </span>
+          <b>Nothing running</b>
+          <For each={props.machines}>
+            {(machine) => {
+              const m = () => readMachine(machine);
+              return (
+                <span class="rb-wash-idle-row">
+                  <Icon icon={m().kind === "dryer" ? "mdi:tumble-dryer" : "mdi:washing-machine"} width="16" />
+                  <span class="rb-truncate">{machine.name}</span>
+                  <small>{m().lastAgo ? `ran ${m().lastAgo}` : m().stateText}</small>
+                </span>
+              );
+            }}
+          </For>
+        </div>
       </Show>
     </div>
   );
