@@ -10,6 +10,7 @@ import { Keyed } from "./keyed";
 import { openable } from "./util";
 import { errorMessage } from "../errors";
 import { Half } from "./half";
+import { clipLabel, clipUrl, listClips, type Clip } from "./clips";
 
 /** The still, as a background rather than an <img>, so it can crop freely. */
 function Shot(props: { camera: EntityView | undefined; tick: number }) {
@@ -177,6 +178,8 @@ export function CameraPanel(props: {
   cameras: EntityView[];
   activeId: string;
   onSelect: (id: string) => void;
+  /** Where Blink's saved clips are, one sub-folder per camera. Empty: none. */
+  clipsFolder?: string;
 }) {
   const domains = useDomains();
   const { callService } = useService();
@@ -219,6 +222,57 @@ export function CameraPanel(props: {
     setTimeout(() => setTick(Date.now()), 2500);
   };
 
+  /* The saved clips: listed when the overlay opens and when the camera
+     changes, again every few minutes while it stays open (the automation
+     saves new ones every half hour). Played in the stage, in place of the
+     still, until closed. */
+  const [clips, setClips] = createSignal<Clip[] | undefined>();
+  const [clipsError, setClipsError] = createSignal(false);
+  const [playing, setPlaying] = createSignal<Clip | undefined>();
+  const [video, setVideo] = createSignal<string | undefined>();
+  const [loadingClip, setLoadingClip] = createSignal(false);
+  const folder = () => (props.clipsFolder ?? "").trim();
+  createEffect(() => {
+    const id = active()?.id;
+    const where = folder();
+    setPlaying(undefined);
+    setVideo(undefined);
+    setClips(undefined);
+    setClipsError(false);
+    if (!id || !where) return;
+    let live = true;
+    const load = () =>
+      listClips(where, id).then(
+        (found) => live && (setClips(found), setClipsError(false)),
+        () => live && (setClips((now) => now ?? []), setClipsError(true)),
+      );
+    void load();
+    const timer = setInterval(load, 5 * 60_000);
+    onCleanup(() => {
+      live = false;
+      clearInterval(timer);
+    });
+  });
+  const play = async (clip: Clip) => {
+    if (playing()?.id === clip.id) return;
+    setPlaying(clip);
+    setVideo(undefined);
+    setLoadingClip(true);
+    try {
+      const url = await clipUrl(clip.id);
+      if (playing()?.id === clip.id) setVideo(url);
+    } catch (error) {
+      setNote(errorMessage(error, "The clip could not be opened"));
+      setPlaying(undefined);
+    } finally {
+      setLoadingClip(false);
+    }
+  };
+  const stopClip = () => {
+    setPlaying(undefined);
+    setVideo(undefined);
+  };
+
   const shortName = (entity: EntityView) => {
     const name = entity.friendlyName ?? entity.id;
     const bare = name.replace(new RegExp(slug().replaceAll("_", "[ _]"), "i"), "").trim();
@@ -232,8 +286,28 @@ export function CameraPanel(props: {
           what you are looking at. It drops below the stage on a narrow
           overlay, where a column would leave the still too small to read. */}
       <div class="rb-cam-main">
-      <div class="rb-cam-stage">
-        <Shot camera={active()} tick={tick()} />
+      <div class="rb-cam-stage" data-playing={!!playing()}>
+        <Show when={playing()} fallback={<Shot camera={active()} tick={tick()} />}>
+          <Show when={video()} fallback={<div class="rb-cam-empty"><span class="rb-cam-spinner" /></div>}>
+            {(src) => (
+              <video
+                class="rb-cam-video"
+                src={src()}
+                autoplay
+                controls
+                playsinline
+                preload="auto"
+                onEnded={(event) => {
+                  /* Back to the start, paused, rather than a black frame. */
+                  event.currentTarget.currentTime = 0;
+                }}
+              />
+            )}
+          </Show>
+          <button class="rb-cam-close" aria-label="Back to the still" onClick={stopClip}>
+            <Icon icon="mdi:close" width="18" />
+          </button>
+        </Show>
 
         <div class="rb-cam-top">
           <span class="rb-cam-badge" data-live={moving()}>
@@ -245,7 +319,7 @@ export function CameraPanel(props: {
           </span>
         </div>
 
-        <span class="rb-cam-stage-age">{sinceLabel(active()?.lastChanged)}</span>
+        <span class="rb-cam-stage-age">{playing() ? clipLabel(playing()!) : sinceLabel(active()?.lastChanged)}</span>
       </div>
 
       <Show when={props.cameras.length > 1}>
@@ -295,6 +369,47 @@ export function CameraPanel(props: {
 
       <Show when={note()}>
         <p class="rb-vac-status">{note()}</p>
+      </Show>
+
+      <Show when={folder()}>
+        <section class="rb-cam-clips">
+          <header class="rb-cam-clips-head">
+            <Icon icon="mdi:filmstrip" width="16" />
+            <b>Clips</b>
+            <Show when={clips()?.length}>
+              <small>{clips()!.length}</small>
+            </Show>
+          </header>
+          <Show
+            when={clips()?.length}
+            fallback={
+              <p class="rb-cam-clips-none">
+                {clips() === undefined ? "Looking for clips…" : clipsError() ? "The clips could not be read." : "No clips saved yet."}
+              </p>
+            }
+          >
+            <div class="rb-cam-clip-row">
+              <For each={clips()!.slice(0, 40)}>
+                {(clip) => (
+                  <button
+                    class="rb-cam-clip"
+                    data-active={playing()?.id === clip.id}
+                    aria-label={`Play the clip from ${clipLabel(clip)}`}
+                    onClick={() => void play(clip)}
+                  >
+                    <span class="rb-cam-clip-icon">
+                      <Icon icon={playing()?.id === clip.id && loadingClip() ? "mdi:loading" : "mdi:play"} width="16" />
+                    </span>
+                    <span class="rb-cam-clip-text">
+                      <b>{clipLabel(clip).replace(/ \d{1,2}:\d{2}.*$/, "")}</b>
+                      <small>{clip.at ? clip.at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""}</small>
+                    </span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+        </section>
       </Show>
 
       <Show when={readings().length}>

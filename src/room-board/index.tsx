@@ -286,6 +286,12 @@ const configSchema = defineConfig({
     title: "Show the Wi-Fi QR code on tablets",
     default: true,
   }),
+  cameraClips: field.text({
+    title: "Camera clips folder",
+    description:
+      "Where saved camera clips are (Blink's save_recent_clips), one sub-folder per camera named after its entity, e.g. /media/blink/back_entrance. Played in the camera overlay. Leave empty to show none.",
+    default: "/media/blink",
+  }),
   vacuumMapCamera: field.entity("camera", { title: "Vacuum map (camera entity)", description: "Optional, for integrations that publish the map as a camera." }),
   activityIcons: field.stringList({
     title: "Activity icons",
@@ -2926,6 +2932,7 @@ function RoomBoard(props: { config: Config }) {
                           cameras={cameras()}
                           activeId={chosenCamera()}
                           onSelect={setChosenCamera}
+                          clipsFolder={props.config.cameraClips}
                         />
                       </Show>
 
