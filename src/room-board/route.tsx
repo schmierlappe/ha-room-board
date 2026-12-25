@@ -254,69 +254,29 @@ const RANK = { clear: 0, slow: 1, jam: 2 } as const;
 const worse = (a: Leg, b: Leg) =>
   RANK[a.read().level] - RANK[b.read().level] || a.read().delay - b.read().delay;
 
-const km = (value: number | undefined) =>
-  value === undefined ? "" : `${value.toLocaleString(undefined, { maximumFractionDigits: value < 10 ? 1 : 0 })} km`;
-
-/** A destination's length; both when the way back is another road ("39 / 31 km"). */
-function lengths(there?: Leg, back?: Leg): string {
-  const a = there?.read().km;
-  const b = back?.read().km;
-  if (a !== undefined && b !== undefined && Math.abs(a - b) >= 1) {
-    const f = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: v < 10 ? 1 : 0 });
-    return `${f(a)} / ${f(b)} km`;
-  }
-  return km(a ?? b);
-}
-
-/** How a trip compares with the usual time for this hour. */
-function versusUsual(read: Reading): string {
-  if (read.usual === undefined || read.minutes === undefined) return "";
-  const diff = Math.round(read.minutes - read.usual);
-  if (diff >= 1) return `${diff} min slower than usual`;
-  if (diff <= -1) return `${-diff} min faster than usual`;
-  return "as usual";
-}
-
 /**
- * One way of a route as a lane: the bar is the trip's time on the scale of
- * the longest trip on the card, so the routes compare at a glance; the part
- * of it that is traffic is the striped tail in the route's colour.
+ * One way of a route as a figure: the minutes, tinted only when there is
+ * traffic, with how much it adds as a small "+6". A way with no reading is
+ * a dash.
  */
-function Lane(props: { leg: Leg; longest: number; onPick?: (route: Route) => void }) {
+function Way(props: { leg: Leg; onPick?: (route: Route) => void }) {
   const r = () => props.leg.read();
   const back = () => props.leg.route.back;
-  const minutes = () => r().minutes ?? 0;
-  const span = () => (props.longest ? Math.max(0.06, Math.min(1, minutes() / props.longest)) : 0);
-  /* A minute or so is not traffic (level): no tail and no badge for it. */
-  const late = () => (minutes() && r().level !== "clear" ? Math.min(1, r().delay / minutes()) : 0);
+  const label = () => `${props.leg.route.name}, ${back() ? "way back" : "way there"}`;
   return (
-    <div
-      class="rb-rsum-lane"
-      data-level={r().level}
-      data-down={r().down}
+    <span
+      class="rb-rsx-way"
+      data-level={r().down ? "down" : r().level}
       data-dir={back() ? "back" : "there"}
-      title={`${props.leg.route.name}, ${back() ? "way back" : "way there"}`}
-      {...(props.onPick ? openable(() => props.onPick!(props.leg.route), `${props.leg.route.name}, ${back() ? "way back" : "way there"}`) : {})}
+      title={label()}
+      {...(props.onPick ? openable(() => props.onPick!(props.leg.route), label()) : {})}
     >
-      <Icon class="rb-rsum-lane-dir" icon={back() ? "mdi:home-import-outline" : "mdi:arrow-right-thin"} width="16" />
-      <Show when={!r().down} fallback={<span class="rb-rsum-track rb-rsum-track--none">No route</span>}>
-        <span class="rb-rsum-track" aria-hidden="true">
-          <span class="rb-rsum-fill" style={{ width: `${span() * 100}%` }}>
-            <i style={{ flex: `${1 - late()} 1 0` }} />
-            <Show when={late() > 0}>
-              <b style={{ flex: `${late()} 1 0` }} />
-            </Show>
-          </span>
-        </span>
-        <span class="rb-rsum-min">
-          <b>{r().minutes}</b>
-          <small>min</small>
-        </span>
-        <span class="rb-rsum-chip" data-on={r().level !== "clear"}>
-          {r().level !== "clear" ? `+${Math.round(r().delay)}` : ""}
-        </span>
+      <Icon class="rb-rsx-dir" icon={back() ? "mdi:home-outline" : "mdi:arrow-right"} width="14" />
+      <b>{r().down ? "–" : r().minutes}</b>
+      <Show when={!r().down && r().level !== "clear"}>
+        <sup>+{Math.round(r().delay)}</sup>
       </Show>
-    </div>
+    </span>
   );
 }
 
@@ -381,30 +341,14 @@ export function RoutesSummary(props: {
     const r = f.read();
     return r.delay >= 1 ? `${r.word} · +${Math.round(r.delay)} min` : r.word;
   };
-  const focusEta = () => {
+  /* One short line: how it flows and when you would arrive. */
+  const focusLine = () => {
     const f = focus();
-    if (!f) return "";
+    if (!f) return focusState();
     const r = f.read();
-    return [r.arrive && `Arrive ${r.arrive}`, versusUsual(r)].filter(Boolean).join(" · ");
+    const how = r.delay >= 1 && r.level !== "clear" ? `${r.word} +${Math.round(r.delay)}` : r.word;
+    return r.arrive ? `${how} · arrive ${r.arrive}` : how;
   };
-  /* Others with traffic, when the card leads with a clear one. */
-  const elsewhere = createMemo(() => live().filter((leg) => leg !== focus() && leg.read().level !== "clear").length);
-  const longest = createMemo(() => Math.max(1, ...live().map((leg) => leg.read().minutes ?? 0)));
-  /* A destination's way there and back mostly share their road, so its
-     cameras and reports count once: the larger of the two, summed over the
-     destinations. */
-  const totals = createMemo(() => {
-    const ok = (leg?: Leg) => (leg && !leg.read().down ? leg.read() : undefined);
-    let reports = 0;
-    let cameras = 0;
-    for (const group of groups()) {
-      const there = ok(group.there);
-      const back = ok(group.back);
-      reports += Math.max(there?.reports ?? 0, back?.reports ?? 0);
-      cameras += Math.max(there?.cameras ?? 0, back?.cameras ?? 0);
-    }
-    return { reports, cameras };
-  });
 
   let el!: HTMLElement;
   const [width, setWidth] = createSignal(0);
@@ -421,75 +365,52 @@ export function RoutesSummary(props: {
     root.querySelector<HTMLElement>(`.rb-trip-row[data-route="${CSS.escape(route.key)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const picker = () => (props.inPanel && props.details !== false ? pick : undefined);
   return (
     <article
       ref={el}
-      class="rb-card rb-card--routes rb-rsum"
+      class="rb-card rb-card--routes rb-rsx"
       data-card={props.inPanel ? undefined : "routes"}
       data-layout={shape()}
       data-level={level()}
       data-down={!worst()}
       data-panel={props.inPanel === true}
       data-legs={legs().length}
-      data-many={legs().length > 2}
+      data-many={legs().length > 4}
       data-fit={width() && width() < 300 ? "tile" : undefined}
+      data-slim={width() > 0 && width() < 240}
       {...(props.onOpen ? openable(props.onOpen, props.title ?? "Routes") : {})}
     >
-      <header class="rb-rsum-top">
-        <span class="rb-rsum-kicker">
-          <Icon icon="mdi:map-marker-path" width="14" />
-          {props.title ?? "Routes"}
-          <Show when={worst()?.read().updated}>{(when) => <> · {sinceLabel(when())}</>}</Show>
-        </span>
-        <Show when={totals().reports || totals().cameras}>
-          <span class="rb-rsum-flags">
-            <Show when={totals().reports}>
-              <span title="Traffic reports on the routes"><Icon icon="mdi:car-brake-alert" width="13" />{totals().reports}</span>
-            </Show>
-            <Show when={totals().cameras}>
-              <span title="Speed cameras on the routes"><Icon icon="mdi:cctv" width="13" />{totals().cameras}</span>
-            </Show>
-          </span>
-        </Show>
+      <header class="rb-rsx-top">
+        <span>{props.title ?? "Routes"}</span>
+        <Show when={worst()?.read().updated}>{(when) => <small>{sinceLabel(when())}</small>}</Show>
       </header>
 
-      <section class="rb-rsum-hero" data-level={focus()?.read().level ?? "clear"} data-down={!focus()}>
-        <div class="rb-rsum-big">
+      {/* The trip that matters now, and nothing else large. */}
+      <section class="rb-rsx-hero" data-level={focus()?.read().level ?? "clear"} data-down={!focus()}>
+        <div class="rb-rsx-big">
           <b>{focus()?.read().minutes ?? "–"}</b>
           <small>min</small>
         </div>
-        <div class="rb-rsum-what">
+        <div class="rb-rsx-what">
           <strong class="rb-truncate">{focusTitle()}</strong>
-          <span class="rb-rsum-state">
+          <span class="rb-rsx-state rb-truncate">
             <i />
-            <span>{focusState()}</span>
+            {focusLine()}
           </span>
-          <Show when={focusEta() || elsewhere()}>
-            <span class="rb-rsum-eta">
-              {focusEta()}
-              <Show when={elsewhere()}>
-                {focusEta() ? " · " : ""}
-                {elsewhere()} more with traffic
-              </Show>
-            </span>
-          </Show>
         </div>
       </section>
 
-      <ul class="rb-rsum-list">
+      {/* Every place as one plain row: there and back. */}
+      <ul class="rb-rsx-list">
         <For each={groups()}>
           {(group) => (
-            <li class="rb-rsum-item">
-              <div class="rb-rsum-name">
-                <span class="rb-truncate">{group.name}</span>
-                <small>{lengths(group.there, group.back)}</small>
-              </div>
-              <Show when={group.there}>
-                {(leg) => <Lane leg={leg()} longest={longest()} onPick={props.inPanel && props.details !== false ? pick : undefined} />}
-              </Show>
-              <Show when={group.back}>
-                {(leg) => <Lane leg={leg()} longest={longest()} onPick={props.inPanel && props.details !== false ? pick : undefined} />}
-              </Show>
+            <li class="rb-rsx-row">
+              <span class="rb-rsx-name rb-truncate">{group.name}</span>
+              <span class="rb-rsx-ways">
+                <Show when={group.there}>{(leg) => <Way leg={leg()} onPick={picker()} />}</Show>
+                <Show when={group.back}>{(leg) => <Way leg={leg()} onPick={picker()} />}</Show>
+              </span>
             </li>
           )}
         </For>

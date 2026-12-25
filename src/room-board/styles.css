@@ -19125,3 +19125,76 @@
 .rb-camx-time[data-active="true"] { color: #fff; background: var(--rb-primary, #3b82f6); }
 .rb-camx-time[data-active="true"] > :first-child { color: #fff; }
 .rb-board:not([data-narrow="true"]) .rb-camx-stage { max-height: 56vh; }
+
+/* ---------- routes, clean ---------- */
+/* One large figure for the trip that matters now, one quiet line for how it
+   goes, then a plain row per place with the way there and back. Colour only
+   where there is traffic: no boxes, no bars. */
+.rb-rsx {
+  --rsx-clear: #4ade80;
+  --rsx-slow: #fbbf24;
+  --rsx-jam: #f87171;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.1rem;
+  min-width: 0;
+}
+.rb-rsx-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 0.86rem; font-weight: 650; }
+.rb-rsx-top > small { font-size: 0.74rem; font-weight: 500; color: var(--rb-dim); }
+
+.rb-rsx-hero { display: flex; align-items: center; gap: 0.85rem; min-width: 0; }
+.rb-rsx-big { display: flex; align-items: baseline; gap: 0.2rem; flex: none; line-height: 0.9; }
+.rb-rsx-big > b { font-size: 2.9rem; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.rb-rsx-big > small { font-size: 0.85rem; font-weight: 600; color: var(--rb-dim); }
+.rb-rsx-hero[data-level="slow"] .rb-rsx-big > b { color: var(--rsx-slow); }
+.rb-rsx-hero[data-level="jam"] .rb-rsx-big > b { color: var(--rsx-jam); }
+.rb-rsx-what { display: grid; gap: 0.15rem; min-width: 0; }
+.rb-rsx-what > strong { font-size: 1rem; font-weight: 650; }
+.rb-rsx-state { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--rb-dim); }
+.rb-rsx-state > i { flex: none; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--rsx-clear); }
+.rb-rsx-hero[data-level="slow"] .rb-rsx-state > i { background: var(--rsx-slow); }
+.rb-rsx-hero[data-level="jam"] .rb-rsx-state > i { background: var(--rsx-jam); }
+.rb-rsx-hero[data-down="true"] .rb-rsx-state > i { background: var(--rb-dim); }
+
+.rb-rsx-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.rb-rsx-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.55rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--rb-ink) 9%, transparent);
+}
+.rb-rsx-name { flex: 1; min-width: 0; font-size: 0.88rem; font-weight: 550; }
+.rb-rsx-ways { display: flex; flex: none; gap: 0.9rem; }
+.rb-rsx-way { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 3.2rem; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.rb-rsx-way[role="button"] { cursor: pointer; }
+.rb-rsx-dir { color: var(--rb-dim); opacity: 0.7; }
+.rb-rsx-way > b { font-size: 0.95rem; font-weight: 650; }
+.rb-rsx-way > sup { font-size: 0.66rem; font-weight: 700; vertical-align: super; }
+.rb-rsx-way[data-level="slow"] > :is(b, sup) { color: var(--rsx-slow); }
+.rb-rsx-way[data-level="jam"] > :is(b, sup) { color: var(--rsx-jam); }
+.rb-rsx-way[data-level="down"] > b { color: var(--rb-dim); }
+.rb-board[data-scheme="light"] .rb-rsx { --rsx-clear: #16a34a; --rsx-slow: #b45309; --rsx-jam: #dc2626; }
+
+/* A half-width tile: each place's name over its two times, so neither is
+   squeezed; the headline a touch smaller. */
+.rb-rsx[data-fit="tile"] { gap: 0.55rem; padding: 0.9rem 0.95rem; }
+.rb-rsx[data-fit="tile"] .rb-rsx-hero { gap: 0.6rem; }
+.rb-rsx[data-fit="tile"] .rb-rsx-big > b { font-size: 2.3rem; }
+.rb-rsx[data-fit="tile"] .rb-rsx-what > strong { font-size: 0.9rem; }
+.rb-rsx[data-fit="tile"] .rb-rsx-state { font-size: 0.72rem; white-space: normal; }
+.rb-rsx[data-fit="tile"] .rb-rsx-row { flex-direction: column; align-items: stretch; gap: 0.15rem; padding: 0.4rem 0; }
+.rb-rsx[data-fit="tile"] .rb-rsx-name { font-size: 0.78rem; color: var(--rb-dim); }
+.rb-rsx[data-fit="tile"] .rb-rsx-ways { justify-content: space-between; }
+.rb-rsx[data-fit="tile"] .rb-rsx-way { min-width: 0; justify-content: flex-start; }
+/* In the overlay, as its head: the same, on the sheet's own ground. */
+.rb-rsx[data-panel="true"] { padding: 0.2rem 0 0.4rem; background: none; box-shadow: none; border: 0; }
+.rb-rsx[data-panel="true"] .rb-rsx-top > span { display: none; }
+.rb-rsx[data-panel="true"] .rb-rsx-top { justify-content: flex-end; }
+/* A phone's half tile: the headline under its figure. */
+.rb-rsx[data-slim="true"] .rb-rsx-hero { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+.rb-rsx[data-slim="true"] .rb-rsx-state { align-items: flex-start; }
+.rb-rsx[data-slim="true"] .rb-rsx-state > i { margin-top: 0.3rem; }

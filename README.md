@@ -167,14 +167,14 @@ What you change on the board itself — the cards hidden in a room, their order 
 ## room-routes-card
 
 The same resource also gives you `custom:room-routes-card`: every route of the TomTom
-integration on one card (the board's Routes card, on a card of its own). The headline is the trip that matters now: the worst
-one while there is traffic, otherwise the way there before noon and the way home after it, with its minutes, the arrival time and how it compares with
-the usual time. Below it every way of every route is a lane: the bar's length is the trip's time on one scale for all routes, and the striped end is
-the traffic delay in the route's colour (green, amber, red).
+integration on one card (the board's Routes card, on a card of its own), kept plain. The headline is the trip that matters now: the worst
+one while there is traffic, otherwise the way there before noon and the way home after it — its minutes large, and one quiet line with how the
+traffic flows and when you would arrive. Below it each place is one row with its two times, there (→) and back (⌂); a time is tinted amber or red
+only when there is traffic, with the delay as a small +N. No bars, boxes or badges.
 Tap it for the routes overlay: the same summary, then each route with its map, its numbers and the last 24 hours.
 Tap a route in the summary to jump to its details.
 
-It is landscape (headline beside the routes) when the card is at least 480 px wide, so on a tablet or a desktop, and portrait (headline above) on a phone.
+On a narrow card each place's name sits over its two times, and on a phone's half tile the headline sits under its figure.
 
 On the board, the routes of a room are one Routes card. Tapping it opens the TomTom integration's own
 `custom:tomtom-card` as the overlay when that card is installed (or any card you set in `routeCard`), and this summary otherwise.
