@@ -65,7 +65,7 @@ export function plexTwin(
 
   const title = attr(player, "media_title", "");
   if (title) {
-    const same = candidates.find((entity) => attr(entity, "media_title", "") === title);
+    const same = candidates.find((entity) => sameTitle(attr(entity, "media_title", ""), title));
     if (same) return same;
   }
 
@@ -111,9 +111,28 @@ export function usePlexPlayers(): () => EntityView[] {
     const live = fromHa().filter((e) => isActiveState(e));
     return [
       ...fromHa(),
-      ...sessions.filter((x) => !live.some((e) => attr(e, "media_title", "") === attr(x, "media_title", ""))),
+      ...sessions.filter((x) => !live.some((e) => sameTitle(attr(e, "media_title", ""), attr(x, "media_title", "")))),
     ];
   };
+}
+
+/* One title, however it is spelled: the server's session says "Kevin - Allein
+   zu Haus (1990)" where Home Assistant's Plex player says "Kevin - Allein zu
+   Haus" — the year, case, accents and punctuation aside, they are the same
+   (only those: "Dune" and "Dune: Part Two" stay two). */
+const bareTitle = (title: string) =>
+  title
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\(\s*\d{4}\s*\)/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+export function sameTitle(a: string, b: string): boolean {
+  const x = bareTitle(a);
+  const y = bareTitle(b);
+  if (!x || !y) return false;
+  return x === y;
 }
 
 /* The Plex server's own sessions, as stand-in players (plex-sessions.ts),
