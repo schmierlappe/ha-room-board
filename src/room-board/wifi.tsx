@@ -9,8 +9,8 @@ import { Icon, useEntity } from "@glasshome/widget-sdk";
  * token that changes — the entity's own entity_picture always has the
  * current one.
  *
- * Tablets only: a phone is the thing that scans it, and a desktop is not
- * where guests stand. A tap makes it bigger for a phone held further away.
+ * On a tablet and a desktop: a phone is the thing that scans it. A tap makes
+ * it bigger for a phone held further away.
  */
 export function useTablet() {
   const query = typeof matchMedia === "function" ? matchMedia("(pointer: coarse)") : undefined;

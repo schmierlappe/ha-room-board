@@ -127,7 +127,7 @@ import { Keyed } from "./keyed";
 import { errorMessage } from "../errors";
 import { CLOCK_STYLES, SceneClock } from "./clock";
 import { UpdatesButton, UpdatesPanel, pending as updatePending, useRestartNeeded } from "./updates";
-import { WifiQr, useTablet } from "./wifi";
+import { WifiQr } from "./wifi";
 
 /**
  * The players a stand-in player names: a universal media player the one in
@@ -280,10 +280,10 @@ const configSchema = defineConfig({
   wifiQr: field.entity("image", {
     title: "Guest Wi-Fi QR code",
     description:
-      "An image entity with the network's QR code, shown on tablets above the room picker. Left empty, UniFi's guest QR code is found by itself.",
+      "An image entity with the network's QR code, shown at the foot of the picture on a tablet or a desktop. Left empty, UniFi's guest QR code is found by itself.",
   }),
   wifiQrShow: field.toggle({
-    title: "Show the Wi-Fi QR code on tablets",
+    title: "Show the Wi-Fi QR code (tablet and desktop)",
     default: true,
   }),
   cameraClips: field.text({
@@ -1466,11 +1466,10 @@ function RoomBoard(props: { config: Config }) {
   });
 
   /* The guest Wi-Fi's QR code: the one chosen, or UniFi's guest code found
-     by its name. Tablets only — touch, and the side-by-side layout with a
-     photo column tall enough to hold it. */
-  const tablet = useTablet();
+     by its name. On a tablet and a desktop alike — the side-by-side layout,
+     with a picture column tall enough to hold it; a phone is what scans it. */
   const wifiQrId = createMemo(() => {
-    if (props.config.wifiQrShow === false || narrow() || !tablet()) return "";
+    if (props.config.wifiQrShow === false || narrow()) return "";
     const chosen = props.config.wifiQr?.[0];
     if (chosen) return chosen;
     const images = domains().image ?? [];
@@ -2342,7 +2341,14 @@ function RoomBoard(props: { config: Config }) {
                 <Guard name="Weather">
                   {/* The centred reading on a phone and a tablet alike; the
                       tablet's has the figures under it. */}
-                  <SceneWeather forecast={forecast} part="hero" room={name()} facts={!narrow()} onOpen={() => openPanel("weather")} />
+                  <SceneWeather forecast={forecast} part="hero" room={name()} onOpen={() => openPanel("weather")} />
+                </Guard>
+              </Show>
+
+              {/* A tablet's and a desktop's figures, at the foot of the sky. */}
+              <Show when={!narrow() && weathers().length}>
+                <Guard name="Weather figures">
+                  <SceneWeather forecast={forecast} part="figures" onOpen={() => openPanel("weather")} />
                 </Guard>
               </Show>
 

@@ -138,7 +138,7 @@ export function SceneWeather(props: {
   forecast: Forecast;
   /** All of it (a tablet), without the next hours, or a phone's centred
       reading that folds into one line as the tiles scroll ("hero"). */
-  part: "all" | "stack" | "hero";
+  part: "all" | "stack" | "hero" | "figures";
   /** The room's name, over the place in the hero. */
   room?: string;
   /** The hero with the figures (feels like, humidity, wind, rain) under it: a tablet's. */
@@ -195,6 +195,43 @@ export function SceneWeather(props: {
       </Show>
     </span>
   );
+
+  /* A tablet's or a desktop's figures, at the foot of the sky: a frosted
+     panel of four, each a label and its value — what a glance at the wall
+     is for, apart from the reading at the top. */
+  if (props.part === "figures") {
+    const cells = () =>
+      [
+        feels() !== undefined && { icon: "mdi:thermometer", label: "Feels like", value: temp(feels()) },
+        humidity() !== undefined && { icon: "mdi:water-percent", label: "Humidity", value: `${Math.round(humidity()!)}%` },
+        wind() !== undefined && { icon: "mdi:weather-windy", label: "Wind", value: `${Math.round(wind()!)} ${windUnit()}` },
+        rain() !== undefined && { icon: "mdi:umbrella-outline", label: "Rain today", value: `${rain()}%` },
+      ].filter(Boolean) as { icon: string; label: string; value: string }[];
+    return (
+      <Show when={cells().length}>
+        <button
+          type="button"
+          class="rb-wxf"
+          data-count={cells().length}
+          aria-label={label()}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={props.onOpen}
+        >
+          <For each={cells()}>
+            {(cell) => (
+              <span class="rb-wxf-cell">
+                <small>
+                  <Icon icon={cell.icon} width="13" />
+                  {cell.label}
+                </small>
+                <b>{cell.value}</b>
+              </span>
+            )}
+          </For>
+        </button>
+      </Show>
+    );
+  }
 
   /* A phone: the room and the day, the place, the temperature large, the
      condition with today's high and low — centred over the sky. As the tiles
