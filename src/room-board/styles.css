@@ -19271,3 +19271,6 @@
 /* A clip on its way: the still under a soft veil and a spinner, until it plays. */
 .rb-camx-wait { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: rgb(0 0 0 / 0.35); pointer-events: none; }
 .rb-cam-video[data-started="false"] { opacity: 0; }
+/* The one player in the stage: out of sight until a clip plays. */
+.rb-camx-stage > .rb-cam-video { opacity: 0; pointer-events: none; }
+.rb-camx-stage > .rb-cam-video[data-shown="true"] { opacity: 1; pointer-events: auto; }

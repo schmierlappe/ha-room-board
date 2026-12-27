@@ -1,5 +1,5 @@
 import { useDomains } from "../domains";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { Icon, useEntities, useService, type EntityView } from "@glasshome/widget-sdk";
 /* The camera widget's own readers rather than a second set that would drift
    from them: the same token handling, the same companion-entity matching. Only
@@ -229,7 +229,6 @@ export function CameraPanel(props: {
   const [clips, setClips] = createSignal<Clip[] | undefined>();
   const [clipsError, setClipsError] = createSignal<string | undefined>();
   const [playing, setPlaying] = createSignal<Clip | undefined>();
-  const [video, setVideo] = createSignal<string | undefined>();
   const [loadingClip, setLoadingClip] = createSignal(false);
   /* Whether the clip has begun to play: until then the still and a spinner. */
   const [started, setStarted] = createSignal(false);
@@ -240,8 +239,7 @@ export function CameraPanel(props: {
   createEffect(() => {
     const id = active()?.id;
     const where = folder();
-    setPlaying(undefined);
-    setVideo(undefined);
+    stopClip();
     setClipsError(undefined);
     if (!id || !where) {
       setClips(undefined);
@@ -261,26 +259,89 @@ export function CameraPanel(props: {
       clearInterval(timer);
     });
   });
-  const play = async (clip: Clip) => {
-    if (playing()?.id === clip.id) return;
-    setPlaying(clip);
-    setVideo(undefined);
-    setStarted(false);
-    setLoadingClip(true);
-    try {
-      const url = await clipUrl(clip.id);
-      if (playing()?.id === clip.id) setVideo(url);
-    } catch (error) {
-      setNote(errorMessage(error, "The clip could not be opened"));
-      setPlaying(undefined);
-    } finally {
-      setLoadingClip(false);
+  /* Playing a clip. A phone lets a video play with sound only from the tap
+     itself, so the tap must find the clip's address ready: the newest are
+     looked up as soon as the list is in, any other the moment a finger
+     touches it (pointerdown, a beat before the click). One <video> stays in
+     the stage, and the tap hands it the address and starts it at once. When
+     the address is not ready yet, it starts muted once it is — which a phone
+     also allows — and if it still has not begun after a few seconds the
+     spinner gives way to the player's own controls. */
+  let videoEl: HTMLVideoElement | undefined;
+  const urls = new Map<string, Promise<string>>();
+  const ready = new Map<string, string>();
+  const lookUp = (clip: Clip) => {
+    let found = urls.get(clip.id);
+    if (!found) {
+      found = clipUrl(clip.id).then((url) => {
+        ready.set(clip.id, url);
+        return url;
+      });
+      found.catch(() => urls.delete(clip.id));
+      urls.set(clip.id, found);
     }
+    return found;
+  };
+  /* Addresses are signed for an hour: looked up afresh after 50 minutes. */
+  const forget = setInterval(() => {
+    urls.clear();
+    ready.clear();
+  }, 50 * 60_000);
+  onCleanup(() => clearInterval(forget));
+  createEffect(() => {
+    for (const clip of (clips() ?? []).slice(0, 8)) void lookUp(clip).catch(() => undefined);
+  });
+
+  let giveUp = 0;
+  const start = (url: string, withSound: boolean) => {
+    const el = videoEl;
+    if (!el) return;
+    el.muted = !withSound;
+    if (withSound) el.removeAttribute("muted");
+    else el.setAttribute("muted", "");
+    el.src = url;
+    void el.play().catch(() => {
+      /* Refused (no tap left to lean on): try once more without sound. */
+      if (!el.muted) {
+        el.muted = true;
+        void el.play().catch(() => setStarted(true));
+      } else setStarted(true);
+    });
+  };
+  const play = (clip: Clip) => {
+    if (playing()?.id === clip.id) return;
+    setNote(undefined);
+    setPlaying(clip);
+    setStarted(false);
+    clearTimeout(giveUp);
+    giveUp = window.setTimeout(() => setStarted(true), 7000);
+    const now = ready.get(clip.id);
+    if (now) {
+      start(now, true);
+      return;
+    }
+    setLoadingClip(true);
+    lookUp(clip).then(
+      (url) => {
+        if (playing()?.id === clip.id) start(url, false);
+      },
+      (error) => {
+        setNote(errorMessage(error, "The clip could not be opened"));
+        setPlaying(undefined);
+      },
+    ).finally(() => setLoadingClip(false));
   };
   const stopClip = () => {
+    clearTimeout(giveUp);
+    if (untrack(playing)) setNote(undefined);
     setPlaying(undefined);
-    setVideo(undefined);
+    if (videoEl) {
+      videoEl.pause();
+      videoEl.removeAttribute("src");
+      videoEl.load();
+    }
   };
+  onCleanup(() => clearTimeout(giveUp));
 
   /* A reading as a person writes it: Blink's temperature comes as
      6.66666666666667, shown as 6.7 °C; whole numbers stay whole. */
@@ -334,46 +395,26 @@ export function CameraPanel(props: {
       </Show>
 
       <div class="rb-cam-stage rb-camx-stage" data-playing={!!playing()}>
-        <Show when={playing()} fallback={<Shot camera={active()} tick={tick()} />}>
-          {/* Until the clip plays: the camera's still under a spinner, not a
-              black box. The clip starts muted, as a phone lets a video start
-              by itself only so; its controls turn the sound on. */}
-          <Show when={!started()}>
-            <Shot camera={active()} tick={tick()} />
-            <div class="rb-camx-wait"><span class="rb-cam-spinner" /></div>
-          </Show>
-          <Show when={video()}>
-            {(src) => (
-              <video
-                class="rb-cam-video"
-                data-started={started()}
-                ref={(el) => {
-                  el.muted = true;
-                  el.defaultMuted = true;
-                }}
-                src={src()}
-                poster={stillUrl(active(), tick()) || undefined}
-                autoplay
-                muted
-                controls
-                playsinline
-                preload="auto"
-                onPlaying={() => setStarted(true)}
-                onCanPlay={(event) => {
-                  /* Autoplay refused after all: start it from here, muted. */
-                  const el = event.currentTarget;
-                  if (el.paused && !started()) void el.play().catch(() => setStarted(true));
-                }}
-                onError={() => {
-                  setStarted(true);
-                  setNote("The clip could not be played.");
-                }}
-                onEnded={(event) => {
-                  event.currentTarget.currentTime = 0;
-                }}
-              />
-            )}
-          </Show>
+        <Shot camera={active()} tick={tick()} />
+        <video
+          class="rb-cam-video"
+          data-shown={!!playing() && started()}
+          ref={(el) => (videoEl = el)}
+          controls
+          playsinline
+          preload="auto"
+          onPlaying={() => setStarted(true)}
+          onError={() => {
+            if (!playing() || !videoEl?.getAttribute("src")) return;
+            setStarted(true);
+            setNote("The clip could not be played.");
+          }}
+          onEnded={(event) => {
+            event.currentTarget.currentTime = 0;
+          }}
+        />
+        <Show when={playing() && !started()}>
+          <div class="rb-camx-wait"><span class="rb-cam-spinner" /></div>
         </Show>
 
         <div class="rb-camx-top">
@@ -471,7 +512,8 @@ export function CameraPanel(props: {
                           class="rb-camx-time"
                           data-active={playing()?.id === clip.id}
                           aria-label={`Play the clip from ${clipLabel(clip)}`}
-                          onClick={() => void play(clip)}
+                          onPointerDown={() => void lookUp(clip).catch(() => undefined)}
+                          onClick={() => play(clip)}
                         >
                           <Icon icon={playing()?.id === clip.id && loadingClip() ? "mdi:loading" : "mdi:play"} width="13" />
                           {clipTimeText(clip)}
