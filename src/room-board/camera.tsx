@@ -232,6 +232,9 @@ export function CameraPanel(props: {
   const [loadingClip, setLoadingClip] = createSignal(false);
   /* Whether the clip has begun to play: until then the still and a spinner. */
   const [started, setStarted] = createSignal(false);
+  const [paused, setPaused] = createSignal(false);
+  const [muted, setMuted] = createSignal(false);
+  const [progress, setProgress] = createSignal(0);
   /* The folder: the option, else Blink's usual place — also when the option
      never reached the card (an old config the schema did not parse). Only an
      option set to empty turns the clips off. */
@@ -266,7 +269,7 @@ export function CameraPanel(props: {
      the stage, and the tap hands it the address and starts it at once. When
      the address is not ready yet, it starts muted once it is — which a phone
      also allows — and if it still has not begun after a few seconds the
-     spinner gives way to the player's own controls. */
+     spinner gives way to the paused clip, which a tap starts. */
   let videoEl: HTMLVideoElement | undefined;
   const urls = new Map<string, Promise<string>>();
   const ready = new Map<string, string>();
@@ -313,6 +316,7 @@ export function CameraPanel(props: {
     setNote(undefined);
     setPlaying(clip);
     setStarted(false);
+    setProgress(0);
     clearTimeout(giveUp);
     giveUp = window.setTimeout(() => setStarted(true), 7000);
     const now = ready.get(clip.id);
@@ -396,14 +400,32 @@ export function CameraPanel(props: {
 
       <div class="rb-cam-stage rb-camx-stage" data-playing={!!playing()}>
         <Shot camera={active()} tick={tick()} />
+        {/* No player controls of the phone's own: they lay a dark veil, a
+            large pause and skip buttons over the picture. A tap on the clip
+            pauses and plays it; a small play mark shows while it is paused, a
+            thin line at its foot how far it has got, and a key at the top
+            turns the sound on or off. */}
         <video
           class="rb-cam-video"
           data-shown={!!playing() && started()}
           ref={(el) => (videoEl = el)}
-          controls
           playsinline
           preload="auto"
-          onPlaying={() => setStarted(true)}
+          onPlaying={() => {
+            setStarted(true);
+            setPaused(false);
+          }}
+          onPause={() => setPaused(true)}
+          onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
+          onTimeUpdate={(event) => {
+            const el = event.currentTarget;
+            setProgress(el.duration ? el.currentTime / el.duration : 0);
+          }}
+          onClick={(event) => {
+            const el = event.currentTarget;
+            if (el.paused) void el.play().catch(() => undefined);
+            else el.pause();
+          }}
           onError={() => {
             if (!playing() || !videoEl?.getAttribute("src")) return;
             setStarted(true);
@@ -411,8 +433,19 @@ export function CameraPanel(props: {
           }}
           onEnded={(event) => {
             event.currentTarget.currentTime = 0;
+            setProgress(0);
           }}
         />
+        <Show when={playing() && started()}>
+          <Show when={paused()}>
+            <span class="rb-camx-paused" aria-hidden="true">
+              <Icon icon="mdi:play" width="30" />
+            </span>
+          </Show>
+          <span class="rb-camx-progress" aria-hidden="true">
+            <i style={{ width: `${progress() * 100}%` }} />
+          </span>
+        </Show>
         <Show when={playing() && !started()}>
           <div class="rb-camx-wait"><span class="rb-cam-spinner" /></div>
         </Show>
@@ -444,6 +477,15 @@ export function CameraPanel(props: {
                 </>
               }
             >
+              <button
+                class="rb-camx-key"
+                aria-label={muted() ? "Sound on" : "Sound off"}
+                onClick={() => {
+                  if (videoEl) videoEl.muted = !videoEl.muted;
+                }}
+              >
+                <Icon icon={muted() ? "mdi:volume-off" : "mdi:volume-high"} width="18" />
+              </button>
               <button class="rb-camx-key" aria-label="Back to the still" onClick={stopClip}>
                 <Icon icon="mdi:close" width="18" />
               </button>

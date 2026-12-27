@@ -19274,3 +19274,31 @@
 /* The one player in the stage: out of sight until a clip plays. */
 .rb-camx-stage > .rb-cam-video { opacity: 0; pointer-events: none; }
 .rb-camx-stage > .rb-cam-video[data-shown="true"] { opacity: 1; pointer-events: auto; }
+/* A clip's own quiet controls: a play mark while paused, a line for how far. */
+.rb-camx-stage > .rb-cam-video[data-shown="true"] { cursor: pointer; }
+.rb-camx-paused {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin: -1.8rem 0 0 -1.8rem;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(0 0 0 / 0.38);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+.rb-camx-progress {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  height: 3px;
+  background: rgb(255 255 255 / 0.2);
+  pointer-events: none;
+}
+.rb-camx-progress > i { display: block; height: 100%; background: #fff; transition: width 0.25s linear; }
