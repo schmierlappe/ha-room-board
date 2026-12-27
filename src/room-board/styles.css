@@ -19268,3 +19268,6 @@
 .rb-wxf-cell > b { font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .rb-wxf + .rb-scene-wifi { margin-top: 0.7rem; }
 .rb-wxf + .rb-scene-wifi .rb-wifi { max-width: 22rem; }
+/* A clip on its way: the still under a soft veil and a spinner, until it plays. */
+.rb-camx-wait { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: rgb(0 0 0 / 0.35); pointer-events: none; }
+.rb-cam-video[data-started="false"] { opacity: 0; }

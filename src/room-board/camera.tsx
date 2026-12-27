@@ -231,6 +231,8 @@ export function CameraPanel(props: {
   const [playing, setPlaying] = createSignal<Clip | undefined>();
   const [video, setVideo] = createSignal<string | undefined>();
   const [loadingClip, setLoadingClip] = createSignal(false);
+  /* Whether the clip has begun to play: until then the still and a spinner. */
+  const [started, setStarted] = createSignal(false);
   /* The folder: the option, else Blink's usual place — also when the option
      never reached the card (an old config the schema did not parse). Only an
      option set to empty turns the clips off. */
@@ -263,6 +265,7 @@ export function CameraPanel(props: {
     if (playing()?.id === clip.id) return;
     setPlaying(clip);
     setVideo(undefined);
+    setStarted(false);
     setLoadingClip(true);
     try {
       const url = await clipUrl(clip.id);
@@ -277,6 +280,16 @@ export function CameraPanel(props: {
   const stopClip = () => {
     setPlaying(undefined);
     setVideo(undefined);
+  };
+
+  /* A reading as a person writes it: Blink's temperature comes as
+     6.66666666666667, shown as 6.7 °C; whole numbers stay whole. */
+  const readingText = (sensor: EntityView) => {
+    const unit = sensor.unitOfMeasurement ? ` ${sensor.unitOfMeasurement}` : "";
+    const value = Number(sensor.state);
+    if (sensor.state.trim() === "" || !Number.isFinite(value)) return `${sensor.state}${unit}`;
+    const digits = Math.abs(value) >= 100 ? 0 : 1;
+    return `${value.toLocaleString(undefined, { maximumFractionDigits: digits })}${unit}`;
   };
 
   const shortName = (entity: EntityView) => {
@@ -322,15 +335,39 @@ export function CameraPanel(props: {
 
       <div class="rb-cam-stage rb-camx-stage" data-playing={!!playing()}>
         <Show when={playing()} fallback={<Shot camera={active()} tick={tick()} />}>
-          <Show when={video()} fallback={<div class="rb-cam-empty"><span class="rb-cam-spinner" /></div>}>
+          {/* Until the clip plays: the camera's still under a spinner, not a
+              black box. The clip starts muted, as a phone lets a video start
+              by itself only so; its controls turn the sound on. */}
+          <Show when={!started()}>
+            <Shot camera={active()} tick={tick()} />
+            <div class="rb-camx-wait"><span class="rb-cam-spinner" /></div>
+          </Show>
+          <Show when={video()}>
             {(src) => (
               <video
                 class="rb-cam-video"
+                data-started={started()}
+                ref={(el) => {
+                  el.muted = true;
+                  el.defaultMuted = true;
+                }}
                 src={src()}
+                poster={stillUrl(active(), tick()) || undefined}
                 autoplay
+                muted
                 controls
                 playsinline
                 preload="auto"
+                onPlaying={() => setStarted(true)}
+                onCanPlay={(event) => {
+                  /* Autoplay refused after all: start it from here, muted. */
+                  const el = event.currentTarget;
+                  if (el.paused && !started()) void el.play().catch(() => setStarted(true));
+                }}
+                onError={() => {
+                  setStarted(true);
+                  setNote("The clip could not be played.");
+                }}
                 onEnded={(event) => {
                   event.currentTarget.currentTime = 0;
                 }}
@@ -395,7 +432,7 @@ export function CameraPanel(props: {
               <>
                 {at() ? <i aria-hidden="true">·</i> : null}
                 <span>
-                  {shortName(sensor)} <b>{sensor.state}{sensor.unitOfMeasurement ? ` ${sensor.unitOfMeasurement}` : ""}</b>
+                  {shortName(sensor)} <b>{readingText(sensor)}</b>
                 </span>
               </>
             )}
