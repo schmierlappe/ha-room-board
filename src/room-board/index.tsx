@@ -89,6 +89,7 @@ import { useCluster } from "../proxmox/model";
 import { useNetwork, usePings } from "../unifi/model";
 import { groupMonitors, isMonitor, tagGroups, useMonitors } from "../uptime/model";
 import { VacuumCard, VacuumPanel } from "./vacuum";
+import { EnergyBar, EnergyPanel, createEnergy, powerText } from "./energy";
 import { HeroMetric, Metric } from "./metrics";
 import {
   applyLayout,
@@ -1141,6 +1142,7 @@ function RoomBoard(props: { config: Config }) {
     | "basketball"
     | "tennis"
     | "updates"
+    | "energy"
     | "setup";
   const [panel, setPanel] = createSignal<Panel | undefined>();
 
@@ -1171,6 +1173,7 @@ function RoomBoard(props: { config: Config }) {
     basketball: "Basketball",
     tennis: "Tennis",
     updates: "Updates",
+    energy: "Energy",
     setup: "Shown in this room",
   };
 
@@ -1894,7 +1897,10 @@ function RoomBoard(props: { config: Config }) {
     homeDock() &&
     cardPlayers().some((player) => isPlaying(player) || (player.state === "paused" && !!player.attributes?.media_title));
 
-  type NowPage = "match" | "player";
+  /* The house's energy, from Home Assistant's energy setup. */
+  const energy = createEnergy();
+
+  type NowPage = "match" | "player" | "energy";
   /* A match being played first, then the player, then a match before or
      after its game. */
   const nowPages = createMemo<NowPage[]>(
@@ -1905,6 +1911,8 @@ function RoomBoard(props: { config: Config }) {
       if (live) pages.push("match");
       if (playerUp()) pages.push("player");
       if (team && !live) pages.push("match");
+      /* The house's power, always there to swipe to when there is any. */
+      if (energy.plan()) pages.push("energy");
       return pages;
     },
     [],
@@ -2059,6 +2067,15 @@ function RoomBoard(props: { config: Config }) {
               </div>
             )}
           </Show>
+          <Show when={nowPage() === "energy" && energy.plan()}>
+            {(plan) => (
+              <div class="rb-navnow-page">
+                <Guard name="Energy">
+                  <EnergyBar plan={plan()} live={energy.live() ?? {}} onOpen={() => openPanel("energy")} />
+                </Guard>
+              </div>
+            )}
+          </Show>
           <Show when={nowPages().length > 1}>
             <button
               type="button"
@@ -2143,6 +2160,15 @@ function RoomBoard(props: { config: Config }) {
             count={updates().length || undefined}
             badge={!updates().length ? "alert" : undefined}
             onClick={() => openPanel("updates")}
+          />
+        </Show>
+        {/* The house's energy: what it draws now, under the word. */}
+        <Show when={energy.plan()}>
+          <NavItem
+            icon="mdi:lightning-bolt"
+            label="Energy"
+            active={panel() === "energy"}
+            onClick={() => openPanel("energy")}
           />
         </Show>
         <NavItem
@@ -2426,6 +2452,18 @@ function RoomBoard(props: { config: Config }) {
                       <span class="rb-top-when">{topWhen()}</span>
                       <Show when={laundryPill()}>
                         <LaundryButton machines={busyMachines()} onOpen={() => openPanel("appliance")} />
+                      </Show>
+                      <Show when={energy.plan()}>
+                        <button
+                          type="button"
+                          class="rb-top-round rb-top-energy"
+                          aria-label="Energy"
+                          title={`Energy · home ${powerText(energy.live()?.home)}`}
+                          onPointerDown={swallow}
+                          onClick={() => openPanel("energy")}
+                        >
+                          <Icon icon="mdi:lightning-bolt" width="19" />
+                        </button>
                       </Show>
                       {arrangeToggle()}
                       <Show when={updates().length || restartNeeded()}>
@@ -2927,6 +2965,10 @@ function RoomBoard(props: { config: Config }) {
 
                       <Show when={panel() === "updates"}>
                         <UpdatesPanel updates={updates()} restart={props.config.updates === false ? [] : restartFor()} />
+                      </Show>
+
+                      <Show when={panel() === "energy" && energy.plan()}>
+                        {(plan) => <EnergyPanel plan={plan()} live={energy.live() ?? {}} />}
                       </Show>
 
                       <Show when={panel() === "activity"}>
