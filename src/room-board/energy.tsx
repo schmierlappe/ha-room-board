@@ -644,7 +644,10 @@ function Reading(props: { kind: string; to: Point; name: string; value: string; 
   );
 }
 
-export function EnergyHouse(props: { plan: Plan; live: Live }) {
+/** The house with what flows through it. `bare` draws it as a room's
+    picture: no readings on it (the board's header says them), anchored to
+    its foot; `crop` draws only the house, for a phone's short picture. */
+export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; crop?: boolean }) {
   const hasSolar = () => !!(props.plan.solar.power.length || props.plan.solar.energy.length);
   const solarOn = () => (props.live.solar ?? 0) >= MOVING;
   const grid = () => props.live.grid;
@@ -667,7 +670,9 @@ export function EnergyHouse(props: { plan: Plan; live: Live }) {
   return (
     <svg
       class="rb-en-house"
-      viewBox="0 0 400 430"
+      viewBox={props.bare ? (props.crop ? "-30 102 470 300" : "0 -25 400 410") : "0 0 400 430"}
+      preserveAspectRatio={props.bare ? "xMidYMax meet" : undefined}
+      data-crop={!!props.crop}
       role="img"
       aria-label={`Home uses ${powerText(props.live.home)}`}
       data-solar={solarOn()}
@@ -780,6 +785,7 @@ export function EnergyHouse(props: { plan: Plan; live: Live }) {
         <Cable kind={(grid() ?? 0) < 0 ? "export" : "grid"} d={CABLES.grid} value={grid()} out={(grid() ?? 0) < 0} />
       </Show>
 
+      <Show when={!props.bare}>
       <Show when={hasSolar()}>
         <Reading kind="solar" to={POINT.solar} name="Solar" value={powerText(props.live.solar)} />
       </Show>
@@ -805,6 +811,7 @@ export function EnergyHouse(props: { plan: Plan; live: Live }) {
           </g>
         )}
       </Show>
+      </Show>
     </svg>
   );
 }
@@ -815,7 +822,7 @@ export function EnergyHouse(props: { plan: Plan; live: Live }) {
 
 function Tile(props: { icon: string; kind: string; label: string; value: string; note?: string }) {
   return (
-    <div class="rb-en-tile" data-kind={props.kind}>
+    <div class="rb-card rb-en-tile" data-kind={props.kind}>
       <Icon icon={props.icon} width="18" />
       <span class="rb-en-tile-label">{props.label}</span>
       <b class="rb-en-tile-value">{props.value}</b>
@@ -906,7 +913,7 @@ function HourChart(props: { plan: Plan; hours: Record<string, number[]>; today: 
   const [picked, setPicked] = createSignal<number>();
   const shown = () => rows()[picked() ?? -1];
   return (
-    <div class="rb-en-chart">
+    <div class="rb-card rb-en-chart">
       <div class="rb-en-chart-read">
         <Show
           when={shown()}
@@ -989,7 +996,7 @@ function WeekChart(props: { plan: Plan; week: WeekData; day: Date; onPick: (day:
   const top = () => niceTop(Math.max(...days().map((d) => d.used)));
   const H = 96;
   return (
-    <div class="rb-en-week">
+    <div class="rb-card rb-en-week">
       <For each={days()}>
         {(entry) => (
           <button
@@ -1141,7 +1148,7 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
                 const share = () => (isToday() ? Math.max(0, device.power ?? 0) : Math.max(0, device.energy ?? 0)) / most();
                 return (
                   <li
-                    class="rb-en-device"
+                    class="rb-card rb-en-device"
                     data-on={isToday() ? (device.power ?? 0) >= 1 : (device.energy ?? 0) >= 0.01}
                     style={{ "--rb-en-share": `${Math.round(share() * 100)}%` }}
                   >
@@ -1199,5 +1206,102 @@ export function EnergyBar(props: { plan: Plan; live: Live; onOpen: () => void })
       </span>
       <Icon class="rb-enbar-caret" icon="mdi:chevron-up" width="18" />
     </button>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* The board's header on the energy page, as the weather's on Home      */
+/* ------------------------------------------------------------------ */
+
+/** What the house draws, large, in the weather's place: the date over it,
+    where the power comes from under it. A phone's folds into a line as the
+    page scrolls, as the weather's does (the same classes, styles.css). */
+export function SceneEnergy(props: { plan: Plan; live: Live; part: "hero" | "figures" }) {
+  const [now, setNow] = createSignal(new Date());
+  onMount(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    onCleanup(() => clearInterval(timer));
+  });
+  const day = () => now().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const grid = () => props.live.grid;
+  const gridWords = () => {
+    const value = grid();
+    if (value === undefined) return undefined;
+    if (value <= -MOVING) return `Feeding in ${powerText(-value)}`;
+    return `From grid ${powerText(Math.max(0, value))}`;
+  };
+  const battery = () => {
+    const soc = props.live.soc;
+    const power = props.live.battery ?? 0;
+    if (soc === undefined && !props.plan.battery) return undefined;
+    const state = power <= -MOVING ? ` +${powerText(-power)}` : power >= MOVING ? ` −${powerText(power)}` : "";
+    return `${soc !== undefined ? `${Math.round(soc)}%` : "—"}${state}`;
+  };
+  const label = () => `Energy: home ${powerText(props.live.home)}${gridWords() ? `, ${gridWords()!.toLowerCase()}` : ""}`;
+
+  if (props.part === "figures") {
+    const cells = () =>
+      [
+        (props.plan.solar.power.length || props.plan.solar.energy.length) && { icon: "mdi:solar-power-variant-outline", label: "Solar", value: powerText(props.live.solar) },
+        props.plan.battery && { icon: "mdi:home-battery-outline", label: props.plan.battery.name ?? "Battery", value: battery() ?? "—" },
+        props.plan.grid && {
+          icon: (grid() ?? 0) <= -MOVING ? "mdi:transmission-tower-export" : "mdi:transmission-tower-import",
+          label: (grid() ?? 0) <= -MOVING ? "To grid" : "From grid",
+          value: powerText(grid() === undefined ? undefined : Math.abs(grid()!)),
+        },
+        props.plan.gas && props.live.gas && { icon: "mdi:fire", label: "Gas", value: `${props.live.gas.value.toFixed(2)} ${props.live.gas.unit}` },
+      ].filter(Boolean) as { icon: string; label: string; value: string }[];
+    return (
+      <Show when={cells().length}>
+        <div class="rb-wxf rb-en-figures" data-count={cells().length} aria-label={label()}>
+          <For each={cells()}>
+            {(cell) => (
+              <span class="rb-wxf-cell">
+                <small>
+                  <Icon icon={cell.icon} width="13" />
+                  <span class="rb-truncate">{cell.label}</span>
+                </small>
+                <b>{cell.value}</b>
+              </span>
+            )}
+          </For>
+        </div>
+      </Show>
+    );
+  }
+
+  return (
+    <div class="rb-scene-wx rb-en-wx" data-part="hero" role="group" aria-label={label()}>
+      <span class="rb-wxh-big">
+        <span class="rb-wxh-label">
+          <Icon icon="mdi:lightning-bolt" width="12" />
+          <span class="rb-truncate">{`Energy · ${day()}`}</span>
+        </span>
+        <span class="rb-wxh-place rb-truncate">Home load</span>
+        <span class="rb-wxh-temp">{powerText(props.live.home)}</span>
+        <span class="rb-wxh-cond">
+          <Show when={gridWords()}>
+            <span class="rb-truncate">{gridWords()}</span>
+          </Show>
+          <span class="rb-wxh-hilo">
+            <Show when={props.plan.solar.power.length}>
+              <Icon icon="mdi:white-balance-sunny" width="14" />
+              {powerText(props.live.solar)}
+            </Show>
+            <Show when={battery()}>
+              <Icon icon="mdi:home-battery-outline" width="14" />
+              {battery()}
+            </Show>
+          </span>
+        </span>
+      </span>
+      <span class="rb-wxh-mini">
+        <b class="rb-truncate">Energy</b>
+        <span class="rb-truncate">
+          {powerText(props.live.home)}
+          <Show when={gridWords()}> | {gridWords()}</Show>
+        </span>
+      </span>
+    </div>
   );
 }

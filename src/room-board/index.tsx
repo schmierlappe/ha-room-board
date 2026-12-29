@@ -89,7 +89,7 @@ import { useCluster } from "../proxmox/model";
 import { useNetwork, usePings } from "../unifi/model";
 import { groupMonitors, isMonitor, tagGroups, useMonitors } from "../uptime/model";
 import { VacuumCard, VacuumPanel } from "./vacuum";
-import { EnergyBar, EnergyHouse, EnergyPanel, createEnergy, powerText } from "./energy";
+import { EnergyBar, EnergyHouse, EnergyPanel, SceneEnergy, createEnergy, powerText } from "./energy";
 import { HeroMetric, Metric } from "./metrics";
 import {
   applyLayout,
@@ -2281,7 +2281,7 @@ function RoomBoard(props: { config: Config }) {
             </Show>
 
             {/* Left: the room itself. */}
-            <aside ref={sceneEl} class="rb-scene" data-weather={!!weathers().length && !energyOn()} data-energy={energyOn()}>
+            <aside ref={sceneEl} class="rb-scene" data-weather={energyOn() || !!weathers().length} data-energy={energyOn()}>
               {/* How short the header gets as the tiles scroll (above). */}
               <i class="rb-head-probe" aria-hidden="true" />
               {/* The area with the weather (Home) has its sky in the header
@@ -2305,7 +2305,7 @@ function RoomBoard(props: { config: Config }) {
                 {(plan) => (
                   <div class="rb-scene-photo rb-en-scene rb-en-hero">
                     <Guard name="Energy">
-                      <EnergyHouse plan={plan()} live={energy.live() ?? {}} />
+                      <EnergyHouse plan={plan()} live={energy.live() ?? {}} bare crop />
                     </Guard>
                   </div>
                 )}
@@ -2389,6 +2389,21 @@ function RoomBoard(props: { config: Config }) {
                   button says where you are; the list says where else. */}
               {/* The guest Wi-Fi, on a tablet: over the floor of the photo,
                   above the room picker. */}
+              {/* The energy page's reading in the weather's place. */}
+              <Show when={energyOn() && energy.plan()}>
+                {(plan) => (
+                  <Guard name="Energy">
+                    <SceneEnergy plan={plan()} live={energy.live() ?? {}} part="hero" />
+                  </Guard>
+                )}
+              </Show>
+              <Show when={!narrow() && energyOn() && energy.plan()}>
+                {(plan) => (
+                  <Guard name="Energy figures">
+                    <SceneEnergy plan={plan()} live={energy.live() ?? {}} part="figures" />
+                  </Guard>
+                )}
+              </Show>
               <Show when={weathers().length && !energyOn()}>
                 <Guard name="Weather">
                   {/* The centred reading on a phone and a tablet alike; the
