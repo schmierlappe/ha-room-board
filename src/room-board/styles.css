@@ -8858,11 +8858,11 @@
  * under it, and the three keys across the foot at a thumb's size. */
 .rb-cov-big { display: none; }
 
-.rb-card--cover[data-shape="portrait"] { display: flex; flex-direction: column; container-type: inline-size; }
+.rb-card--cover:is([data-shape="portrait"], [data-shape="big"]) { display: flex; flex-direction: column; container-type: inline-size; }
 
-.rb-card--cover[data-shape="portrait"] .rb-card-head { padding-right: 0; order: 0; }
+.rb-card--cover:is([data-shape="portrait"], [data-shape="big"]) .rb-card-head { padding-right: 0; order: 0; }
 
-.rb-card.rb-card--cover[data-shape="portrait"] > .rb-cov-art {
+.rb-card.rb-card--cover:is([data-shape="portrait"], [data-shape="big"]) > .rb-cov-art {
   position: relative;
   top: auto;
   right: auto;
@@ -8873,7 +8873,7 @@
   font-size: min(8.6rem, 74cqw);
 }
 
-.rb-card--cover[data-shape="portrait"] .rb-cov-big {
+.rb-card--cover:is([data-shape="portrait"], [data-shape="big"]) .rb-cov-big {
   order: 2;
   display: flex;
   flex-direction: column;
@@ -8900,22 +8900,22 @@
   opacity: 0.5;
 }
 
-.rb-card--cover[data-shape="portrait"][data-moving="true"] .rb-cov-big > span {
+.rb-card--cover:is([data-shape="portrait"], [data-shape="big"])[data-moving="true"] .rb-cov-big > span {
   color: var(--rb-primary, #3b82f6);
   opacity: 1;
 }
 
 /* The keys across the foot, each a third of it. */
-.rb-card--cover[data-shape="portrait"] .rb-cov-row { order: 3; margin-top: 0.6rem; }
+.rb-card--cover:is([data-shape="portrait"], [data-shape="big"]) .rb-cov-row { order: 3; margin-top: 0.6rem; }
 
-.rb-card--cover[data-shape="portrait"] .rb-cov-keys {
+.rb-card--cover:is([data-shape="portrait"], [data-shape="big"]) .rb-cov-keys {
   display: flex;
   width: 100%;
   padding: 0.18rem;
   border-radius: 1rem;
 }
 
-.rb-card--cover[data-shape="portrait"] .rb-cov-keys > button {
+.rb-card--cover:is([data-shape="portrait"], [data-shape="big"]) .rb-cov-keys > button {
   flex: 1 1 0;
   width: auto;
   height: 2.35rem;
@@ -8923,7 +8923,7 @@
 }
 
 /* The light behind the window, centred on it rather than in the corner. */
-.rb-card--cover[data-shape="portrait"]::before {
+.rb-card--cover:is([data-shape="portrait"], [data-shape="big"])::before {
   left: 50%;
   right: auto;
   top: 18%;
@@ -8931,6 +8931,18 @@
   height: 11rem;
   transform: translateX(-50%);
 }
+
+/* Two by two (a wall display's board): the same standing design, at the
+   size the room gives it — the window as large as the card allows, the
+   position in figures to read across the room, keys at a palm's size. */
+.rb-card--cover[data-shape="big"] { container-type: size; }
+.rb-card.rb-card--cover[data-shape="big"] > .rb-cov-art { font-size: min(15rem, 50cqw, 34cqh); }
+.rb-card--cover[data-shape="big"] .rb-cov-big { margin-top: 0.7rem; gap: 0.25rem; }
+.rb-card--cover[data-shape="big"] .rb-cov-big > b { font-size: min(3.2rem, 14cqw, 12cqh); }
+.rb-card--cover[data-shape="big"] .rb-cov-big > span { font-size: 0.78rem; }
+.rb-card--cover[data-shape="big"] .rb-cov-keys > button { height: min(3.1rem, 13cqh); border-radius: 0.9rem; }
+.rb-card--cover[data-shape="big"] .rb-cov-keys > button > svg { width: 24px; height: 24px; }
+.rb-card--cover[data-shape="big"]::before { top: 12%; width: 18rem; height: 18rem; }
 
 /* ---------- the cover, drawn ---------- */
 
@@ -15228,7 +15240,7 @@
  * is on or wants a look glows in its own colour. */
 .rb-board[data-narrow="true"] .rb-grid > .rb-card[data-shape="half"] { container-type: size; }
 @container (min-height: 5.5rem) {
-  .rb-half {
+  .rb-card[data-shape="half"] > .rb-half {
     display: grid !important;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-rows: auto 1fr;
