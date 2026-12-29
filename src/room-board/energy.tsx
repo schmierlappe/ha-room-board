@@ -1130,6 +1130,26 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
     }
   };
 
+  /* Each kind's own total over the span, short, for its tab. */
+  const figureOf = (which: Kind): string => {
+    const b = sum();
+    if (!b) return "—";
+    const short = (value: number, unit = "kWh") =>
+      `${value >= 100 ? Math.round(value) : value >= 10 ? value.toFixed(1) : value.toFixed(1)} ${unit}`;
+    switch (which) {
+      case "solar":
+        return short(b.solar);
+      case "grid":
+        return short(b.imported);
+      case "battery":
+        return short(b.discharged);
+      case "gas":
+        return short(total(totals(), props.plan.gas?.energy) ?? 0, gasUnit());
+      default:
+        return short(b.used);
+    }
+  };
+
   /* The bar picked, else the one now, said in words. */
   const current = () => {
     const known = data();
@@ -1208,8 +1228,11 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
                     setKind(entry.id);
                   }}
                 >
-                  <Icon icon={entry.icon} width="16" />
-                  <span>{entry.label}</span>
+                  <span class="rb-eg-kind-icon">
+                    <Icon icon={entry.icon} width="18" />
+                  </span>
+                  <span class="rb-eg-kind-name">{entry.label}</span>
+                  <b class="rb-eg-kind-figure">{figureOf(entry.id)}</b>
                 </button>
               )}
             </For>
