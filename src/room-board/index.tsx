@@ -89,7 +89,7 @@ import { useCluster } from "../proxmox/model";
 import { useNetwork, usePings } from "../unifi/model";
 import { groupMonitors, isMonitor, tagGroups, useMonitors } from "../uptime/model";
 import { VacuumCard, VacuumPanel } from "./vacuum";
-import { EnergyBar, EnergyHouse, EnergyPanel, SceneEnergy, createEnergy, powerText } from "./energy";
+import { EnergyHouse, EnergyPanel, SceneEnergy, createEnergy, powerText } from "./energy";
 import { HeroMetric, Metric } from "./metrics";
 import {
   applyLayout,
@@ -1913,7 +1913,7 @@ function RoomBoard(props: { config: Config }) {
     gridEl()?.scrollTo({ top: 0 });
   };
 
-  type NowPage = "match" | "player" | "energy";
+  type NowPage = "match" | "player";
   /* A match being played first, then the player, then a match before or
      after its game. */
   const nowPages = createMemo<NowPage[]>(
@@ -1924,8 +1924,6 @@ function RoomBoard(props: { config: Config }) {
       if (live) pages.push("match");
       if (playerUp()) pages.push("player");
       if (team && !live) pages.push("match");
-      /* The house's power, always there to swipe to when there is any. */
-      if (energy.plan() && !energyOn()) pages.push("energy");
       return pages;
     },
     [],
@@ -2076,15 +2074,6 @@ function RoomBoard(props: { config: Config }) {
               <div class="rb-navnow-page">
                 <Guard name="Match">
                   <MatchBar entity={team()} proxy={NO_ADDRESS} haBase={NO_ADDRESS} onOpen={openFor(team())} />
-                </Guard>
-              </div>
-            )}
-          </Show>
-          <Show when={nowPage() === "energy" && energy.plan()}>
-            {(plan) => (
-              <div class="rb-navnow-page">
-                <Guard name="Energy">
-                  <EnergyBar plan={plan()} live={energy.live() ?? {}} onOpen={toggleEnergy} />
                 </Guard>
               </div>
             )}

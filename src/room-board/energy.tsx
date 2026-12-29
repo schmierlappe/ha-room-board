@@ -1176,43 +1176,6 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
 }
 
 /* ------------------------------------------------------------------ */
-/* The strip over the phone's tab bar                                  */
-/* ------------------------------------------------------------------ */
-
-export function EnergyBar(props: { plan: Plan; live: Live; onOpen: () => void }) {
-  const item = (kind: string, icon: string, value: JSX.Element) => (
-    <span class="rb-enbar-item" data-kind={kind}>
-      <Icon icon={icon} width="16" />
-      <b>{value}</b>
-    </span>
-  );
-  const grid = () => props.live.grid;
-  return (
-    <button type="button" class="rb-enbar" onClick={() => props.onOpen()} aria-label="Energy">
-      <span class="rb-enbar-items">
-        <Show when={props.plan.solar.power.length}>{item("solar", "mdi:solar-power-variant-outline", powerText(props.live.solar))}</Show>
-        {item("home", "mdi:home-lightning-bolt-outline", powerText(props.live.home))}
-        <Show when={props.plan.grid}>
-          {item(
-            (grid() ?? 0) < -MOVING ? "export" : "grid",
-            (grid() ?? 0) < -MOVING ? "mdi:transmission-tower-export" : "mdi:transmission-tower-import",
-            powerText(grid() === undefined ? undefined : Math.abs(grid()!)),
-          )}
-        </Show>
-        <Show when={props.plan.battery}>
-          {item(
-            "battery",
-            (props.live.battery ?? 0) < -MOVING ? "mdi:battery-charging-high" : "mdi:home-battery-outline",
-            props.live.soc !== undefined ? `${Math.round(props.live.soc)}%` : powerText(props.live.battery),
-          )}
-        </Show>
-      </span>
-      <Icon class="rb-enbar-caret" icon="mdi:chevron-up" width="18" />
-    </button>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* The board's header on the energy page, as the weather's on Home      */
 /* ------------------------------------------------------------------ */
 

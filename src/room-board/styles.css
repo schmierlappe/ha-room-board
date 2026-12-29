@@ -19765,45 +19765,6 @@
   transition: width 0.5s ease;
 }
 
-/* The strip over the phone's tab bar: the house's power at a glance. */
-.rb-enbar {
-  --rb-en-solar: #f5b301;
-  --rb-en-grid: #4f9dff;
-  --rb-en-export: #a3e635;
-  --rb-en-battery: #10b981;
-  --rb-en-home: var(--rb-primary, #3b82f6);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 1.2rem;
-  align-items: center;
-  gap: 0.4rem;
-  width: 100%;
-  padding: 0.75rem var(--rb-now-x, 1rem);
-  border: 0;
-  font: inherit;
-  color: var(--rb-ink);
-  text-align: left;
-  cursor: pointer;
-  background: transparent;
-}
-.rb-navnow:has(> .rb-navnow-dots) .rb-enbar { padding-top: 1.05rem; }
-.rb-enbar-items { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; }
-.rb-enbar-item {
-  --rb-en-c: var(--rb-en-home);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  min-width: 0;
-  font-size: 0.85rem;
-  white-space: nowrap;
-}
-.rb-enbar-item[data-kind="solar"] { --rb-en-c: var(--rb-en-solar); }
-.rb-enbar-item[data-kind="grid"] { --rb-en-c: var(--rb-en-grid); }
-.rb-enbar-item[data-kind="export"] { --rb-en-c: var(--rb-en-export); }
-.rb-enbar-item[data-kind="battery"] { --rb-en-c: var(--rb-en-battery); }
-.rb-enbar-item > svg { flex: none; color: var(--rb-en-c); }
-.rb-enbar-item > b { font-weight: 650; font-variant-numeric: tabular-nums; }
-.rb-enbar-caret { color: var(--rb-dim); }
-
 /* A portrait wall display (a Shelly on the wall): the picture a good third
    of the screen, not the phone's band, which was a strip across it. */
 .rb-board[data-portrait="true"] {
