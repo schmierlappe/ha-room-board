@@ -698,9 +698,37 @@ function RoomBoard(props: { config: Config }) {
     { equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]) },
   );
   const children = useEntities(childIds);
+  /* Every player in the house but Plex's own (the Plex pairing below reads
+     them as the TVs), and what of them is on, for the Home dock. */
+  const tvPlayers = useEntities(() => (domains().media_player ?? []).filter((id) => !/plex/i.test(id)));
+  /* The house's own room, the one named Home: its dock at a phone's foot is
+     the house's player, so it shows what plays in another room (the Loft's
+     speakers) when nothing of its own is on. One per name: a speaker that
+     Music Assistant also offers is the same speaker twice. */
+  const homeRoom = () => /^home$/i.test((current()?.label || area()?.name || current()?.area || "").trim());
+  const isOn = (player: EntityView) =>
+    isPlaying(player) || (player.state === "paused" && !!attr<string>(player, "media_title", ""));
+  const housePlaying = createMemo(
+    () => {
+      if (!homeRoom()) return NONE;
+      const own = new Set(players().map((player) => player.id));
+      const names = new Set<string>();
+      const out: EntityView[] = [];
+      for (const player of tvPlayers()) {
+        if (own.has(player.id) || player.isHidden || !isOn(player)) continue;
+        const name = (player.friendlyName ?? player.id).trim().toLowerCase();
+        if (names.has(name)) continue;
+        names.add(name);
+        out.push(player);
+      }
+      return out;
+    },
+    NONE,
+    SAME_ITEMS,
+  );
   /* The room's players and those they stand for, so the overlay can hold one
-     that is not in the room's own list. */
-  const panelPlayers = createMemo(() => [...players(), ...children()]);
+     that is not in the room's own list — and in Home, the house's. */
+  const panelPlayers = createMemo(() => [...players(), ...children(), ...housePlaying()]);
   /* Which player a stand-in is playing through: its active child, else the
      member playing, else the member paused with something on. */
   type Child = ReturnType<typeof children>[number];
@@ -957,7 +985,6 @@ function RoomBoard(props: { config: Config }) {
      come back. Each session becomes a stand-in Plex player, paired with the
      TV it plays on (the one running Plex or Plezy, else by name), and joins
      the Plex players every tile and popup pairs with (plex-sessions.ts). */
-  const tvPlayers = useEntities(() => (domains().media_player ?? []).filter((id) => !/plex/i.test(id)));
   createEffect(
     on(plexConn, (conn) => {
       setPlexSessions([]);
@@ -1181,8 +1208,7 @@ function RoomBoard(props: { config: Config }) {
 
   /* The house's own room — one named Home — on a phone: its player is a
      slim bar docked at the foot with the activity line, not a card. */
-  const homeDock = () =>
-    narrow() && players().length > 0 && /^home$/i.test((current()?.label || area()?.name || current()?.area || "").trim());
+  const homeDock = () => narrow() && homeRoom() && (players().length > 0 || housePlaying().length > 0);
 
   const openUptime = (group: number | null) => {
     setUptimeOpen({ group });
@@ -1911,9 +1937,14 @@ function RoomBoard(props: { config: Config }) {
      between, the player's progress drawn along the seam to the items. */
   const currentName = () => current()?.label || current()?.area || "Room";
   /* The player is up: something playing, or paused with a title on it. */
-  const playerUp = () =>
-    homeDock() &&
-    cardPlayers().some((player) => isPlaying(player) || (player.state === "paused" && !!player.attributes?.media_title));
+  /* The dock's players: the room's own while one of them is on, else what
+     is on elsewhere in the house, first. */
+  const dockPlayers = createMemo(() => {
+    const own = cardPlayers();
+    if (own.some(isOn) || !housePlaying().length) return own;
+    return [...housePlaying(), ...own];
+  });
+  const playerUp = () => homeDock() && dockPlayers().some(isOn);
 
   /* The house's energy, from Home Assistant's energy setup. */
   const energy = createEnergy();
@@ -2072,7 +2103,7 @@ function RoomBoard(props: { config: Config }) {
             <div class="rb-navnow-page">
               <Guard name="Media">
                 <MiniPlayer
-                  players={cardPlayers()}
+                  players={dockPlayers()}
                   haBaseUrl={NO_ADDRESS}
                   artworkProxy={NO_ADDRESS}
                   chosen={chosenPlayer()}
