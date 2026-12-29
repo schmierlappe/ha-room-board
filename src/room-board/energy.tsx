@@ -257,7 +257,7 @@ export function createEnergy(): Energy {
 }
 
 /* ------------------------------------------------------------------ */
-/* A day, and the week up to it, from the recorder                     */
+/* The recorder                                                       */
 /* ------------------------------------------------------------------ */
 
 type Totals = Record<string, number>;
@@ -285,7 +285,7 @@ function balanceIds(plan: Plan): string[] {
 
 type Rows = Record<string, { start: number | string; change?: number | null }[]>;
 
-async function statistics(ids: string[], start: Date, end: Date, period: "hour" | "day"): Promise<Rows> {
+async function statistics(ids: string[], start: Date, end: Date, period: "hour" | "day" | "month"): Promise<Rows> {
   if (!ids.length) return {};
   return (
     (await hass().connection.sendMessagePromise<Rows>({
@@ -312,10 +312,53 @@ function useTick(minutes: number): Accessor<number> {
   return tick;
 }
 
-export type DayData = { totals: Totals; hours: Record<string, number[]> };
+/* ------------------------------------------------------------------ */
+/* A day, a week, a month or a year, from the recorder                 */
+/* ------------------------------------------------------------------ */
 
-/** What each statistic gathered over a day, in all and hour by hour. */
-function useDay(plan: Accessor<Plan>, day: Accessor<Date>): Accessor<DayData | undefined> {
+export type Span = "day" | "week" | "month" | "year";
+
+/** Where a span starts that holds a moment: midnight, the Monday, the
+    first of the month, the first of January. */
+function spanStart(span: Span, when: Date): Date {
+  const day = dayOf(when);
+  if (span === "week") return addDays(day, -((day.getDay() + 6) % 7));
+  if (span === "month") return new Date(day.getFullYear(), day.getMonth(), 1);
+  if (span === "year") return new Date(day.getFullYear(), 0, 1);
+  return day;
+}
+
+/** The span after (or before, with -1) the one starting at `start`. */
+function spanStep(span: Span, start: Date, by: number): Date {
+  if (span === "week") return addDays(start, 7 * by);
+  if (span === "month") return new Date(start.getFullYear(), start.getMonth() + by, 1);
+  if (span === "year") return new Date(start.getFullYear() + by, 0, 1);
+  return addDays(start, by);
+}
+
+/** Its bars: hours of a day, days of a week or a month, months of a year. */
+function spanBuckets(span: Span, start: Date): Date[] {
+  if (span === "day") return Array.from({ length: 24 }, (_, hour) => new Date(start.getTime() + hour * 3_600_000));
+  if (span === "week") return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  if (span === "month") {
+    const days = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+    return Array.from({ length: days }, (_, i) => addDays(start, i));
+  }
+  return Array.from({ length: 12 }, (_, month) => new Date(start.getFullYear(), month, 1));
+}
+
+function bucketOf(span: Span, start: Date, when: Date): number {
+  if (span === "day") return when.getHours();
+  if (span === "year") return when.getMonth();
+  return Math.round((dayOf(when).getTime() - start.getTime()) / DAY_MS);
+}
+
+const PERIOD: Record<Span, "hour" | "day" | "month"> = { day: "hour", week: "day", month: "day", year: "month" };
+
+export type PeriodData = { span: Span; start: Date; buckets: Date[]; totals: Totals; values: Record<string, number[]> };
+
+/** What each statistic gathered over a span, in all and bar by bar. */
+function usePeriod(plan: Accessor<Plan>, span: Accessor<Span>, start: Accessor<Date>): Accessor<PeriodData | undefined> {
   const tick = useTick(5);
   const ids = createMemo(() => [
     ...balanceIds(plan()),
@@ -324,50 +367,30 @@ function useDay(plan: Accessor<Plan>, day: Accessor<Date>): Accessor<DayData | u
     ...plan().devices.map((device) => device.energy),
   ]);
   const [data] = createResource(
-    () => ({ ids: ids(), start: day().getTime(), tick: sameDay(day(), dayOf(Date.now())) ? tick() : 0 }),
-    async ({ ids: wanted, start }): Promise<DayData> => {
-      const from = new Date(start);
-      const rows = await statistics(wanted, from, addDays(from, 1), "hour");
+    () => {
+      const from = start();
+      const now = Date.now() < spanStep(span(), from, 1).getTime();
+      return { ids: ids(), span: span(), start: from.getTime(), tick: now ? tick() : 0 };
+    },
+    async ({ ids: wanted, span: which, start: at }): Promise<PeriodData> => {
+      const from = new Date(at);
+      const buckets = spanBuckets(which, from);
+      const rows = await statistics(wanted, from, spanStep(which, from, 1), PERIOD[which]);
       const totals: Totals = {};
-      const hours: Record<string, number[]> = {};
+      const values: Record<string, number[]> = {};
       for (const [id, list] of Object.entries(rows)) {
-        const hourly = new Array<number>(24).fill(0);
+        const each = new Array<number>(buckets.length).fill(0);
         let all = 0;
         for (const row of list) {
-          const hour = new Date(startOf(row)).getHours();
-          hourly[hour] += changeOf(row);
+          const index = bucketOf(which, from, new Date(startOf(row)));
+          if (index < 0 || index >= each.length) continue;
+          each[index] += changeOf(row);
           all += changeOf(row);
         }
         totals[id] = all;
-        hours[id] = hourly;
+        values[id] = each;
       }
-      return { totals, hours };
-    },
-  );
-  return () => data.latest;
-}
-
-export type WeekData = { days: Date[]; totals: Record<string, number[]> };
-
-/** The seven days up to and with a day, a total a day. */
-function useWeek(plan: Accessor<Plan>, day: Accessor<Date>): Accessor<WeekData | undefined> {
-  const tick = useTick(15);
-  const [data] = createResource(
-    () => ({ ids: balanceIds(plan()), start: day().getTime(), tick: sameDay(day(), dayOf(Date.now())) ? tick() : 0 }),
-    async ({ ids, start }): Promise<WeekData> => {
-      const last = new Date(start);
-      const days = Array.from({ length: 7 }, (_, i) => addDays(last, i - 6));
-      const rows = await statistics(ids, days[0]!, addDays(last, 1), "day");
-      const totals: Record<string, number[]> = {};
-      for (const [id, list] of Object.entries(rows)) {
-        const each = new Array<number>(7).fill(0);
-        for (const row of list) {
-          const at = days.findIndex((d) => sameDay(d, dayOf(startOf(row))));
-          if (at >= 0) each[at] += changeOf(row);
-        }
-        totals[id] = each;
-      }
-      return { days, totals };
+      return { span: which, start: from, buckets, totals, values };
     },
   );
   return () => data.latest;
@@ -851,73 +874,6 @@ export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; cro
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* The panel                                                           */
-/* ------------------------------------------------------------------ */
-
-function Tile(props: { icon: string; kind: string; label: string; value: string; note?: string }) {
-  return (
-    <div class="rb-card rb-en-tile" data-kind={props.kind}>
-      <Icon icon={props.icon} width="18" />
-      <span class="rb-en-tile-label">{props.label}</span>
-      <b class="rb-en-tile-value">{props.value}</b>
-      <Show when={props.note}>
-        <small class="rb-en-tile-note">{props.note}</small>
-      </Show>
-    </div>
-  );
-}
-
-const pad = (n: number) => String(n).padStart(2, "0");
-const isoDay = (day: Date) => `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
-
-function dayName(day: Date): string {
-  const today = dayOf(Date.now());
-  if (sameDay(day, today)) return "Today";
-  if (sameDay(day, addDays(today, -1))) return "Yesterday";
-  return day.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-}
-
-/** Back a day, forward a day, or any day from the calendar under the name. */
-function DayPicker(props: { day: Date; onPick: (day: Date) => void }) {
-  const today = () => dayOf(Date.now());
-  const isToday = () => sameDay(props.day, today());
-  return (
-    <div class="rb-en-day">
-      <button type="button" class="rb-en-day-step" aria-label="The day before" onClick={() => props.onPick(addDays(props.day, -1))}>
-        <Icon icon="mdi:chevron-left" width="20" />
-      </button>
-      <label class="rb-en-day-name">
-        <Icon icon="mdi:calendar-month-outline" width="16" />
-        <span>{dayName(props.day)}</span>
-        <input
-          type="date"
-          aria-label="Pick a day"
-          max={isoDay(today())}
-          value={isoDay(props.day)}
-          onInput={(event) => {
-            const [y, m, d] = event.currentTarget.value.split("-").map(Number);
-            if (y && m && d) {
-              const picked = new Date(y, m - 1, d);
-              props.onPick(picked > today() ? today() : picked);
-            }
-          }}
-        />
-      </label>
-      <button type="button" class="rb-en-day-step" aria-label="The day after" disabled={isToday()} onClick={() => props.onPick(addDays(props.day, 1))}>
-        <Icon icon="mdi:chevron-right" width="20" />
-      </button>
-      <Show when={!isToday()}>
-        <button type="button" class="rb-en-day-today" onClick={() => props.onPick(today())}>
-          Today
-        </button>
-      </Show>
-    </div>
-  );
-}
-
-const CHART = { w: 340, h: 150, left: 4, right: 4, top: 14, foot: 18 };
-
 /** A round step for an axis: 0.1, 0.2, 0.25, 0.5, 1, 2 … kWh. */
 function niceTop(value: number): number {
   if (value <= 0) return 0.1;
@@ -926,156 +882,280 @@ function niceTop(value: number): number {
   return 10 * scale;
 }
 
-/** The day hour by hour: what the house used, by where it came from, and
-    what went out to the grid below the line. */
-function HourChart(props: { plan: Plan; hours: Record<string, number[]>; today: boolean }) {
-  const rows = createMemo(() =>
-    Array.from({ length: 24 }, (_, hour) => {
-      const b = balanceOf(props.plan, (id) => props.hours[id]?.[hour] ?? 0);
-      return { hour, solar: Math.max(0, b.used - b.imported - b.discharged), battery: Math.min(b.discharged, b.used), grid: Math.min(b.imported, b.used), out: b.exported, used: b.used };
-    }),
-  );
-  const up = () => niceTop(Math.max(...rows().map((row) => row.used)));
-  const down = () => {
-    const most = Math.max(...rows().map((row) => row.out));
-    return most > 0 ? Math.min(up() * 0.6, niceTop(most)) : 0;
-  };
-  const plot = CHART.h - CHART.top - CHART.foot;
-  const scale = () => plot / (up() + down());
-  const axis = () => CHART.top + up() * scale();
-  const slot = (CHART.w - CHART.left - CHART.right) / 24;
-  const now = () => (props.today ? new Date().getHours() : -1);
-  const [picked, setPicked] = createSignal<number>();
-  const shown = () => rows()[picked() ?? -1];
-  return (
-    <div class="rb-card rb-en-chart">
-      <div class="rb-en-chart-read">
-        <Show
-          when={shown()}
-          fallback={
-            <span>
-              Up to <b>{energyText(up())}</b> an hour
-            </span>
-          }
-        >
-          {(row) => (
-            <span>
-              <b>
-                {pad(row().hour)}:00–{pad(row().hour + 1)}:00
-              </b>{" "}
-              {energyText(row().used)} used
-              <Show when={row().out > 0.005}> · {energyText(row().out)} fed in</Show>
-            </span>
-          )}
-        </Show>
-      </div>
-      <svg class="rb-en-chart-svg" viewBox={`0 0 ${CHART.w} ${CHART.h}`} role="img" aria-label="Use through the day, hour by hour" onPointerLeave={() => setPicked(undefined)}>
-        <line class="rb-en-grid-line" x1={CHART.left} x2={CHART.w - CHART.right} y1={CHART.top} y2={CHART.top} />
-        <line class="rb-en-grid-line" x1={CHART.left} x2={CHART.w - CHART.right} y1={(CHART.top + axis()) / 2} y2={(CHART.top + axis()) / 2} />
-        <For each={rows()}>
-          {(row) => {
-            const x = CHART.left + row.hour * slot + 1.2;
-            const w = slot - 2.4;
-            const h = (value: number) => Math.max(0, value * scale());
-            return (
-              <g
-                class="rb-en-bar"
-                data-now={row.hour === now()}
-                data-picked={row.hour === picked()}
-                data-later={props.today && row.hour > now()}
-                onPointerEnter={() => setPicked(row.hour)}
-                onClick={() => setPicked(row.hour)}
-              >
-                <rect class="rb-en-bar-hit" x={x - 1.2} y={CHART.top} width={slot} height={plot} />
-                <rect class="rb-en-bar-grid" x={x} y={axis() - h(row.grid)} width={w} height={h(row.grid)} rx="1.5" />
-                <rect class="rb-en-bar-battery" x={x} y={axis() - h(row.grid) - h(row.battery)} width={w} height={h(row.battery)} rx="1.5" />
-                <rect class="rb-en-bar-solar" x={x} y={axis() - h(row.grid) - h(row.battery) - h(row.solar)} width={w} height={h(row.solar)} rx="1.5" />
-                <rect class="rb-en-bar-out" x={x} y={axis()} width={w} height={h(row.out)} rx="1.5" />
-              </g>
-            );
-          }}
-        </For>
-        <line class="rb-en-axis" x1={CHART.left} x2={CHART.w - CHART.right} y1={axis()} y2={axis()} />
-        <For each={[0, 6, 12, 18]}>
-          {(hour) => (
-            <text class="rb-en-tick" x={CHART.left + hour * slot + 1} y={CHART.h - 4}>
-              {pad(hour)}:00
-            </text>
-          )}
-        </For>
-      </svg>
-      <div class="rb-en-legend">
-        <Show when={props.plan.solar.energy.length}>
-          <span data-kind="solar">Solar</span>
-        </Show>
-        <Show when={props.plan.battery}>
-          <span data-kind="battery">Battery</span>
-        </Show>
-        <Show when={props.plan.grid}>
-          <span data-kind="grid">Grid</span>
-        </Show>
-        <Show when={props.plan.grid?.exports.length}>
-          <span data-kind="export">Fed in</span>
-        </Show>
-      </div>
-    </div>
-  );
+/* ------------------------------------------------------------------ */
+/* The panel: one chart, by what and over how long                     */
+/* ------------------------------------------------------------------ */
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+type Kind = "overall" | "solar" | "grid" | "battery" | "gas";
+
+const KINDS: { id: Kind; label: string; icon: string }[] = [
+  { id: "overall", label: "Overall", icon: "mdi:home-lightning-bolt-outline" },
+  { id: "solar", label: "Solar", icon: "mdi:solar-power-variant-outline" },
+  { id: "grid", label: "Grid", icon: "mdi:transmission-tower" },
+  { id: "battery", label: "Battery", icon: "mdi:home-battery-outline" },
+  { id: "gas", label: "Gas", icon: "mdi:fire" },
+];
+
+const SPANS: { id: Span; label: string }[] = [
+  { id: "day", label: "Day" },
+  { id: "week", label: "Week" },
+  { id: "month", label: "Month" },
+  { id: "year", label: "Year" },
+];
+
+/** What a span is called: Today, Last week, December 2026, 2026. */
+function spanName(span: Span, start: Date): string {
+  const now = spanStart(span, new Date());
+  const back = Math.round((now.getTime() - start.getTime()) / DAY_MS);
+  if (span === "day") {
+    if (back === 0) return "Today";
+    if (back === 1) return "Yesterday";
+    return start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  }
+  if (span === "week") {
+    if (back === 0) return "This week";
+    if (back === 7) return "Last week";
+    const end = addDays(start, 6);
+    return `${start.toLocaleDateString(undefined, { day: "numeric", month: "short" })} – ${end.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+  }
+  if (span === "month") return start.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return String(start.getFullYear());
 }
 
-/** The week up to the day: what the house used each day, its own power
-    over the grid's; a day's bar picks that day. */
-function WeekChart(props: { plan: Plan; week: WeekData; day: Date; onPick: (day: Date) => void }) {
-  const days = createMemo(() =>
-    props.week.days.map((day, i) => ({ day, ...balanceOf(props.plan, (id) => props.week.totals[id]?.[i] ?? 0) })),
-  );
-  const top = () => niceTop(Math.max(...days().map((d) => d.used)));
-  const H = 96;
+/** One bar's name in the read-out: 14:00–15:00, Tue 29, December. */
+function bucketName(span: Span, at: Date): string {
+  if (span === "day") return `${pad(at.getHours())}:00–${pad((at.getHours() + 1) % 24)}:00`;
+  if (span === "year") return at.toLocaleDateString(undefined, { month: "long" });
+  return at.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** The marks under the bars: four hours, every weekday, every week's start, every month. */
+function ticksOf(span: Span, buckets: Date[]): { at: number; text: string }[] {
+  if (span === "day") return [0, 6, 12, 18].map((hour) => ({ at: hour, text: `${pad(hour)}:00` }));
+  if (span === "week") return buckets.map((day, at) => ({ at, text: day.toLocaleDateString(undefined, { weekday: "narrow" }) }));
+  if (span === "month") return [0, 7, 14, 21, 28].filter((at) => at < buckets.length).map((at) => ({ at, text: String(at + 1) }));
+  return buckets.map((month, at) => ({ at, text: month.toLocaleDateString(undefined, { month: "narrow" }) }));
+}
+
+const PER: Record<Span, string> = { day: "an hour", week: "a day", month: "a day", year: "a month" };
+
+type Bar = { up: { kind: string; value: number }[]; down: number; total: number; out: number };
+
+const GRAPH = { w: 340, h: 170, left: 4, right: 4, top: 12, foot: 18 };
+
+/** The bars of one span for one kind, grown in from the axis. */
+function Graph(props: { span: Span; buckets: Date[]; bars: Bar[]; unit: string; current: number; onPick: (index: number | undefined) => void; picked?: number }) {
+  const up = () => niceTop(Math.max(0, ...props.bars.map((bar) => bar.total)));
+  /* Room under the line for all that went out: the bars below it never
+     run into the marks along the foot. */
+  const down = () => {
+    const most = Math.max(0, ...props.bars.map((bar) => bar.down));
+    return most > 0 ? niceTop(most) : 0;
+  };
+  const plot = GRAPH.h - GRAPH.top - GRAPH.foot;
+  const scale = () => plot / (up() + down() || 1);
+  const axis = () => GRAPH.top + up() * scale();
+  const slot = () => (GRAPH.w - GRAPH.left - GRAPH.right) / Math.max(1, props.bars.length);
+  const gap = () => Math.min(2.4, slot() * 0.22);
+  const h = (value: number) => Math.max(0, value * scale());
   return (
-    <div class="rb-card rb-en-week">
-      <For each={days()}>
-        {(entry) => (
-          <button
-            type="button"
-            class="rb-en-week-day"
-            data-on={sameDay(entry.day, props.day)}
-            onClick={() => props.onPick(entry.day)}
-            aria-label={`${dayName(entry.day)}: ${energyText(entry.used)}`}
-          >
-            <span class="rb-en-week-value">{entry.used >= 10 ? Math.round(entry.used) : entry.used.toFixed(1)}</span>
-            <span class="rb-en-week-bar" style={{ height: `${H}px` }}>
-              <i class="rb-en-week-grid" style={{ height: `${(Math.min(entry.imported, entry.used) / top()) * 100}%` }} />
-              <i class="rb-en-week-own" style={{ height: `${(entry.own / top()) * 100}%` }} />
-            </span>
-            <span class="rb-en-week-name">{entry.day.toLocaleDateString(undefined, { weekday: "narrow" })}</span>
-          </button>
+    <svg
+      class="rb-eg-svg"
+      viewBox={`0 0 ${GRAPH.w} ${GRAPH.h}`}
+      role="img"
+      aria-label="Energy over the span"
+      onPointerLeave={() => props.onPick(undefined)}
+    >
+      <line class="rb-en-grid-line" x1={GRAPH.left} x2={GRAPH.w - GRAPH.right} y1={GRAPH.top} y2={GRAPH.top} />
+      <line class="rb-en-grid-line" x1={GRAPH.left} x2={GRAPH.w - GRAPH.right} y1={(GRAPH.top + axis()) / 2} y2={(GRAPH.top + axis()) / 2} />
+      <text class="rb-eg-scale" x={GRAPH.w - GRAPH.right} y={GRAPH.top - 3} text-anchor="end">
+        {energyText(up(), props.unit)}
+      </text>
+      <For each={props.bars}>
+        {(bar, index) => {
+          /* No wider than a finger, in the middle of its slot: seven days or
+             twelve months as broad as the slots made blocks, not bars. */
+          const w = () => Math.min(slot() - gap(), 24);
+          const x = () => GRAPH.left + index() * slot() + (slot() - w()) / 2;
+          const stack = () => {
+            let y = axis();
+            return bar.up.map((part) => {
+              const height = h(part.value);
+              y -= height;
+              return { ...part, y, height };
+            });
+          };
+          return (
+            <g
+              class="rb-eg-bar"
+              data-now={index() === props.current}
+              data-later={props.current >= 0 && index() > props.current}
+              data-picked={index() === props.picked}
+              style={{ "--i": String(index()) }}
+              onPointerEnter={() => props.onPick(index())}
+              onClick={() => props.onPick(index())}
+            >
+              <rect class="rb-en-bar-hit" x={GRAPH.left + index() * slot()} y={GRAPH.top} width={slot()} height={plot} />
+              {/* Grown from the axis as one: up above it, out below it. */}
+              <g class="rb-eg-grow" style={{ "transform-origin": `0px ${axis()}px` }}>
+                <For each={stack()}>
+                  {(part) => <rect class={`rb-eg-${part.kind}`} x={x()} y={part.y} width={w()} height={part.height} rx={Math.min(2, w() / 3)} />}
+                </For>
+                <Show when={bar.down > 0}>
+                  <rect class={`rb-eg-${bar.up[0]?.kind === "battery" ? "charge" : "export"}`} x={x()} y={axis()} width={w()} height={h(bar.down)} rx={Math.min(2, w() / 3)} />
+                </Show>
+              </g>
+            </g>
+          );
+        }}
+      </For>
+      <line class="rb-en-axis" x1={GRAPH.left} x2={GRAPH.w - GRAPH.right} y1={axis()} y2={axis()} />
+      <For each={ticksOf(props.span, props.buckets)}>
+        {(tick) => (
+          <text class="rb-en-tick" x={GRAPH.left + tick.at * slot() + (props.span === "day" ? 1 : slot() / 2)} y={GRAPH.h - 4} text-anchor={props.span === "day" ? "start" : "middle"}>
+            {tick.text}
+          </text>
         )}
       </For>
-    </div>
+    </svg>
   );
 }
 
 /** The energy page: the house (unless the board draws it in its own
-    picture), the day picked with its charts, and the devices. */
+    picture), one chart of a kind over a span, and the devices. */
 export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) {
-  const [day, setDay] = createSignal(dayOf(Date.now()));
-  const isToday = () => sameDay(day(), dayOf(Date.now()));
-  const data = useDay(() => props.plan, day);
-  const week = useWeek(() => props.plan, day);
+  const [span, setSpan] = createSignal<Span>("day");
+  const [start, setStart] = createSignal(spanStart("day", new Date()));
+  const [kind, setKind] = createSignal<Kind>("overall");
+  const [picked, setPicked] = createSignal<number>();
+  const data = usePeriod(() => props.plan, span, start);
   const totals = () => data()?.totals;
+  const isNow = () => Date.now() < spanStep(span(), start(), 1).getTime();
+  const pick = (next: Span) => {
+    setPicked(undefined);
+    setSpan(next);
+    setStart(spanStart(next, new Date()));
+  };
+  const step = (by: number) => {
+    setPicked(undefined);
+    setStart(spanStep(span(), start(), by));
+  };
+
+  const kinds = () =>
+    KINDS.filter((entry) =>
+      entry.id === "overall"
+        ? true
+        : entry.id === "solar"
+          ? props.plan.solar.energy.length > 0
+          : entry.id === "grid"
+            ? !!props.plan.grid
+            : entry.id === "battery"
+              ? !!props.plan.battery
+              : !!props.plan.gas,
+    );
+  const gasUnit = () => getEntityView(props.plan.gas?.energy[0] ?? "")?.unitOfMeasurement ?? "m³";
+  const unit = () => (kind() === "gas" ? gasUnit() : "kWh");
+
+  /* Bar by bar, for the kind: the house's use by where it came from with
+     what went out below the line; solar made; the grid in and out; the
+     battery out and in; the gas burned. */
+  const bars = createMemo((): Bar[] => {
+    const known = data();
+    if (!known) return [];
+    const plan = props.plan;
+    return known.buckets.map((_, i) => {
+      const read = (id: string) => known.values[id]?.[i] ?? 0;
+      const add = (ids: string[] | undefined) => (ids ?? []).reduce((all, id) => all + read(id), 0);
+      const b = balanceOf(plan, read);
+      switch (kind()) {
+        case "solar":
+          return { up: [{ kind: "solar", value: b.solar }], down: 0, total: b.solar, out: 0 };
+        case "grid":
+          return { up: [{ kind: "grid", value: b.imported }], down: b.exported, total: b.imported, out: b.exported };
+        case "battery":
+          return { up: [{ kind: "battery", value: b.discharged }], down: b.charged, total: b.discharged, out: b.charged };
+        case "gas": {
+          const gas = add(plan.gas?.energy);
+          return { up: [{ kind: "gas", value: gas }], down: 0, total: gas, out: 0 };
+        }
+        default: {
+          const grid = Math.min(b.imported, b.used);
+          const battery = Math.min(b.discharged, Math.max(0, b.used - grid));
+          const solar = Math.max(0, b.used - grid - battery);
+          return {
+            up: [
+              { kind: "grid", value: grid },
+              { kind: "battery", value: battery },
+              { kind: "solar", value: solar },
+            ],
+            down: b.exported,
+            total: b.used,
+            out: b.exported,
+          };
+        }
+      }
+    });
+  });
+
+  /* The span in all, for the kind: a big figure and a line under it. */
   const sum = () => {
     const known = totals();
     return known ? balanceOf(props.plan, (id) => known[id] ?? 0) : undefined;
   };
-  /* How much of what the house used came from its own roof and battery. */
-  const own = () => {
+  const headline = (): { value: string; caption: string; note?: string } => {
     const b = sum();
-    if (!b?.used || !props.plan.grid) return undefined;
-    return Math.min(100, Math.max(0, Math.round((b.own / b.used) * 100)));
+    switch (kind()) {
+      case "solar":
+        return {
+          value: energyText(b?.solar),
+          caption: "made by the panels",
+          note: b?.used ? `${Math.max(0, Math.round(Math.min(100, ((b.solar - b.exported) / b.used) * 100)))}% of the use` : undefined,
+        };
+      case "grid":
+        return {
+          value: energyText(b?.imported),
+          caption: "from the grid",
+          note: props.plan.grid?.exports.length ? `${energyText(b?.exported)} fed in` : undefined,
+        };
+      case "battery":
+        return { value: energyText(b?.discharged), caption: "from the battery", note: `${energyText(b?.charged)} charged` };
+      case "gas":
+        return { value: energyText(total(totals(), props.plan.gas?.energy), gasUnit()), caption: "of gas burned" };
+      default: {
+        const own = b?.used && props.plan.grid ? Math.min(100, Math.max(0, Math.round((b.own / b.used) * 100))) : undefined;
+        return { value: energyText(b?.used), caption: "used", note: own === undefined ? undefined : `${own}% own power` };
+      }
+    }
   };
-  const gasUnit = () => getEntityView(props.plan.gas?.energy[0] ?? "")?.unitOfMeasurement ?? "m³";
+
+  /* The bar picked, else the one now, said in words. */
+  const current = () => {
+    const known = data();
+    if (!known || !isNow()) return -1;
+    return bucketOf(known.span, known.start, new Date());
+  };
+  const readout = () => {
+    const known = data();
+    const index = picked();
+    if (!known || index === undefined) return undefined;
+    const bar = bars()[index];
+    const at = known.buckets[index];
+    if (!bar || !at) return undefined;
+    const outWord = kind() === "battery" ? "charged" : "fed in";
+    return `${bucketName(known.span, at)} · ${energyText(bar.total, unit())}${bar.out > 0.005 ? ` · ${energyText(bar.out, unit())} ${outWord}` : ""}`;
+  };
+
+  /* A new span or kind grows its bars in again: the chart is drawn anew for
+     each, not stretched from the last one's. */
+  const view = createMemo(() => {
+    const known = data();
+    return known ? { known, kind: kind(), bars: bars() } : undefined;
+  });
 
   const devices = createMemo(() => {
-    const live = isToday();
+    const live = isNow() && span() === "day";
     return props.plan.devices
       .map((device) => ({
         id: device.energy,
@@ -1090,7 +1170,8 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
           : (b.energy ?? 0) - (a.energy ?? 0) || a.name.localeCompare(b.name, "en"),
       );
   });
-  const most = () => Math.max(isToday() ? 1 : 0.01, ...devices().map((device) => (isToday() ? (device.power ?? 0) : (device.energy ?? 0))));
+  const live = () => isNow() && span() === "day";
+  const most = () => Math.max(live() ? 1 : 0.01, ...devices().map((device) => (live() ? (device.power ?? 0) : (device.energy ?? 0))));
 
   return (
     <div class="rb-energy" data-house={props.house !== false}>
@@ -1100,74 +1181,102 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
         </div>
       </Show>
 
-      <section class="rb-en-section rb-en-section--day">
-        <DayPicker day={day()} onPick={setDay} />
-        <header class="rb-en-head">
-          <h3>{isToday() ? "So far today" : dayName(day())}</h3>
-          <Show when={own() !== undefined}>
-            <span class="rb-en-own" title="Self-sufficiency">
-              <Icon icon="mdi:home-lightning-bolt-outline" width="14" />
-              {own()}% own power
-            </span>
-          </Show>
-        </header>
-        <div class="rb-en-tiles">
-          <Tile kind="home" icon="mdi:home-outline" label="Used" value={energyText(sum()?.used)} />
-          <Show when={props.plan.solar.energy.length}>
-            <Tile kind="solar" icon="mdi:solar-power-variant-outline" label="Solar" value={energyText(sum()?.solar)} />
-          </Show>
-          <Show when={props.plan.grid}>
-            <Tile
-              kind="grid"
-              icon="mdi:transmission-tower"
-              label="From grid"
-              value={energyText(sum()?.imported)}
-              note={props.plan.grid?.exports.length ? `${energyText(sum()?.exported)} fed in` : undefined}
-            />
-          </Show>
-          <Show when={props.plan.battery}>
-            <Tile
-              kind="battery"
-              icon="mdi:home-battery-outline"
-              label="Battery"
-              value={energyText(sum()?.discharged)}
-              note={`${energyText(sum()?.charged)} charged`}
-            />
-          </Show>
-          <Show when={props.plan.gas}>
-            <Tile kind="gas" icon="mdi:fire" label="Gas" value={energyText(total(totals(), props.plan.gas?.energy), gasUnit())} />
-          </Show>
-          <Show when={props.plan.water}>
-            <Tile
-              kind="water"
-              icon="mdi:water-outline"
-              label="Water"
-              value={energyText(total(totals(), props.plan.water?.energy), getEntityView(props.plan.water?.energy[0] ?? "")?.unitOfMeasurement ?? "m³")}
-            />
-          </Show>
-        </div>
-        <Show when={own() !== undefined}>
-          <div class="rb-en-own-bar" style={{ "--rb-en-own": `${own()}%` }}>
-            <i />
+      <section class="rb-en-section rb-en-section--graph">
+        <div class="rb-card rb-eg" data-kind={kind()}>
+          <div class="rb-eg-spans" role="tablist" aria-label="Over how long">
+            <For each={SPANS}>
+              {(entry) => (
+                <button type="button" role="tab" aria-selected={span() === entry.id} data-on={span() === entry.id} onClick={() => pick(entry.id)}>
+                  {entry.label}
+                </button>
+              )}
+            </For>
           </div>
-        </Show>
-      </section>
 
-      <section class="rb-en-section rb-en-section--charts">
-        <header class="rb-en-head">
-          <h3>Hour by hour</h3>
-        </header>
-        <Show when={data()} fallback={<div class="rb-en-chart rb-en-chart--wait" />}>
-          {(known) => <HourChart plan={props.plan} hours={known().hours} today={isToday()} />}
-        </Show>
-      </section>
+          <div class="rb-eg-kinds" role="tablist" aria-label="What">
+            <For each={kinds()}>
+              {(entry) => (
+                <button
+                  type="button"
+                  role="tab"
+                  class="rb-eg-kind"
+                  data-kind={entry.id}
+                  data-on={kind() === entry.id}
+                  aria-selected={kind() === entry.id}
+                  onClick={() => {
+                    setPicked(undefined);
+                    setKind(entry.id);
+                  }}
+                >
+                  <Icon icon={entry.icon} width="16" />
+                  <span>{entry.label}</span>
+                </button>
+              )}
+            </For>
+          </div>
 
-      <section class="rb-en-section rb-en-section--week">
-        <header class="rb-en-head">
-          <h3>Seven days</h3>
-          <span class="rb-en-meta">kWh used · own power over grid</span>
-        </header>
-        <Show when={week()}>{(known) => <WeekChart plan={props.plan} week={known()} day={day()} onPick={setDay} />}</Show>
+          <div class="rb-eg-nav">
+            <button type="button" class="rb-eg-step" aria-label="Before" onClick={() => step(-1)}>
+              <Icon icon="mdi:chevron-left" width="20" />
+            </button>
+            <div class="rb-eg-head">
+              <span class="rb-eg-when">{spanName(span(), start())}</span>
+              <b class="rb-eg-value">{headline().value}</b>
+              <span class="rb-eg-caption">
+                {headline().caption}
+                <Show when={headline().note}>
+                  <i>{headline().note}</i>
+                </Show>
+              </span>
+            </div>
+            <button type="button" class="rb-eg-step" aria-label="After" disabled={isNow()} onClick={() => step(1)}>
+              <Icon icon="mdi:chevron-right" width="20" />
+            </button>
+          </div>
+
+          <div class="rb-eg-read">{readout() ?? `Up to ${energyText(Math.max(0, ...bars().map((bar) => bar.total)), unit())} ${PER[span()]}`}</div>
+
+          <div class="rb-eg-plot">
+            <Show when={view()} keyed fallback={<div class="rb-eg-wait" />}>
+              {(shown) => (
+                <Graph
+                  span={shown.known.span}
+                  buckets={shown.known.buckets}
+                  bars={shown.bars}
+                  unit={unit()}
+                  current={current()}
+                  picked={picked()}
+                  onPick={setPicked}
+                />
+              )}
+            </Show>
+          </div>
+
+          <div class="rb-en-legend">
+            <Show when={kind() === "overall"}>
+              <Show when={props.plan.solar.energy.length}>
+                <span data-kind="solar">Solar</span>
+              </Show>
+              <Show when={props.plan.battery}>
+                <span data-kind="battery">Battery</span>
+              </Show>
+              <span data-kind="grid">Grid</span>
+              <Show when={props.plan.grid?.exports.length}>
+                <span data-kind="export">Fed in</span>
+              </Show>
+            </Show>
+            <Show when={kind() === "grid"}>
+              <span data-kind="grid">From the grid</span>
+              <Show when={props.plan.grid?.exports.length}>
+                <span data-kind="export">Fed in</span>
+              </Show>
+            </Show>
+            <Show when={kind() === "battery"}>
+              <span data-kind="battery">Out of the battery</span>
+              <span data-kind="charge">Charged</span>
+            </Show>
+          </div>
+        </div>
       </section>
 
       <Show when={devices().length}>
@@ -1175,19 +1284,19 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
           <header class="rb-en-head">
             <h3>Devices</h3>
             <span class="rb-en-meta">
-              {isToday()
+              {live()
                 ? `${powerText(devices().reduce((all, device) => all + Math.max(0, device.power ?? 0), 0))} now`
-                : `${energyText(devices().reduce((all, device) => all + (device.energy ?? 0), 0))} ${dayName(day()).toLowerCase() === "yesterday" ? "yesterday" : "that day"}`}
+                : `${energyText(devices().reduce((all, device) => all + (device.energy ?? 0), 0))} · ${spanName(span(), start())}`}
             </span>
           </header>
-          <ul class="rb-en-devices">
+          <ul class="rb-en-devices" data-live={live()}>
             <For each={devices()}>
               {(device) => {
-                const share = () => (isToday() ? Math.max(0, device.power ?? 0) : Math.max(0, device.energy ?? 0)) / most();
+                const share = () => (live() ? Math.max(0, device.power ?? 0) : Math.max(0, device.energy ?? 0)) / most();
                 return (
                   <li
                     class="rb-card rb-en-device"
-                    data-on={isToday() ? (device.power ?? 0) >= 1 : (device.energy ?? 0) >= 0.01}
+                    data-on={live() ? (device.power ?? 0) >= 1 : (device.energy ?? 0) >= 0.01}
                     style={{ "--rb-en-share": `${Math.round(share() * 100)}%` }}
                   >
                     <span class="rb-en-device-icon">
@@ -1195,9 +1304,9 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
                     </span>
                     <span class="rb-en-device-name rb-truncate">{device.name}</span>
                     <span class="rb-en-device-power">
-                      {isToday() ? (device.power === undefined ? "—" : powerText(device.power)) : energyText(device.energy)}
+                      {live() ? (device.power === undefined ? "—" : powerText(device.power)) : energyText(device.energy)}
                     </span>
-                    <span class="rb-en-device-today">{isToday() && device.energy !== undefined ? energyText(device.energy) : ""}</span>
+                    <span class="rb-en-device-today">{live() && device.energy !== undefined ? energyText(device.energy) : ""}</span>
                     <i class="rb-en-device-bar" />
                   </li>
                 );

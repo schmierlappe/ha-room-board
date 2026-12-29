@@ -19619,12 +19619,11 @@
 /* Without the house, on a wide page: the day and the week down the left,
    the hours beside them, the devices across the foot. */
 .rb-board[data-narrow="false"] .rb-energy[data-house="false"] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  grid-template-areas:
-    "day  hours"
-    "week devices";
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-areas: "graph devices";
   align-items: start;
 }
+.rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-section--graph { grid-area: graph; }
 /* The devices under the hours, one to a row in that column. */
 .rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-devices { grid-template-columns: minmax(0, 1fr); }
 .rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-section--day { grid-area: day; }
@@ -19911,3 +19910,148 @@
    watts), the grid's watts where the house has no readings on it. */
 .rb-en-wx .rb-en-gridwords { display: none; }
 .rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading[data-kind="gas"] .rb-en-reading-value { font-size: 22px; }
+
+/* ---------- the energy chart: what, over how long ----------
+ *
+ * Day, week, month or year along the top, the kind under it (the house as
+ * a whole, solar, the grid, the battery, gas), the span's name and its
+ * total in the middle with arrows to step through spans, and the bars,
+ * which grow up from the axis — and out below it — each a moment after the
+ * last whenever the span or the kind changes. */
+.rb-eg {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.9rem 0.9rem 0.8rem;
+  border-radius: 1.25rem;
+  --k: var(--rb-en-home);
+}
+.rb-eg[data-kind="solar"] { --k: var(--rb-en-solar); }
+.rb-eg[data-kind="grid"] { --k: var(--rb-en-grid); }
+.rb-eg[data-kind="battery"] { --k: var(--rb-en-battery); }
+.rb-eg[data-kind="gas"] { --k: var(--rb-en-gas); }
+
+.rb-eg-spans {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.2rem;
+  padding: 0.22rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rb-ink) 7%, transparent);
+}
+.rb-eg-spans > button {
+  padding: 0.5rem 0;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0.62;
+  background: none;
+  transition: background 0.25s ease, color 0.25s ease, opacity 0.25s ease;
+}
+.rb-eg-spans > button[data-on="true"] {
+  opacity: 1;
+  color: #111827;
+  background: #f4f5f9;
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.45);
+}
+.rb-board[data-scheme="light"] .rb-eg-spans > button[data-on="true"] { color: #fff; background: #1f2433; }
+
+.rb-eg-kinds {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  margin: 0 -0.9rem;
+  padding: 0 0.9rem;
+  scrollbar-width: none;
+}
+.rb-eg-kinds::-webkit-scrollbar { display: none; }
+.rb-eg-kind {
+  --c: var(--rb-en-home);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem 0.45rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 560;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rb-ink) 7%, transparent);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+.rb-eg-kind[data-kind="solar"] { --c: var(--rb-en-solar); }
+.rb-eg-kind[data-kind="grid"] { --c: var(--rb-en-grid); }
+.rb-eg-kind[data-kind="battery"] { --c: var(--rb-en-battery); }
+.rb-eg-kind[data-kind="gas"] { --c: var(--rb-en-gas); }
+.rb-eg-kind > svg { color: var(--c); }
+.rb-eg-kind[data-on="true"] {
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent);
+}
+
+.rb-eg-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
+.rb-eg-step {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rb-ink) 7%, transparent);
+}
+.rb-eg-step:disabled { opacity: 0.25; cursor: default; }
+.rb-eg-head { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; line-height: 1.1; }
+.rb-eg-when { font-size: 0.7rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rb-dim); }
+.rb-eg-value {
+  margin-top: 0.2rem;
+  font-size: 2.3rem;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--rb-ink);
+}
+.rb-eg-caption { margin-top: 0.15rem; font-size: 0.8rem; color: var(--rb-dim); }
+.rb-eg-caption > i { margin-left: 0.45rem; font-style: normal; font-weight: 600; color: var(--k); }
+.rb-eg[data-kind="overall"] .rb-eg-caption > i { color: #10b981; }
+
+.rb-eg-read { min-height: 1.1rem; font-size: 0.78rem; text-align: center; color: var(--rb-dim); font-variant-numeric: tabular-nums; }
+.rb-eg-plot { position: relative; }
+.rb-eg-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.rb-eg-wait { aspect-ratio: 340 / 170; }
+.rb-eg-scale { font-size: 8px; fill: var(--rb-dim); }
+
+.rb-eg-solar { fill: var(--rb-en-solar); }
+.rb-eg-grid { fill: var(--rb-en-grid); }
+.rb-eg-battery { fill: var(--rb-en-battery); }
+.rb-eg-gas { fill: var(--rb-en-gas); }
+.rb-eg-export { fill: var(--rb-en-export); }
+.rb-eg-charge { fill: color-mix(in srgb, var(--rb-en-battery) 45%, transparent); }
+.rb-eg-bar[data-later="true"] { opacity: 0.22; }
+.rb-eg-bar[data-picked="true"] .rb-eg-grow { filter: brightness(1.18) drop-shadow(0 0 4px color-mix(in srgb, var(--k) 60%, transparent)); }
+.rb-eg-bar[data-now="true"] .rb-eg-grow { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--k) 55%, transparent)); }
+.rb-en-legend > span[data-kind="charge"]::before { background: color-mix(in srgb, var(--rb-en-battery) 45%, transparent); }
+
+.rb-eg-grow {
+  transform-box: view-box;
+  animation: rb-eg-grow 0.7s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+@keyframes rb-eg-grow { from { transform: scaleY(0); } }
+.rb-eg-value { animation: rb-eg-rise 0.45s ease both; }
+@keyframes rb-eg-rise { from { opacity: 0; transform: translateY(0.35rem); } }
+@media (prefers-reduced-motion: reduce) {
+  .rb-eg-grow, .rb-eg-value { animation: none; }
+}
+
+/* A span gone by has no "now": the figure takes the row's end, the name the rest. */
+.rb-en-devices[data-live="false"] .rb-en-device { grid-template-columns: 2rem minmax(0, 1fr) auto; }
+.rb-en-devices[data-live="false"] .rb-en-device-today { display: none; }
