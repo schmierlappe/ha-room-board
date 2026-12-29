@@ -155,6 +155,7 @@ They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/inte
 | `vacuumSensors` | `[]` | Consumable sensors (filter, brushes) for the vacuum card. |
 | `theme` | `aurora` | `aurora`: the board's own look — soft glows of colour drifting behind frosted glass, in dark and light following Home Assistant's dark-mode setting. `forest`: the same look with a green touch — a deep blue-green night (#0C1D28) with emerald, teal and lime glows, and pale mint by day. `home_assistant`: the colours of your Home Assistant theme. |
 | `height` | full screen | The board's height, e.g. `800px`. On a panel view it fills the screen. |
+| `performance` | `auto` | `auto` switches to a light mode on a Shelly Wall Display and other weak Android screens: no blur behind the glass, the glows and the sky standing still, nothing animating, otherwise the same board. `lite` always uses it, `full` never. Adding `?rb_lite=1` (or `0`) to the dashboard's address overrides it, for a test. |
 | `wifiQr` | auto | The image entity with the Wi-Fi QR code; empty finds UniFi's guest QR code. |
 | `wifiQrShow` | `true` | Show the Wi-Fi QR code on a tablet or a desktop. |
 | `matchBar` | `true` | On a phone, a TeamTracker team's match docked at the foot on game day, with the live score. |

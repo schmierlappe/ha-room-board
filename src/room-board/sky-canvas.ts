@@ -17,6 +17,7 @@
  */
 
 import type { Scene } from "../weather/util";
+import { lite } from "../lite";
 
 export type SkyState = {
   scene: Scene;
@@ -162,7 +163,7 @@ export function startSky(canvas: HTMLCanvasElement, read: () => SkyState): Sky {
   if (!ctx) return { stop: () => {}, refresh: () => {} };
 
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  const still = () => !!reduced?.matches;
+  const still = () => !!reduced?.matches || lite();
 
   let w = 0;
   let h = 0;

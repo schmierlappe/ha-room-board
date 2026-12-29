@@ -119,3 +119,26 @@ export const FOREST_CSS = `
   --rb-glow-3: rgba(190, 230, 110, 0.45);
 }
 `;
+
+/* Light mode (src/lite.ts), for a Shelly Wall Display and screens like it:
+   the same board, less to draw. No blur behind the glass (the costliest
+   thing there, done again on every frame anything under it moves), the
+   glows standing still and unblurred (soft gradients already), and nothing
+   moving on its own. Animations and transitions run in a millisecond rather
+   than not at all, so what waits for their end still hears of it. */
+export const LITE_CSS = `
+:host([data-lite]) .ha-rb-widget::before { animation: none !important; filter: none !important; inset: 0; }
+:host([data-lite]) *,
+:host([data-lite]) *::before,
+:host([data-lite]) *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+}
+:host([data-lite]) .rb-en-flow,
+:host([data-lite]) .rb-en-reading { filter: none !important; }
+`;

@@ -645,9 +645,10 @@ function Reading(props: { kind: string; to: Point; name: string; value: string; 
 }
 
 /** The house with what flows through it. `bare` draws it as a room's
-    picture: no readings on it (the board's header says them), anchored to
-    its foot; `crop` draws only the house, for a phone's short picture. */
-export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; crop?: boolean }) {
+    picture, anchored to its foot, with no home load on it (the header
+    says it); `flow` keeps the solar, battery and grid readings on their
+    dotted lines; `crop` draws only the house and those readings. */
+export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; crop?: boolean; flow?: boolean }) {
   const hasSolar = () => !!(props.plan.solar.power.length || props.plan.solar.energy.length);
   const solarOn = () => (props.live.solar ?? 0) >= MOVING;
   const grid = () => props.live.grid;
@@ -670,7 +671,7 @@ export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; cro
   return (
     <svg
       class="rb-en-house"
-      viewBox={props.bare ? (props.crop ? "-30 102 470 300" : "0 -25 400 410") : "0 0 400 430"}
+      viewBox={props.bare ? (props.crop ? (props.flow ? "-30 52 470 360" : "-30 102 470 300") : "0 -25 400 410") : "0 0 400 430"}
       preserveAspectRatio={props.bare ? "xMidYMax meet" : undefined}
       data-crop={!!props.crop}
       role="img"
@@ -785,11 +786,13 @@ export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; cro
         <Cable kind={(grid() ?? 0) < 0 ? "export" : "grid"} d={CABLES.grid} value={grid()} out={(grid() ?? 0) < 0} />
       </Show>
 
-      <Show when={!props.bare}>
+      <Show when={!props.bare || props.flow}>
       <Show when={hasSolar()}>
         <Reading kind="solar" to={POINT.solar} name="Solar" value={powerText(props.live.solar)} />
       </Show>
-      <Reading kind="home" to={POINT.home} name="Home load" value={powerText(props.live.home)} />
+      <Show when={!props.bare}>
+        <Reading kind="home" to={POINT.home} name="Home load" value={powerText(props.live.home)} />
+      </Show>
       <Show when={props.plan.battery}>
         <Reading kind="battery" to={POINT.battery} name={batteryName()} value={batteryValue()} foot side="left" />
       </Show>
@@ -803,7 +806,7 @@ export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; cro
           side="left"
         />
       </Show>
-      <Show when={props.plan.gas && props.live.gas}>
+      <Show when={!props.bare && props.plan.gas && props.live.gas}>
         {(gas) => (
           <g class="rb-en-pill" transform={`translate(${((POINT.battery[0] + POINT.grid[0]) / 2).toFixed(1)} ${(POINT.grid[1] + 16).toFixed(1)})`}>
             <rect x="-38" y="-13" width="76" height="26" rx="13" />

@@ -19,7 +19,8 @@ import { applyHass, hass, hasHass, type Hass } from "./ha/store";
 import { WidgetContext } from "./ha/sdk";
 import { cardCss } from "./ha/css";
 import { setThemeHost } from "./theme";
-import { addFont, AURORA_CSS, FOREST_CSS } from "./ha/themes";
+import { addFont, AURORA_CSS, FOREST_CSS, LITE_CSS } from "./ha/themes";
+import { applyPerformance } from "./lite";
 /* The second card in this file: every TomTom route on one card. */
 import "./routes-card";
 
@@ -94,6 +95,7 @@ const HOST_CSS = `
 .ha-rb-error { padding: 16px; color: var(--error-color, #db4437); }
 ${AURORA_CSS}
 ${FOREST_CSS}
+${LITE_CSS}
 /* Reads the safe-area insets for the card (--rb-safe-* stand in for them in
    a test page). */
 .ha-rb-safe {
@@ -114,7 +116,7 @@ ${FOREST_CSS}
 :host([data-bleed]) .rb-board:not([data-narrow="true"]) .rb-panel { padding-top: calc(var(--rb-pad) + var(--rb-bleed-top, 0px)); }
 `;
 
-type Config = Record<string, unknown> & { type?: string; storage_key?: string; height?: string; theme?: string };
+type Config = Record<string, unknown> & { type?: string; storage_key?: string; height?: string; theme?: string; performance?: string };
 
 
 class RoomBoardCard extends HTMLElement {
@@ -152,6 +154,8 @@ class RoomBoardCard extends HTMLElement {
     /* Forest is Aurora's glass and glow in greens, on a deep blue-green
        night: the same theme, another palette. */
     this.toggleAttribute("data-forest", config.theme === "forest" || config.theme === "green");
+    /* Light mode on a Shelly Wall Display and screens like it (src/lite.ts). */
+    this.toggleAttribute("data-lite", applyPerformance(config.performance));
   }
 
   set hass(next: Hass) {

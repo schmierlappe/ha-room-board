@@ -19508,9 +19508,15 @@
 }
 .rb-board[data-narrow="true"] .rb-scene > .rb-en-hero:has(> .rb-en-house[data-crop="true"]) { align-items: flex-start; }
 .rb-board[data-narrow="true"] .rb-en-hero > .rb-en-house[data-crop="true"] {
-  height: calc(100% - 20.5rem - var(--rb-bleed-top, 0px));
-  margin-top: calc(1.4rem + var(--rb-bleed-top, 0px));
+  height: calc(100% - 19.6rem - var(--rb-bleed-top, 0px));
+  margin-top: calc(0.9rem + var(--rb-bleed-top, 0px));
 }
+.rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading-name { font-size: 18px; }
+.rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading-value { font-size: 29px; }
+/* The readings go as the header folds up, and the house dims, so the
+   strip's words stand alone. */
+.rb-board[data-narrow="true"] .rb-en-hero > .rb-en-house[data-crop="true"] { opacity: calc(1 - var(--rb-c, 0) * 0.55); }
+.rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading { opacity: clamp(0, calc(1 - var(--rb-c, 0) * 2.2), 1); }
 /* …and the reading over who is home, not in the middle as the weather's. */
 .rb-board[data-narrow="true"] .rb-scene[data-energy="true"] > .rb-en-wx[data-part="hero"] {
   margin: auto 0 0 !important;
@@ -19522,7 +19528,12 @@
 /* On a wide screen the house in the middle of its column, and the page
    across the whole panel, the feed's column standing down. */
 .rb-board:not([data-narrow="true"]) .rb-scene > .rb-en-hero { align-items: flex-end; justify-content: center; padding: 0 calc(var(--rb-overlap, 0px) + 1.2rem) 8.5rem 1rem; }
-.rb-board:not([data-narrow="true"]) .rb-scene > .rb-en-hero > .rb-en-house { overflow: visible; }
+/* The house's clouds and glow run past its box into the sky round it, not
+   cut off in a line at its top. */
+.rb-scene > .rb-en-hero > .rb-en-house { overflow: visible; }
+/* On a phone the house carries solar and the battery on its dotted lines,
+   so the header's line under the load says only the grid. */
+.rb-board[data-narrow="true"] .rb-en-wx .rb-wxh-hilo { display: none; }
 .rb-board[data-narrow="false"] .rb-panel-body:has(> .rb-grid[data-energy="true"]) { grid-template-columns: minmax(0, 1fr); }
 .rb-board[data-narrow="false"] .rb-panel-body:has(> .rb-grid[data-energy="true"]) > :not(.rb-grid) { display: none; }
 .rb-top-round.rb-top-energy[data-on="true"] {
