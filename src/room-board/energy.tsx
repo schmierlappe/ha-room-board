@@ -27,7 +27,7 @@ export type Device = { name?: string; energy: string; power?: string };
 export type Plan = {
   solar: { energy: string[]; power: string[] };
   grid?: { imports: string[]; exports: string[]; power: Rate[] };
-  battery?: { charged: string[]; discharged: string[]; power: Rate[]; soc?: string };
+  battery?: { charged: string[]; discharged: string[]; power: Rate[]; soc?: string; name?: string };
   gas?: { energy: string[]; rate: string[] };
   water?: { energy: string[]; rate: string[] };
   devices: Device[];
@@ -63,6 +63,16 @@ function socFor(rates: Rate[]): string | undefined {
     if (!id.startsWith("sensor.") || !entry?.device_id || !devices.has(entry.device_id)) continue;
     const view = getEntityView(id);
     if (view?.deviceClass === "battery" && view.unitOfMeasurement === "%") return id;
+  }
+  return undefined;
+}
+
+/** What the battery's device is called, for its reading. */
+function deviceOf(ids: (string | undefined)[]): string | undefined {
+  for (const id of ids) {
+    const device = id ? haStore.devices[haStore.entityRegistry[id]?.device_id ?? ""] : undefined;
+    const name = device?.name_by_user || device?.name;
+    if (name) return name;
   }
   return undefined;
 }
@@ -128,7 +138,10 @@ export function planOf(prefs: { energy_sources?: Source[]; device_consumption?: 
     const energy = text(device.stat_consumption);
     if (energy) plan.devices.push({ energy, power: text(device.stat_rate), name: text(device.name) });
   }
-  if (plan.battery) plan.battery.soc = socFor(plan.battery.power);
+  if (plan.battery) {
+    plan.battery.soc = socFor(plan.battery.power);
+    plan.battery.name = deviceOf([plan.battery.soc, ...plan.battery.power.flatMap((rate) => [rate.from, rate.to, rate.net])]);
+  }
 
   const anything = plan.solar.energy.length || plan.solar.power.length || plan.grid || plan.battery || plan.gas;
   return anything ? plan : undefined;
@@ -327,100 +340,185 @@ function deviceName(device: Device): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* The house, drawn isometric                                          */
+/* The house: a soft render of a home under its sky                    */
 /* ------------------------------------------------------------------ */
 
-const UNIT = 22;
-const COS = Math.cos(Math.PI / 6);
+/* Drawn in an oblique view from the front left: x runs along the long
+   wall (to the right, rising a little), z comes towards the viewer (down
+   and right), y is up. One unit is about a third of a metre's drawing. */
+const UNIT = 25;
+const ORIGIN = { x: 40, y: 306 };
+const EX = { x: 0.92, y: -0.2 };
+const EZ = { x: 0.55, y: 0.32 };
 type Point = readonly [number, number];
-/** A point of the scene (x right-back, y left-front, z up) on the screen. */
-const at = (x: number, y: number, z = 0): Point => [(x - y) * COS * UNIT, ((x + y) * 0.5 - z) * UNIT];
+const at = (x: number, y: number, z: number): Point => [
+  ORIGIN.x + (x * EX.x + z * EZ.x) * UNIT,
+  ORIGIN.y + (x * EX.y + z * EZ.y - y) * UNIT,
+];
 const poly = (...points: Point[]) => points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+const line = (...points: Point[]) => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/* The house: 4 by 3, walls 2.2 high, the ridge along x at 3.6. */
-const RIDGE = { y: 1.5, z: 3.6 };
-const EAVE = { y: 3.25, z: 1.97 };
-const roofAt = (x: number, v: number): Point => at(x, mix(RIDGE.y, EAVE.y, v), mix(RIDGE.z, EAVE.z, v));
+/* The main house: 10 long, 5 deep, walls 3.2 high, the ridge at 5.6
+   over the middle, the roof reaching 0.4 past the walls. */
+const L = 10;
+const D = 5;
+const WALL = 3.2;
+const RIDGE = { y: 5.6, z: D / 2 };
+const EAVE = { y: 3.0, z: D + 0.4 };
+const BACK_EAVE = { y: 3.0, z: -0.4 };
+/** A point on the front slope: v 0 at the ridge, 1 at the eave. */
+const roof = (x: number, v: number): Point => at(x, mix(RIDGE.y, EAVE.y, v), mix(RIDGE.z, EAVE.z, v));
+/** The roof's height over a depth on the front slope. */
+const roofY = (z: number) => RIDGE.y - ((z - RIDGE.z) / (EAVE.z - RIDGE.z)) * (RIDGE.y - EAVE.y);
 
-const HOUSE = {
-  ground: poly(at(-3.5, -1.5), at(7.5, -1.5), at(7.5, 5.5), at(-3.5, 5.5)),
-  backRoof: poly(at(-0.2, -0.25, 1.97), at(4.2, -0.25, 1.97), at(4.2, RIDGE.y, RIDGE.z), at(-0.2, RIDGE.y, RIDGE.z)),
-  gable: poly(at(4, 0), at(4, 3), at(4, 3, 2.2), at(4, RIDGE.y, RIDGE.z), at(4, 0, 2.2)),
-  front: poly(at(0, 3), at(4, 3), at(4, 3, 2.2), at(0, 3, 2.2)),
-  roof: poly(at(-0.2, RIDGE.y, RIDGE.z), at(4.2, RIDGE.y, RIDGE.z), at(4.2, EAVE.y, EAVE.z), at(-0.2, EAVE.y, EAVE.z)),
-  door: poly(at(2.7, 3), at(3.4, 3), at(3.4, 3, 1.5), at(2.7, 3, 1.5)),
-  windows: [
-    poly(at(0.5, 3, 0.9), at(1.4, 3, 0.9), at(1.4, 3, 1.7), at(0.5, 3, 1.7)),
-    poly(at(1.7, 3, 0.9), at(2.3, 3, 0.9), at(2.3, 3, 1.7), at(1.7, 3, 1.7)),
-    poly(at(4, 0.6, 0.9), at(4, 1.4, 0.9), at(4, 1.4, 1.7), at(4, 0.6, 1.7)),
-    poly(at(4, 1.8, 0.9), at(4, 2.5, 0.9), at(4, 2.5, 1.7), at(4, 1.8, 1.7)),
-    poly(at(4, 1.2, 2.35), at(4, 1.8, 2.35), at(4, 1.8, 2.85), at(4, 1.2, 2.85)),
-  ],
-  panels: [0, 1, 2, 3].flatMap((column) =>
-    [0, 1].map((row) => {
-      const x0 = 0.35 + column * 0.85;
-      const x1 = x0 + 0.78;
-      const v0 = 0.12 + row * 0.4;
-      const v1 = v0 + 0.36;
-      return poly(roofAt(x0, v0), roofAt(x1, v0), roofAt(x1, v1), roofAt(x0, v1));
-    }),
+const clapboards = (from: number, to: number, face: (y: number) => [Point, Point]) => {
+  const out: string[] = [];
+  for (let y = from; y < to; y += 0.32) {
+    const [a, b] = face(y);
+    out.push(line(a, b));
+  }
+  return out.join(" ");
+};
+
+/* The garage at the right end, lower, with a flat roof. */
+const GARAGE = { x0: L, x1: L + 4.2, z0: 1, z1: D, h: 2.6 };
+/* The dormer on the front slope, over the meter. */
+const DORMER = { x0: 6.1, x1: 7.9, z: 4.3, top: 5.0 };
+const DORMER_BACK = RIDGE.z + ((RIDGE.y - DORMER.top) / (RIDGE.y - EAVE.y)) * (EAVE.z - RIDGE.z);
+/* The battery on the ground in front, the meter box on the wall. */
+const BATTERY = { x0: 3.2, x1: 4.5, z0: 5.3, z1: 5.95, h: 0.6 };
+const METER = { x0: 6.75, x1: 7.55, y0: 1.15, y1: 2.15, z: D + 0.12 };
+
+const SCENE = {
+  terrace: poly(at(-2.6, 0, 0.2), at(0, 0, 0.2), at(0, 0, D + 0.7), at(-2.6, 0, D + 0.7)),
+  terraceEdge: poly(at(-2.6, 0, D + 0.7), at(0, 0, D + 0.7), at(0, -0.3, D + 0.7), at(-2.6, -0.3, D + 0.7)),
+  garageFront: poly(at(GARAGE.x0, 0, GARAGE.z1), at(GARAGE.x1, 0, GARAGE.z1), at(GARAGE.x1, GARAGE.h, GARAGE.z1), at(GARAGE.x0, GARAGE.h, GARAGE.z1)),
+  garageTop: poly(
+    at(GARAGE.x0, GARAGE.h, GARAGE.z0 - 0.2),
+    at(GARAGE.x1 + 0.2, GARAGE.h, GARAGE.z0 - 0.2),
+    at(GARAGE.x1 + 0.2, GARAGE.h, GARAGE.z1 + 0.25),
+    at(GARAGE.x0, GARAGE.h, GARAGE.z1 + 0.25),
   ),
+  garageFascia: poly(
+    at(GARAGE.x0, GARAGE.h, GARAGE.z1 + 0.25),
+    at(GARAGE.x1 + 0.2, GARAGE.h, GARAGE.z1 + 0.25),
+    at(GARAGE.x1 + 0.2, GARAGE.h - 0.3, GARAGE.z1 + 0.25),
+    at(GARAGE.x0, GARAGE.h - 0.3, GARAGE.z1 + 0.25),
+  ),
+  garageDoor: poly(at(GARAGE.x0 + 0.7, 0, GARAGE.z1), at(GARAGE.x1 - 0.3, 0, GARAGE.z1), at(GARAGE.x1 - 0.3, 2.0, GARAGE.z1), at(GARAGE.x0 + 0.7, 2.0, GARAGE.z1)),
+  garageSlats: clapboards(0.25, 2.0, (y) => [at(GARAGE.x0 + 0.7, y, GARAGE.z1), at(GARAGE.x1 - 0.3, y, GARAGE.z1)]),
+  garageLamp: at(GARAGE.x0 + 1.6, 2.2, GARAGE.z1),
+
+  gable: poly(at(0, 0, 0), at(0, 0, D), at(0, WALL, D), at(0, RIDGE.y, RIDGE.z), at(0, WALL, 0)),
+  front: poly(at(0, 0, D), at(L, 0, D), at(L, WALL, D), at(0, WALL, D)),
+  frontBoards: clapboards(0.3, WALL, (y) => [at(0, y, D), at(L, y, D)]),
+  gableBoards: clapboards(0.3, WALL, (y) => [at(0, y, 0), at(0, y, D)]),
+  /* The glass of the gable, two floors high, under the roof. */
+  glass: poly(at(0, 0.25, 0.6), at(0, 0.25, D - 0.6), at(0, 3.6, D - 0.6), at(0, 4.75, RIDGE.z), at(0, 3.6, 0.6)),
+  mullions: [
+    ...[1.6, 2.5, 3.4].map((z) => line(at(0, 0.25, z), at(0, Math.min(4.75, 3.6 + (1.15 * (RIDGE.z - Math.abs(z - RIDGE.z) - 0.6)) / (RIDGE.z - 0.6)), z))),
+    line(at(0, 1.75, 0.6), at(0, 1.75, D - 0.6)),
+  ].join(" "),
+  balcony: poly(at(-0.5, 1.6, 0.4), at(0, 1.6, 0.4), at(0, 1.6, D + 0.3), at(-0.5, 1.6, D + 0.3)),
+  balconyEdge: poly(at(-0.5, 1.6, D + 0.3), at(0, 1.6, D + 0.3), at(0, 1.42, D + 0.3), at(-0.5, 1.42, D + 0.3)),
+  rail: line(at(-0.5, 2.4, 0.4), at(-0.5, 2.4, D + 0.3)),
+  railGlass: poly(at(-0.5, 1.6, 0.4), at(-0.5, 1.6, D + 0.3), at(-0.5, 2.4, D + 0.3), at(-0.5, 2.4, 0.4)),
+  /* The ground floor along the front: a darker band under the boards. */
+  plinth: poly(at(0, 0, D), at(L, 0, D), at(L, 0.3, D), at(0, 0.3, D)),
+  door: poly(at(1.0, 0.3, D), at(1.9, 0.3, D), at(1.9, 2.4, D), at(1.0, 2.4, D)),
+  windows: [
+    poly(at(2.6, 1.0, D), at(3.6, 1.0, D), at(3.6, 2.5, D), at(2.6, 2.5, D)),
+    poly(at(8.3, 1.0, D), at(9.4, 1.0, D), at(9.4, 2.5, D), at(8.3, 2.5, D)),
+  ],
+
+  roof: poly(at(-0.35, RIDGE.y, RIDGE.z), at(L + 0.35, RIDGE.y, RIDGE.z), at(L + 0.35, EAVE.y, EAVE.z), at(-0.35, EAVE.y, EAVE.z)),
+  /* The roof's edge over the gable, back and front, with some thickness. */
+  verge: poly(
+    at(-0.35, BACK_EAVE.y, BACK_EAVE.z),
+    at(-0.35, RIDGE.y, RIDGE.z),
+    at(-0.35, EAVE.y, EAVE.z),
+    at(-0.35, EAVE.y - 0.32, EAVE.z),
+    at(-0.35, RIDGE.y - 0.32, RIDGE.z),
+    at(-0.35, BACK_EAVE.y - 0.32, BACK_EAVE.z),
+  ),
+  eave: poly(at(-0.35, EAVE.y, EAVE.z), at(L + 0.35, EAVE.y, EAVE.z), at(L + 0.35, EAVE.y - 0.3, EAVE.z), at(-0.35, EAVE.y - 0.3, EAVE.z)),
+  ridgeCap: line(at(-0.35, RIDGE.y, RIDGE.z), at(L + 0.35, RIDGE.y, RIDGE.z)),
+  /* The panels: two rows left of the dormer, two right of it. */
+  panels: [
+    ...[0, 1, 2, 3, 4, 5].flatMap((column) => [0, 1].map((row) => [0.3 + column * 0.95, row] as const)),
+    ...[0].flatMap((column) => [0, 1].map((row) => [8.35 + column * 0.95, row] as const)),
+  ].map(([x0, row]) => {
+    const x1 = x0 + 0.88;
+    const v0 = 0.08 + row * 0.44;
+    const v1 = v0 + 0.4;
+    return poly(roof(x0, v0), roof(x1, v0), roof(x1, v1), roof(x0, v1));
+  }),
+
+  dormerFront: poly(at(DORMER.x0, roofY(DORMER.z), DORMER.z), at(DORMER.x1, roofY(DORMER.z), DORMER.z), at(DORMER.x1, DORMER.top, DORMER.z), at(DORMER.x0, DORMER.top, DORMER.z)),
+  dormerSide: poly(at(DORMER.x0, roofY(DORMER.z), DORMER.z), at(DORMER.x0, DORMER.top, DORMER.z), at(DORMER.x0, DORMER.top, DORMER_BACK)),
+  dormerTop: poly(
+    at(DORMER.x0 - 0.2, DORMER.top, DORMER_BACK),
+    at(DORMER.x1 + 0.2, DORMER.top, DORMER_BACK),
+    at(DORMER.x1 + 0.2, DORMER.top, DORMER.z + 0.3),
+    at(DORMER.x0 - 0.2, DORMER.top, DORMER.z + 0.3),
+  ),
+  dormerFascia: poly(
+    at(DORMER.x0 - 0.2, DORMER.top, DORMER.z + 0.3),
+    at(DORMER.x1 + 0.2, DORMER.top, DORMER.z + 0.3),
+    at(DORMER.x1 + 0.2, DORMER.top - 0.22, DORMER.z + 0.3),
+    at(DORMER.x0 - 0.2, DORMER.top - 0.22, DORMER.z + 0.3),
+  ),
+  dormerWindow: poly(
+    at(DORMER.x0 + 0.3, roofY(DORMER.z) + 0.12, DORMER.z),
+    at(DORMER.x1 - 0.3, roofY(DORMER.z) + 0.12, DORMER.z),
+    at(DORMER.x1 - 0.3, DORMER.top - 0.3, DORMER.z),
+    at(DORMER.x0 + 0.3, DORMER.top - 0.3, DORMER.z),
+  ),
+  dormerBars: line(at((DORMER.x0 + DORMER.x1) / 2, roofY(DORMER.z) + 0.12, DORMER.z), at((DORMER.x0 + DORMER.x1) / 2, DORMER.top - 0.3, DORMER.z)),
+
+  meterFront: poly(at(METER.x0, METER.y0, METER.z), at(METER.x1, METER.y0, METER.z), at(METER.x1, METER.y1, METER.z), at(METER.x0, METER.y1, METER.z)),
+  meterSide: poly(at(METER.x0, METER.y0, D), at(METER.x0, METER.y0, METER.z), at(METER.x0, METER.y1, METER.z), at(METER.x0, METER.y1, D)),
+  junction: poly(at(5.7, 1.45, D + 0.06), at(6.05, 1.45, D + 0.06), at(6.05, 1.8, D + 0.06), at(5.7, 1.8, D + 0.06)),
+
+  batteryFront: poly(at(BATTERY.x0, 0, BATTERY.z1), at(BATTERY.x1, 0, BATTERY.z1), at(BATTERY.x1, BATTERY.h, BATTERY.z1), at(BATTERY.x0, BATTERY.h, BATTERY.z1)),
+  batterySide: poly(at(BATTERY.x0, 0, BATTERY.z0), at(BATTERY.x0, 0, BATTERY.z1), at(BATTERY.x0, BATTERY.h, BATTERY.z1), at(BATTERY.x0, BATTERY.h, BATTERY.z0)),
+  batteryTop: poly(at(BATTERY.x0, BATTERY.h, BATTERY.z0), at(BATTERY.x1, BATTERY.h, BATTERY.z0), at(BATTERY.x1, BATTERY.h, BATTERY.z1), at(BATTERY.x0, BATTERY.h, BATTERY.z1)),
+  batteryLight: at(BATTERY.x1 - 0.35, BATTERY.h / 2, BATTERY.z1),
+  batteryStripe: line(at(BATTERY.x0 + 0.05, 0.08, BATTERY.z1), at(BATTERY.x0 + 0.05, BATTERY.h - 0.08, BATTERY.z1)),
 };
 
-/* The battery on the ground beside the gable. */
-const BOX = { x0: 5.0, x1: 5.9, y0: 1.2, y1: 2.0, z: 1.6 };
-const BATTERY = {
-  top: poly(at(BOX.x0, BOX.y0, BOX.z), at(BOX.x1, BOX.y0, BOX.z), at(BOX.x1, BOX.y1, BOX.z), at(BOX.x0, BOX.y1, BOX.z)),
-  side: poly(at(BOX.x1, BOX.y0), at(BOX.x1, BOX.y1), at(BOX.x1, BOX.y1, BOX.z), at(BOX.x1, BOX.y0, BOX.z)),
-  face: (fill: number) =>
-    poly(at(BOX.x0, BOX.y1), at(BOX.x1, BOX.y1), at(BOX.x1, BOX.y1, BOX.z * fill), at(BOX.x0, BOX.y1, BOX.z * fill)),
+/* The cables, each drawn from where its power comes from. */
+const SOLAR_DROP = 3.85;
+const CABLES = {
+  solar: line(at(SOLAR_DROP, EAVE.y - 0.3, EAVE.z - 0.05), at(SOLAR_DROP, BATTERY.h, EAVE.z - 0.05)),
+  /* From the battery to the meter, along the foot of the wall. */
+  battery: line(at(BATTERY.x1, 0.3, D + 0.08), at((METER.x0 + METER.x1) / 2, 0.3, D + 0.08), at((METER.x0 + METER.x1) / 2, METER.y0, D + 0.08)),
+  /* From the meter up into the house, to the dormer. */
+  home: line(at((METER.x0 + METER.x1) / 2, METER.y1, D + 0.08), at((METER.x0 + METER.x1) / 2, EAVE.y - 0.3, D + 0.08), at((DORMER.x0 + DORMER.x1) / 2, roofY(DORMER.z), DORMER.z)),
+  /* The grid comes in under the ground from the front right. */
+  grid: line(at(9.0, 0, D + 3.4), at((METER.x0 + METER.x1) / 2 + 0.3, 0, D + 0.35), at((METER.x0 + METER.x1) / 2 + 0.3, METER.y0, D + 0.12)),
+  junction: line(at(6.05, 1.62, D + 0.06), at(METER.x0, 1.62, D + 0.08)),
 };
 
-/* The gas meter on the front, left of the windows. */
-const GAS = {
-  front: poly(at(-0.9, 3.7), at(-0.3, 3.7), at(-0.3, 3.7, 1.0), at(-0.9, 3.7, 1.0)),
-  side: poly(at(-0.3, 3.3), at(-0.3, 3.7), at(-0.3, 3.7, 1.0), at(-0.3, 3.3, 1.0)),
-  top: poly(at(-0.9, 3.3, 1.0), at(-0.3, 3.3, 1.0), at(-0.3, 3.7, 1.0), at(-0.9, 3.7, 1.0)),
+/* Where each reading's dotted line points. */
+const POINT = {
+  solar: roof(1.6, 0.28),
+  home: at((DORMER.x0 + DORMER.x1) / 2, DORMER.top + 0.05, DORMER.z - 0.2),
+  battery: at(BATTERY.x0 + 0.2, 0, BATTERY.z1),
+  grid: at(9.0, 0, D + 3.4),
 };
+const TOP = 92;
+const FOOT = 392;
 
-const [PYLON_X, PYLON_Y] = at(-2.6, 4.6);
-const PYLON_H = 96;
-const PYLON = {
-  legs: `M${PYLON_X - 11} ${PYLON_Y} L${PYLON_X - 2} ${PYLON_Y - PYLON_H} M${PYLON_X + 11} ${PYLON_Y} L${PYLON_X + 2} ${PYLON_Y - PYLON_H}`,
-  lattice: [0.2, 0.45, 0.7]
-    .map((t) => {
-      const y0 = PYLON_Y - PYLON_H * t;
-      const y1 = PYLON_Y - PYLON_H * (t + 0.25);
-      const w0 = 11 - 9 * t;
-      const w1 = 11 - 9 * (t + 0.25);
-      return `M${PYLON_X - w0} ${y0} L${PYLON_X + w1} ${y1} M${PYLON_X + w0} ${y0} L${PYLON_X - w1} ${y1}`;
-    })
-    .join(" "),
-  arms: `M${PYLON_X - 20} ${PYLON_Y - PYLON_H + 14} L${PYLON_X + 20} ${PYLON_Y - PYLON_H + 14} M${PYLON_X - 14} ${PYLON_Y - PYLON_H + 30} L${PYLON_X + 14} ${PYLON_Y - PYLON_H + 30}`,
-};
-
-/* Where the flows meet: a glow on the front wall. */
-const HUB = at(2, 3, 1.1);
-const SOLAR_AT = roofAt(2.05, 0.5);
-const [GRID_ARM_X, GRID_ARM_Y] = [PYLON_X + 18, PYLON_Y - PYLON_H + 16];
-const HOUSE_CORNER = at(0, 3, 2.05);
-const BATTERY_AT = at((BOX.x0 + BOX.x1) / 2, (BOX.y0 + BOX.y1) / 2, BOX.z);
-const GAS_AT = at(-0.6, 3.5, 1.0);
-const SUN: Point = [128, -86];
-
-const curve = (from: Point, to: Point, lift: number) => {
-  const mx = (from[0] + to[0]) / 2;
-  const my = (from[1] + to[1]) / 2 - lift;
-  return `M${from[0].toFixed(1)} ${from[1].toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${to[0].toFixed(1)} ${to[1].toFixed(1)}`;
-};
-
-const FLOWS = {
-  solar: `M${SUN[0] - 10} ${SUN[1] + 12} Q${SUN[0] - 70} ${SUN[1] + 20} ${SOLAR_AT[0].toFixed(1)} ${SOLAR_AT[1].toFixed(1)} L${HUB[0].toFixed(1)} ${HUB[1].toFixed(1)}`,
-  grid: `M${GRID_ARM_X} ${GRID_ARM_Y} Q${(GRID_ARM_X + HOUSE_CORNER[0]) / 2} ${Math.max(GRID_ARM_Y, HOUSE_CORNER[1]) + 22} ${HOUSE_CORNER[0].toFixed(1)} ${HOUSE_CORNER[1].toFixed(1)} L${HUB[0].toFixed(1)} ${HUB[1].toFixed(1)}`,
-  battery: curve(BATTERY_AT, HUB, 34),
-  gas: curve(GAS_AT, HUB, 14),
-};
+/* The clouds: soft white puffs, drifting while motion is welcome. */
+const CLOUDS = [
+  { x: 60, y: 140, r: 58, k: 0.62 },
+  { x: 118, y: 120, r: 46, k: 0.55 },
+  { x: 250, y: 50, r: 70, k: 0.5 },
+  { x: 318, y: 78, r: 52, k: 0.58 },
+  { x: 360, y: 150, r: 44, k: 0.42 },
+];
 
 /** Seconds a dash takes round: quick when much flows, slow when little. */
 function pace(value: number | undefined): string {
@@ -430,12 +528,12 @@ function pace(value: number | undefined): string {
 /** A line as thick as what goes through it, within reason. */
 function weight(value: number | undefined): string {
   const size = Math.abs(value ?? 0);
-  return (1.6 + Math.min(3.4, Math.log10(Math.max(size, 1)) * 0.95)).toFixed(2);
+  return (1.8 + Math.min(2.6, Math.log10(Math.max(size, 1)) * 0.75)).toFixed(2);
 }
 
 const MOVING = 5;
 
-function Flow(props: { kind: string; d: string; value: number | undefined; out?: boolean }) {
+function Cable(props: { kind: string; d: string; value: number | undefined; out?: boolean }) {
   const on = () => Math.abs(props.value ?? 0) >= MOVING;
   return (
     <g class="rb-en-line" data-kind={props.kind} data-on={on()}>
@@ -450,120 +548,186 @@ function Flow(props: { kind: string; d: string; value: number | undefined; out?:
   );
 }
 
-function Label(props: { x: number; y: number; name: string; value: string; anchor?: "start" | "middle" | "end"; kind: string }) {
+/** A reading with its dotted line down (or up) to what it reads. */
+function Reading(props: { kind: string; to: Point; name: string; value: string; foot?: boolean; side?: "left" | "right" }) {
+  const x = () => props.to[0];
+  const textX = () => (props.side === "left" ? x() - 10 : x() + 10);
+  const anchor = () => (props.side === "left" ? "end" : "start");
   return (
-    <text class="rb-en-label" data-kind={props.kind} x={props.x} y={props.y} text-anchor={props.anchor ?? "middle"}>
-      <tspan class="rb-en-label-value" x={props.x}>
-        {props.value}
-      </tspan>
-      <tspan class="rb-en-label-name" x={props.x} dy="12">
+    <g class="rb-en-reading" data-kind={props.kind}>
+      <path class="rb-en-leader" d={props.foot ? line([x(), props.to[1] + 6], [x(), FOOT + 4]) : line([x(), TOP - 26], [x(), props.to[1] - 4])} />
+      <circle class="rb-en-leader-dot" cx={x()} cy={props.foot ? FOOT + 4 : TOP - 26} r="2.6" />
+      <text class="rb-en-reading-name" x={textX()} y={props.foot ? FOOT - 18 : TOP - 22} text-anchor={anchor()}>
         {props.name}
-      </tspan>
-    </text>
+      </text>
+      <text class="rb-en-reading-value" x={textX()} y={props.foot ? FOOT + 8 : TOP + 6} text-anchor={anchor()}>
+        {props.value}
+      </text>
+    </g>
   );
 }
 
 export function EnergyHouse(props: { plan: Plan; live: Live }) {
+  const hasSolar = () => !!(props.plan.solar.power.length || props.plan.solar.energy.length);
   const solarOn = () => (props.live.solar ?? 0) >= MOVING;
-  const fill = () => Math.min(1, Math.max(0.04, (props.live.soc ?? 0) / 100));
-  const gridLabel = () => {
-    const value = props.live.grid;
-    if (value === undefined) return "—";
-    if (Math.abs(value) < MOVING) return "0 W";
-    return `${value < 0 ? "↑" : "↓"} ${powerText(Math.abs(value))}`;
-  };
-  const batteryLabel = () => {
+  const grid = () => props.live.grid;
+  const gridName = () => ((grid() ?? 0) < -MOVING ? "To grid" : "From grid");
+  const batteryValue = () => {
     const soc = props.live.soc;
     const power = props.live.battery;
-    const parts = [soc !== undefined ? `${Math.round(soc)}%` : undefined];
-    if (power !== undefined && Math.abs(power) >= MOVING) parts.push(`${power < 0 ? "+" : "−"}${powerText(Math.abs(power))}`);
-    return parts.filter(Boolean).join(" · ") || "—";
+    const parts: string[] = [];
+    if (soc !== undefined) parts.push(`${Math.round(soc)}%`);
+    if (power !== undefined) parts.push(powerText(Math.abs(power) < MOVING ? 0 : Math.abs(power)));
+    return parts.join(" · ") || "—";
   };
+  const batteryName = () => {
+    const power = props.live.battery ?? 0;
+    const name = props.plan.battery?.name ?? "Battery";
+    return power <= -MOVING && !props.plan.battery?.name ? "Battery charging" : name;
+  };
+  /* The sun shows through as much as the panels make, up to a bright day. */
+  const sun = () => Math.min(1, (props.live.solar ?? 0) / 1500);
   return (
     <svg
       class="rb-en-house"
-      viewBox="-185 -112 370 262"
+      viewBox="0 0 400 430"
       role="img"
       aria-label={`Home uses ${powerText(props.live.home)}`}
       data-solar={solarOn()}
       data-lit={(props.live.home ?? 0) >= MOVING}
     >
-      <polygon class="rb-en-ground" points={HOUSE.ground} />
+      <defs>
+        <radialGradient id="rb-en-sun" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#fff6d6" />
+          <stop offset="0.25" stop-color="#ffe08a" stop-opacity="0.9" />
+          <stop offset="1" stop-color="#ffd166" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="rb-en-ground" cx="0.55" cy="0.35" r="0.6">
+          <stop offset="0" class="rb-en-ground-in" />
+          <stop offset="1" class="rb-en-ground-out" />
+        </radialGradient>
+        <linearGradient id="rb-en-glass" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" class="rb-en-glass-top" />
+          <stop offset="1" class="rb-en-glass-foot" />
+        </linearGradient>
+        <filter id="rb-en-soft" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="14" />
+        </filter>
+        <filter id="rb-en-shadow" x="-20%" y="-20%" width="140%" height="160%">
+          <feGaussianBlur stdDeviation="6" />
+        </filter>
+      </defs>
 
-      {/* The sun, lit while the panels make something. */}
-      <Show when={props.plan.solar.power.length || props.plan.solar.energy.length}>
-        <g class="rb-en-sun" transform={`translate(${SUN[0]} ${SUN[1]})`}>
-          <circle class="rb-en-sun-glow" r="24" />
-          <circle class="rb-en-sun-core" r="11" />
-        </g>
+      <Show when={hasSolar()}>
+        <circle class="rb-en-sun" cx="330" cy="70" r="90" fill="url(#rb-en-sun)" style={{ opacity: String(sun()) }} />
       </Show>
+      <g class="rb-en-clouds" filter="url(#rb-en-soft)">
+        <For each={CLOUDS}>
+          {(cloud) => <ellipse cx={cloud.x} cy={cloud.y} rx={cloud.r * 1.5} ry={cloud.r * cloud.k} />}
+        </For>
+      </g>
 
-      {/* The grid: a pylon at the back left. */}
+      {/* The ground, fading out at its edges so it has none. */}
+      <ellipse class="rb-en-ground" cx="210" cy="330" rx="240" ry="96" fill="url(#rb-en-ground)" />
+      <polygon class="rb-en-contact" points={poly(at(-1, 0, D + 1.6), at(GARAGE.x1 + 0.4, 0, D + 1.6), at(GARAGE.x1 + 0.4, 0, -0.6), at(-1, 0, -0.6))} filter="url(#rb-en-shadow)" />
+
+      <polygon class="rb-en-terrace" points={SCENE.terrace} />
+      <polygon class="rb-en-terrace-edge" points={SCENE.terraceEdge} />
+
+      <polygon class="rb-en-roof-flat" points={SCENE.garageTop} />
+      <polygon class="rb-en-wall rb-en-wall-front" points={SCENE.garageFront} />
+      <polygon class="rb-en-fascia" points={SCENE.garageFascia} />
+      <polygon class="rb-en-garage-door" points={SCENE.garageDoor} />
+      <path class="rb-en-slats" d={SCENE.garageSlats} />
+      <circle class="rb-en-lamp" cx={SCENE.garageLamp[0]} cy={SCENE.garageLamp[1]} r="2.4" />
+
+      <polygon class="rb-en-wall rb-en-wall-side" points={SCENE.gable} />
+      <path class="rb-en-boards" d={SCENE.gableBoards} />
+      <polygon class="rb-en-glass" points={SCENE.glass} />
+      <path class="rb-en-mullions" d={SCENE.mullions} />
+      <polygon class="rb-en-wall rb-en-wall-front" points={SCENE.front} />
+      <path class="rb-en-boards" d={SCENE.frontBoards} />
+      <polygon class="rb-en-plinth" points={SCENE.plinth} />
+      <polygon class="rb-en-door" points={SCENE.door} />
+      <For each={SCENE.windows}>{(points) => <polygon class="rb-en-window" points={points} />}</For>
+      <polygon class="rb-en-slab" points={SCENE.balcony} />
+      <polygon class="rb-en-slab-edge" points={SCENE.balconyEdge} />
+      <polygon class="rb-en-rail-glass" points={SCENE.railGlass} />
+      <path class="rb-en-rail" d={SCENE.rail} />
+
+      <polygon class="rb-en-roof" points={SCENE.roof} />
+      <Show when={hasSolar()}>
+        <For each={SCENE.panels}>{(points) => <polygon class="rb-en-panel" points={points} />}</For>
+      </Show>
+      <path class="rb-en-ridge" d={SCENE.ridgeCap} />
+      <polygon class="rb-en-fascia" points={SCENE.eave} />
+      <polygon class="rb-en-verge" points={SCENE.verge} />
+
+      <polygon class="rb-en-wall rb-en-wall-side" points={SCENE.dormerSide} />
+      <polygon class="rb-en-wall rb-en-wall-front" points={SCENE.dormerFront} />
+      <polygon class="rb-en-window rb-en-dormer-window" points={SCENE.dormerWindow} />
+      <path class="rb-en-mullions" d={SCENE.dormerBars} />
+      <polygon class="rb-en-roof-flat" points={SCENE.dormerTop} />
+      <polygon class="rb-en-fascia" points={SCENE.dormerFascia} />
+
       <Show when={props.plan.grid}>
-        <g class="rb-en-pylon">
-          <path d={PYLON.legs} />
-          <path d={PYLON.lattice} />
-          <path d={PYLON.arms} />
-        </g>
-      </Show>
-
-      <polygon class="rb-en-face rb-en-roof-back" points={HOUSE.backRoof} />
-      <polygon class="rb-en-face rb-en-wall-side" points={HOUSE.gable} />
-      <polygon class="rb-en-face rb-en-wall-front" points={HOUSE.front} />
-      <For each={HOUSE.windows}>{(points) => <polygon class="rb-en-window" points={points} />}</For>
-      <polygon class="rb-en-door" points={HOUSE.door} />
-      <polygon class="rb-en-face rb-en-roof" points={HOUSE.roof} />
-      <Show when={props.plan.solar.power.length || props.plan.solar.energy.length}>
-        <For each={HOUSE.panels}>{(points) => <polygon class="rb-en-panel" points={points} />}</For>
-      </Show>
-
-      <Show when={props.plan.gas}>
-        <g class="rb-en-gasmeter">
-          <polygon class="rb-en-face rb-en-wall-side" points={GAS.side} />
-          <polygon class="rb-en-face rb-en-gas-front" points={GAS.front} />
-          <polygon class="rb-en-face rb-en-roof" points={GAS.top} />
-        </g>
+        <polygon class="rb-en-box-side" points={SCENE.meterSide} />
+        <polygon class="rb-en-box" points={SCENE.meterFront} />
+        <polygon class="rb-en-box" points={SCENE.junction} />
+        <path class="rb-en-wire" d={CABLES.junction} />
       </Show>
 
       <Show when={props.plan.battery}>
-        <g class="rb-en-battery">
-          <polygon class="rb-en-face rb-en-battery-side" points={BATTERY.side} />
-          <polygon class="rb-en-face rb-en-battery-front" points={BATTERY.face(1)} />
-          <polygon class="rb-en-battery-fill" points={BATTERY.face(fill())} data-low={(props.live.soc ?? 100) < 20} />
-          <polygon class="rb-en-face rb-en-battery-top" points={BATTERY.top} />
-        </g>
+        <polygon class="rb-en-bank-side" points={SCENE.batterySide} />
+        <polygon class="rb-en-bank" points={SCENE.batteryFront} />
+        <polygon class="rb-en-bank-top" points={SCENE.batteryTop} />
+        <path class="rb-en-bank-stripe" d={SCENE.batteryStripe} />
+        <circle
+          class="rb-en-bank-light"
+          cx={SCENE.batteryLight[0]}
+          cy={SCENE.batteryLight[1]}
+          r="4.2"
+          data-low={(props.live.soc ?? 100) < 20}
+        />
       </Show>
 
-      {/* What flows, drawn over the house towards the glow on its front. */}
-      <Show when={props.plan.solar.power.length}>
-        <Flow kind="solar" d={FLOWS.solar} value={props.live.solar} />
-      </Show>
-      <Show when={props.plan.grid}>
-        <Flow kind={(props.live.grid ?? 0) < 0 ? "export" : "grid"} d={FLOWS.grid} value={props.live.grid} out={(props.live.grid ?? 0) < 0} />
+      {/* The cables, lit and running while power moves along them. */}
+      <Show when={hasSolar()}>
+        <Cable kind="solar" d={CABLES.solar} value={props.live.solar} />
       </Show>
       <Show when={props.plan.battery}>
-        <Flow kind="battery" d={FLOWS.battery} value={props.live.battery} out={(props.live.battery ?? 0) < 0} />
+        <Cable kind="battery" d={CABLES.battery} value={props.live.battery} out={(props.live.battery ?? 0) < 0} />
       </Show>
-      <Show when={props.plan.gas}>
-        <Flow kind="gas" d={FLOWS.gas} value={props.live.gas?.value ? props.live.gas.value * 1000 : 0} />
+      <Cable kind="home" d={CABLES.home} value={props.live.home} />
+      <Show when={props.plan.grid}>
+        <Cable kind={(grid() ?? 0) < 0 ? "export" : "grid"} d={CABLES.grid} value={grid()} out={(grid() ?? 0) < 0} />
       </Show>
-      <circle class="rb-en-hub" cx={HUB[0]} cy={HUB[1]} r="5" />
 
-      <Show when={props.plan.solar.power.length}>
-        <Label kind="solar" x={SUN[0]} y={SUN[1] + 38} name="Solar" value={powerText(props.live.solar)} />
+      <Show when={hasSolar()}>
+        <Reading kind="solar" to={POINT.solar} name="Solar" value={powerText(props.live.solar)} />
+      </Show>
+      <Reading kind="home" to={POINT.home} name="Home load" value={powerText(props.live.home)} />
+      <Show when={props.plan.battery}>
+        <Reading kind="battery" to={POINT.battery} name={batteryName()} value={batteryValue()} foot side="left" />
       </Show>
       <Show when={props.plan.grid}>
-        <Label kind="grid" x={PYLON_X} y={PYLON_Y - PYLON_H - 16} name="Grid" value={gridLabel()} />
-      </Show>
-      <Show when={props.plan.battery}>
-        <Label kind="battery" x={BATTERY_AT[0] + 20} y={BATTERY_AT[1] + 4} anchor="start" name="Battery" value={batteryLabel()} />
+        <Reading
+          kind="grid"
+          to={POINT.grid}
+          name={gridName()}
+          value={grid() === undefined ? "—" : powerText(Math.abs(grid()!) < MOVING ? 0 : Math.abs(grid()!))}
+          foot
+          side="left"
+        />
       </Show>
       <Show when={props.plan.gas && props.live.gas}>
         {(gas) => (
-          <Label kind="gas" x={GAS_AT[0] - 26} y={GAS_AT[1] + 30} name="Gas" value={`${gas().value.toFixed(2)} ${gas().unit}`} />
+          <g class="rb-en-pill" transform={`translate(${((POINT.battery[0] + POINT.grid[0]) / 2).toFixed(1)} ${(POINT.grid[1] + 16).toFixed(1)})`}>
+            <rect x="-38" y="-13" width="76" height="26" rx="13" />
+            <text y="4.5" text-anchor="middle">{`${gas().value.toFixed(2)} ${gas().unit}`}</text>
+          </g>
         )}
       </Show>
-      <Label kind="home" x={HUB[0] + 18} y={HUB[1] + 62} name="Home" value={powerText(props.live.home)} />
     </svg>
   );
 }
