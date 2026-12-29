@@ -19842,15 +19842,16 @@
 }
 .rb-board[data-scrolled]:not([data-overlay="true"]) .rb-panel-head { opacity: 0; pointer-events: none; }
 
-/* The lights overlay on a portrait wall display: the phone's layout had the
-   slider take the whole height with the lamps squeezed into one line at the
-   foot. Here the slider and the lamp have a band of their own and the lamps
+/* The lights overlay on a phone and a portrait wall display: the slider
+   took the whole height with the lamps squeezed into one line at the foot. Here the slider and the lamp have a band of their own and the lamps
    below are a grid of named keys, each saying how it is. */
-.rb-board[data-portrait="true"] .rb-ltm-stage { flex: 0 0 auto; height: clamp(13rem, 36%, 22rem); }
-.rb-board[data-portrait="true"] .rb-ltm .rb-lt-lamp { left: 60%; height: min(30%, 15rem); }
-.rb-board[data-portrait="true"] .rb-ltm-aim { margin-top: 1.2rem; font-size: 0.82rem; }
-.rb-board[data-portrait="true"] .rb-ltm-chips {
-  flex: 1 1 auto;
+/* The band grows into what the lamps leave, and keeps its least height
+   while many of them scroll. */
+.rb-board[data-narrow="true"] .rb-ltm-stage { flex: 1 1 auto; height: auto; min-height: clamp(13rem, 36%, 22rem); max-height: 30rem; }
+.rb-board[data-narrow="true"] .rb-ltm .rb-lt-lamp { left: 60%; height: min(30%, 15rem); }
+.rb-board[data-narrow="true"] .rb-ltm-aim { margin-top: 1.2rem; font-size: 0.82rem; }
+.rb-board[data-narrow="true"] .rb-ltm-chips {
+  flex: 0 1 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
@@ -19862,19 +19863,25 @@
   margin: 0.9rem 0 0;
   padding: 0 0 0.4rem;
 }
-.rb-board[data-portrait="true"] .rb-ltm-chip {
+.rb-board[data-narrow="true"] .rb-ltm-chip {
   min-width: 0;
   padding: 0.85rem 1rem;
   border-radius: 1rem;
   font-size: 0.92rem;
   font-weight: 560;
 }
-.rb-board[data-portrait="true"] .rb-ltm-chip > i { flex: none; width: 0.7rem; height: 0.7rem; }
+.rb-board[data-narrow="true"] .rb-ltm-chip > i { flex: none; width: 0.7rem; height: 0.7rem; }
 .rb-ltm-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rb-ltm-chip-state { display: none; }
-.rb-board[data-portrait="true"] .rb-ltm-chip-name { flex: 1 1 auto; text-align: left; }
-.rb-board[data-portrait="true"] .rb-ltm-chip-state { display: inline; flex: none; font-size: 0.78rem; opacity: 0.6; }
-.rb-board[data-portrait="true"] .rb-ltm-tiles { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+.rb-board[data-narrow="true"] .rb-ltm-chip-name { flex: 1 1 auto; text-align: left; }
+.rb-board[data-narrow="true"] .rb-ltm-chip-state { display: inline; flex: none; font-size: 0.78rem; opacity: 0.6; }
+.rb-board[data-narrow="true"] .rb-ltm-tiles { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+/* A phone: two lamps to a row, a little smaller, and the scenes and colours
+   still a row of their own to swipe along. */
+.rb-board[data-narrow="true"]:not([data-portrait="true"]) .rb-ltm-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
+.rb-board[data-narrow="true"]:not([data-portrait="true"]) .rb-ltm-chip { padding: 0.7rem 0.8rem; font-size: 0.84rem; }
+.rb-board[data-narrow="true"]:not([data-portrait="true"]) .rb-ltm-stage { min-height: clamp(12rem, 34%, 18rem); max-height: 26rem; }
+.rb-board[data-narrow="true"]:not([data-portrait="true"]) .rb-ltm-tiles { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding-inline: 1rem; }
 
 /* The line under the load: the share on a phone (the house says the
    watts), the grid's watts where the house has no readings on it. */
