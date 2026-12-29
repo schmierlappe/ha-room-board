@@ -711,7 +711,8 @@ export function LightPanel(props: {
               onClick={() => togglePick(entity.id)}
             >
               <i />
-              {entity.friendlyName ?? entity.id}
+              <span class="rb-ltm-chip-name">{entity.friendlyName ?? entity.id}</span>
+              <small class="rb-ltm-chip-state">{lampState(entity)}</small>
               <Show when={isPicked(entity.id)}>
                 <Icon icon="mdi:check" width="14" class="rb-ltm-chip-tick" />
               </Show>
