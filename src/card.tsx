@@ -155,7 +155,7 @@ class RoomBoardCard extends HTMLElement {
        night: the same theme, another palette. */
     this.toggleAttribute("data-forest", config.theme === "forest" || config.theme === "green");
     /* Light mode on a Shelly Wall Display and screens like it (src/lite.ts). */
-    this.toggleAttribute("data-lite", applyPerformance(config.performance));
+    applyPerformance(config.performance, this);
   }
 
   set hass(next: Hass) {

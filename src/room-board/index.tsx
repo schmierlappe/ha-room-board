@@ -89,6 +89,7 @@ import { useCluster } from "../proxmox/model";
 import { useNetwork, usePings } from "../unifi/model";
 import { groupMonitors, isMonitor, tagGroups, useMonitors } from "../uptime/model";
 import { VacuumCard, VacuumPanel } from "./vacuum";
+import { lite } from "../lite";
 import { EnergyHouse, EnergyPanel, SceneEnergy, createEnergy, powerText } from "./energy";
 import { HeroMetric, Metric } from "./metrics";
 import {
@@ -1557,7 +1558,12 @@ function RoomBoard(props: { config: Config }) {
       board.style.setProperty("--rb-c", fade.toFixed(3));
       board.toggleAttribute("data-collapsed", fade > 0.55);
     };
-    const target = (range: number) => (!range ? 0 : open() ? range * FADE_SPAN : Math.max(grid.scrollTop, 0));
+    /* Light mode (src/lite.ts): the header stands still while the tiles
+       scroll over it — nothing on it is drawn again frame by frame — and an
+       overlay opens under the strip at once. */
+    const still = lite();
+    const target = (range: number) =>
+      !range ? 0 : open() ? range * FADE_SPAN : still ? 0 : Math.max(grid.scrollTop, 0);
     const apply = () => {
       frame = 0;
       if (anim || gliding) return;
@@ -1579,7 +1585,7 @@ function RoomBoard(props: { config: Config }) {
       gliding = 0;
       const range = measure();
       const to = target(range);
-      if (!range || Math.abs(to - shown) < 0.5) {
+      if (!range || still || Math.abs(to - shown) < 0.5) {
         board.removeAttribute("data-gliding");
         write(to, range);
         return;
@@ -1598,6 +1604,11 @@ function RoomBoard(props: { config: Config }) {
       });
     };
     const onScroll = () => {
+      /* Standing still, the words on the picture go once the tiles start
+         over them (with no blur, they would read through the glass): one
+         attribute when the page leaves the top, not a frame-by-frame fade. */
+      if (still) board.toggleAttribute("data-scrolled", grid.scrollTop > 6);
+      if (still && shown >= 0) return;
       if (!frame) frame = requestAnimationFrame(apply);
     };
     grid.addEventListener("scroll", onScroll, { passive: true });
@@ -1613,6 +1624,7 @@ function RoomBoard(props: { config: Config }) {
       board.style.removeProperty("--rb-c");
       board.style.removeProperty("--rb-range");
       board.removeAttribute("data-collapsed");
+      board.removeAttribute("data-scrolled");
     });
   });
 

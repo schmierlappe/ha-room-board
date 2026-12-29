@@ -2777,26 +2777,31 @@
 .rb-card--light[data-shape="wide"] .rb-card-titles { padding-right: 0; }
 .rb-card--light[data-shape="wide"] .rb-light-fill { max-width: 12rem; }
 
-/* --- big: the wide card's top, the lights underneath --- */
+/* --- big: the lamp hung large on the left, the name, the count and the
+   level written big beside it, the lights themselves across the foot --- */
 .rb-card--light[data-shape="big"] {
-  --rb-gx: calc(1rem + 4.1rem);
-  --rb-gh: min(48%, 9.2rem);
-  --rb-gr: 14rem;
-  --rb-lvl: 2.5rem;
-  grid-template-columns: 8.2rem minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto auto auto;
+  container-type: size;
+  --rb-gx: 25%;
+  --rb-gh: min(46cqh, 52cqw, 13rem);
+  --rb-gr: 18rem;
+  --rb-lvl: clamp(2.8rem, min(21cqw, 17cqh), 5.6rem);
+  grid-template-columns: 46% minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-areas:
-    "globe ."
     "globe head"
     "globe level"
     "globe bar"
     "list  list";
+  column-gap: 0.4rem;
   padding: 1rem;
 }
 
-.rb-card--light[data-shape="big"] .rb-card-titles { padding-right: 4rem; }
-.rb-card--light[data-shape="big"] .rb-card-name { font-size: 1rem; }
-.rb-card--light[data-shape="big"] .rb-card-verdict { font-size: 0.76rem; }
+.rb-card--light[data-shape="big"] .rb-card-head { align-self: start; }
+.rb-card--light[data-shape="big"] .rb-card-titles { padding-right: 3.8rem; }
+.rb-card--light[data-shape="big"] .rb-card-name { font-size: 1.05rem; }
+.rb-card--light[data-shape="big"] .rb-card-verdict { font-size: 0.8rem; }
+.rb-card--light[data-shape="big"] .rb-light-level { align-self: end; margin-bottom: 0.35rem; }
+.rb-card--light[data-shape="big"] .rb-light-fill { align-self: center; }
 
 .rb-card--light[data-shape="big"] .rb-light-row {
   position: absolute;
@@ -10872,6 +10877,12 @@
 }
 
 .rb-setup-row[data-on="true"] .rb-switch-track > i { transform: translateX(0.9rem); }
+/* Light mode for this screen, under Home Assistant's way out. */
+.rb-setup-lite { margin-top: 0.5rem; }
+.rb-setup-lite .rb-setup-ha-icon { background: color-mix(in srgb, var(--rb-ink) 22%, transparent); }
+.rb-setup-lite .rb-setup-ha-icon[data-on="true"] { background: #10b981; }
+.rb-setup-lite .rb-switch-track[data-on="true"] { background: var(--rb-primary, #3b82f6); }
+.rb-setup-lite .rb-switch-track[data-on="true"] > i { transform: translateX(0.9rem); }
 
 .rb-setup-none { margin: 0; font-size: 0.82rem; opacity: 0.5; }
 
@@ -19804,3 +19815,11 @@
 .rb-board[data-portrait="true"]:has(> .rb-scene[data-energy="true"]) {
   --rb-head-e: calc(clamp(18rem, 38svh, 32rem) + 9rem + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
 }
+
+/* Light mode on a phone-like board: the header stands still and the tiles
+   scroll over it, so once they do, the words on it go (index.tsx). */
+.rb-board[data-scrolled]:not([data-overlay="true"]) > .rb-scene > :not(.rb-scene-photo, .rb-sky, .rb-scene-veil, .rb-head-probe) {
+  opacity: 0;
+  pointer-events: none;
+}
+.rb-board[data-scrolled]:not([data-overlay="true"]) .rb-panel-head { opacity: 0; pointer-events: none; }

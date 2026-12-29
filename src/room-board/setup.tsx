@@ -31,6 +31,7 @@ function skipReason(entity: EntityView, onCards: ReadonlySet<string>): string {
   return "";
 }
 import { Keyed } from "./keyed";
+import { chooseLite, lite, liteChoice } from "../lite";
 
 /** What each domain is called and what it looks like in the list. */
 const DOMAINS: Record<string, { label: string; icon: string }> = {
@@ -219,6 +220,35 @@ export function SetupPanel(props: {
           <Icon icon="mdi:chevron-right" width="18" />
         </button>
       </Show>
+
+      {/* Light mode, for this screen only: a wall display that stutters gets
+          the same board with less to draw (src/lite.ts). */}
+      <button
+        type="button"
+        class="rb-setup-ha rb-setup-lite"
+        role="switch"
+        aria-checked={lite()}
+        onClick={() => chooseLite(!lite())}
+      >
+        <span class="rb-setup-ha-icon" data-on={lite()}>
+          <Icon icon="mdi:speedometer-slow" width="20" />
+        </span>
+        <span class="rb-setup-ha-text">
+          <b>Light mode on this screen</b>
+          <small>
+            {liteChoice() === undefined
+              ? lite()
+                ? "On by itself: this screen looks like a slow one"
+                : "No blur, nothing moving, the header standing still"
+              : lite()
+                ? "On here: no blur, nothing moving, the header standing still"
+                : "Off here: the full board"}
+          </small>
+        </span>
+        <span class="rb-switch-track" data-on={lite()} aria-hidden="true">
+          <i />
+        </span>
+      </button>
 
       <Show when={layout?.perDevice()}>
         <div class="rb-setup-device">
