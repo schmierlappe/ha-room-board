@@ -619,7 +619,7 @@ function Cable(props: { kind: string; d: string; value: number | undefined; out?
         class="rb-en-flow"
         d={props.d}
         data-dir={props.out ? "out" : "in"}
-        style={{ "--rb-en-t": pace(props.value), "stroke-width": weight(props.value) }}
+        style={{ "--rb-en-t": pace(props.value), "--rb-en-w": weight(props.value) }}
       />
     </g>
   );
@@ -674,6 +674,7 @@ export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; cro
       viewBox={props.bare ? (props.crop ? (props.flow ? "-30 52 470 360" : "-30 102 470 300") : "0 -25 400 410") : "0 0 400 430"}
       preserveAspectRatio={props.bare ? "xMidYMax meet" : undefined}
       data-crop={!!props.crop}
+      data-flow={!!props.flow}
       role="img"
       aria-label={`Home uses ${powerText(props.live.home)}`}
       data-solar={solarOn()}

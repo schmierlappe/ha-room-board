@@ -19311,7 +19311,10 @@
 /* ------------------------------------------------------------------ */
 /* Energy: the house drawn isometric, with what flows into it          */
 /* ------------------------------------------------------------------ */
-.rb-energy {
+/* The flow's colours, on the house too: it is drawn in the board's header,
+   outside the panel, and its lines went colourless there. */
+.rb-energy,
+.rb-en-house {
   --rb-en-solar: #f5b301;
   --rb-en-grid: #4f9dff;
   --rb-en-export: #a3e635;
@@ -19319,6 +19322,8 @@
   --rb-en-gas: #ff8a3d;
   --rb-en-water: #38bdf8;
   --rb-en-home: var(--rb-primary, #3b82f6);
+}
+.rb-energy {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -19444,6 +19449,7 @@
   stroke: var(--rb-en-c);
   stroke-linecap: round;
   stroke-linejoin: round;
+  stroke-width: var(--rb-en-w, 2);
   stroke-dasharray: 0.1 8;
   opacity: 0;
   filter: drop-shadow(0 0 3px var(--rb-en-c));
@@ -19456,6 +19462,10 @@
   .rb-en-flow[data-dir="out"] { animation-direction: reverse !important; }
 }
 @keyframes rb-en-run { to { stroke-dashoffset: -16.2; } }
+@keyframes rb-en-run-big { to { stroke-dashoffset: -13.1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .rb-en-house[data-flow="true"] .rb-en-line[data-on="true"] .rb-en-flow { animation-name: rb-en-run-big; }
+}
 
 /* The readings, white over the sky, each with its dotted line. */
 .rb-en-reading { filter: drop-shadow(0 1px 2px rgb(20 28 44 / 0.45)) drop-shadow(0 0 8px rgb(20 28 44 / 0.25)); }
@@ -19509,15 +19519,24 @@
 /* On a phone the header is taller by the house: it stands in its upper
    part, the reading and who is home under it, as on a room's photo. */
 .rb-board[data-narrow="true"]:has(> .rb-scene[data-energy="true"]) {
-  --rb-head-e: calc(clamp(13rem, 33svh, 19rem) + 11rem + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
+  --rb-head-e: calc(clamp(13rem, 33svh, 19rem) + 14rem + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
 }
 .rb-board[data-narrow="true"] .rb-scene > .rb-en-hero:has(> .rb-en-house[data-crop="true"]) { align-items: flex-start; }
 .rb-board[data-narrow="true"] .rb-en-hero > .rb-en-house[data-crop="true"] {
-  height: calc(100% - 19.6rem - var(--rb-bleed-top, 0px));
-  margin-top: calc(0.9rem + var(--rb-bleed-top, 0px));
+  height: calc(100% - 17.8rem - var(--rb-bleed-top, 0px));
+  margin-top: calc(0.6rem + var(--rb-bleed-top, 0px));
 }
-.rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading-name { font-size: 18px; }
-.rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading-value { font-size: 29px; }
+.rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading-name { font-size: 16px; }
+.rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading-value { font-size: 26px; }
+/* The flow, drawn to be seen at a phone's size: thick lines, big dots
+   running along them, a lit track under them. */
+.rb-en-house[data-flow="true"] .rb-en-track { stroke-width: 3.2; stroke: rgb(75 85 99 / 0.7); }
+.rb-en-house[data-flow="true"] .rb-en-flow { stroke-width: calc(var(--rb-en-w, 2) * 2); stroke-dasharray: 0.1 13; }
+.rb-en-house[data-flow="true"] .rb-en-line[data-on="true"] .rb-en-track { stroke: color-mix(in srgb, var(--rb-en-c) 70%, #4b5563); }
+/* The load under the house a little smaller than the weather's, so the
+   house has the room. */
+.rb-board[data-narrow="true"] .rb-scene[data-energy="true"] .rb-en-wx .rb-wxh-place { font-size: 1.45rem; }
+.rb-board[data-narrow="true"] .rb-scene[data-energy="true"] .rb-en-wx .rb-wxh-temp { font-size: 3.6rem; }
 /* The readings go as the header folds up, and the house dims, so the
    strip's words stand alone. */
 .rb-board[data-narrow="true"] .rb-en-hero > .rb-en-house[data-crop="true"] { opacity: calc(1 - var(--rb-c, 0) * 0.55); }
