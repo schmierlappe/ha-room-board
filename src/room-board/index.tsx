@@ -2337,7 +2337,7 @@ function RoomBoard(props: { config: Config }) {
                 {(plan) => (
                   <div class="rb-scene-photo rb-en-scene rb-en-hero">
                     <Guard name="Energy">
-                      <EnergyHouse plan={plan()} live={energy.live() ?? {}} bare crop flow={narrow()} />
+                      <EnergyHouse plan={plan()} live={energy.live() ?? {}} bare crop flow />
                     </Guard>
                   </div>
                 )}
@@ -2426,13 +2426,6 @@ function RoomBoard(props: { config: Config }) {
                 {(plan) => (
                   <Guard name="Energy">
                     <SceneEnergy plan={plan()} live={energy.live() ?? {}} part="hero" />
-                  </Guard>
-                )}
-              </Show>
-              <Show when={!narrow() && energyOn() && energy.plan()}>
-                {(plan) => (
-                  <Guard name="Energy figures">
-                    <SceneEnergy plan={plan()} live={energy.live() ?? {}} part="figures" />
                   </Guard>
                 )}
               </Show>

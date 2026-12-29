@@ -19592,21 +19592,45 @@
 .rb-en-wx .rb-wxh-temp { font-variant-numeric: tabular-nums; letter-spacing: -0.04em; }
 /* On a wide screen the house in the middle of its column, and the page
    across the whole panel, the feed's column standing down. */
-.rb-board:not([data-narrow="true"]) .rb-scene > .rb-en-hero { align-items: flex-end; justify-content: center; padding: 0 calc(var(--rb-overlap, 0px) + 1.2rem) 8.5rem 1rem; }
+/* A tablet's picture: the house with its readings filling the column under
+   the load, as large as the column is wide. */
+.rb-board:not([data-narrow="true"]) .rb-scene > .rb-en-hero { align-items: center; justify-content: center; padding: 12rem calc(var(--rb-overlap, 0px) + 0.4rem) 1rem 0.2rem; }
+.rb-board:not([data-narrow="true"]) .rb-scene > .rb-en-hero > .rb-en-house { width: 100%; height: auto; max-height: 100%; }
+/* Over the pale foot of a light sky the readings go dark, as type on paper. */
+.rb-board:not([data-narrow="true"])[data-scheme="light"] .rb-en-house[data-flow="true"] :is(.rb-en-reading-name, .rb-en-reading-value) { fill: #1f2937; }
+.rb-board:not([data-narrow="true"])[data-scheme="light"] .rb-en-house[data-flow="true"] .rb-en-reading { filter: none; }
+.rb-board:not([data-narrow="true"])[data-scheme="light"] .rb-en-house[data-flow="true"] .rb-en-leader { stroke: rgb(31 41 55 / 0.6); }
+.rb-board:not([data-narrow="true"])[data-scheme="light"] .rb-en-house[data-flow="true"] .rb-en-leader-dot { fill: #1f2937; }
+.rb-board:not([data-narrow="true"]) .rb-en-house[data-flow="true"] .rb-en-reading-name { font-size: 19px; }
+.rb-board:not([data-narrow="true"]) .rb-en-house[data-flow="true"] .rb-en-reading-value { font-size: 30px; }
+.rb-board:not([data-narrow="true"]) .rb-en-house[data-flow="true"] .rb-en-reading[data-kind="gas"] .rb-en-reading-value { font-size: 24px; }
 /* The house's clouds and glow run past its box into the sky round it, not
    cut off in a line at its top. */
 .rb-scene > .rb-en-hero > .rb-en-house { overflow: visible; }
 /* On a phone the house carries solar and the battery on its dotted lines,
    so the header's line under the load says only the grid. */
-.rb-board[data-narrow="true"] .rb-en-wx .rb-wxh-hilo { display: none; }
+.rb-en-wx .rb-wxh-hilo { display: none; }
 .rb-board[data-narrow="false"] .rb-panel-body:has(> .rb-grid[data-energy="true"]) { grid-template-columns: minmax(0, 1fr); }
 .rb-board[data-narrow="false"] .rb-panel-body:has(> .rb-grid[data-energy="true"]) > :not(.rb-grid) { display: none; }
 .rb-top-round.rb-top-energy[data-on="true"] {
   color: var(--rb-primary-foreground, #fff);
   background: var(--rb-primary, #3b82f6);
 }
-/* Without the house the day and its charts side by side on a wide page. */
-.rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-section--devices { grid-column: 1 / -1; }
+/* Without the house, on a wide page: the day and the week down the left,
+   the hours beside them, the devices across the foot. */
+.rb-board[data-narrow="false"] .rb-energy[data-house="false"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-areas:
+    "day  hours"
+    "week devices";
+  align-items: start;
+}
+/* The devices under the hours, one to a row in that column. */
+.rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-devices { grid-template-columns: minmax(0, 1fr); }
+.rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-section--day { grid-area: day; }
+.rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-section--charts { grid-area: hours; }
+.rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-section--week { grid-area: week; }
+.rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-section--devices { grid-area: devices; }
 
 /* The day: back, its name over a calendar, forward. */
 .rb-en-day { display: flex; align-items: center; gap: 0.4rem; }
@@ -19885,7 +19909,5 @@
 
 /* The line under the load: the share on a phone (the house says the
    watts), the grid's watts where the house has no readings on it. */
-.rb-en-share { display: none; }
-.rb-board[data-narrow="true"] .rb-en-wx .rb-en-share { display: inline; }
-.rb-board[data-narrow="true"] .rb-en-wx .rb-en-gridwords { display: none; }
+.rb-en-wx .rb-en-gridwords { display: none; }
 .rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading[data-kind="gas"] .rb-en-reading-value { font-size: 22px; }

@@ -409,10 +409,15 @@ function energyText(value: number | undefined, unit = "kWh"): string {
 }
 
 /** "Washing machine" from "Washing machine Power". */
+/** A device's name: the one the energy setup gives it, else its device's in
+    Home Assistant (a plug's sensors are all called "Power" on their own),
+    else the sensor's full name without "power" on the end. */
 function deviceName(device: Device): string {
   if (device.name) return device.name;
+  const owner = deviceOf([device.power, device.energy]);
+  if (owner) return owner;
   const view = getEntityView(device.power ?? device.energy) ?? getEntityView(device.energy);
-  const name = view?.name ?? device.energy;
+  const name = view?.friendlyName || view?.name || device.energy;
   return name.replace(/\s+(power|energy|leistung|energie|verbrauch|consumption)$/i, "").trim() || name;
 }
 
@@ -1155,6 +1160,9 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
         <Show when={data()} fallback={<div class="rb-en-chart rb-en-chart--wait" />}>
           {(known) => <HourChart plan={props.plan} hours={known().hours} today={isToday()} />}
         </Show>
+      </section>
+
+      <section class="rb-en-section rb-en-section--week">
         <header class="rb-en-head">
           <h3>Seven days</h3>
           <span class="rb-en-meta">kWh used · own power over grid</span>
@@ -1237,7 +1245,7 @@ export function SceneEnergy(props: { plan: Plan; live: Live; part: "hero" | "fig
     const home = props.live.home;
     const value = grid();
     if (!home || home < MOVING || value === undefined) return undefined;
-    if (value <= -MOVING) return "All own power, the rest to the grid";
+    if (value <= -MOVING) return "All own power · feeding in";
     const own = Math.min(1, Math.max(0, 1 - Math.max(0, value) / home));
     if (own >= 0.995) return "All own power";
     if (own <= 0.005) return "All from the grid";
