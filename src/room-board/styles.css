@@ -19560,11 +19560,11 @@
 /* On a phone the header is taller by the house: it stands in its upper
    part, the reading and who is home under it, as on a room's photo. */
 .rb-board[data-narrow="true"]:has(> .rb-scene[data-energy="true"]) {
-  --rb-head-e: calc(clamp(13rem, 33svh, 19rem) + 14rem + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
+  --rb-head-e: calc(clamp(13rem, 33svh, 19rem) + 5rem + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
 }
 .rb-board[data-narrow="true"] .rb-scene > .rb-en-hero:has(> .rb-en-house[data-crop="true"]) { align-items: flex-start; }
 .rb-board[data-narrow="true"] .rb-en-hero > .rb-en-house[data-crop="true"] {
-  height: calc(100% - 17.8rem - var(--rb-bleed-top, 0px));
+  height: calc(100% - 9.4rem - var(--rb-bleed-top, 0px));
   margin-top: calc(0.6rem + var(--rb-bleed-top, 0px));
 }
 .rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading-name { font-size: 16px; }
@@ -19854,7 +19854,7 @@
   --rb-head-e: calc(clamp(18rem, 38svh, 32rem) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
 }
 .rb-board[data-portrait="true"]:has(> .rb-scene[data-energy="true"]) {
-  --rb-head-e: calc(clamp(18rem, 38svh, 32rem) + 9rem + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
+  --rb-head-e: calc(clamp(18rem, 38svh, 32rem) + 3rem + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
 }
 
 /* Light mode on a phone-like board: the header stands still and the tiles
@@ -20055,3 +20055,7 @@
 /* A span gone by has no "now": the figure takes the row's end, the name the rest. */
 .rb-en-devices[data-live="false"] .rb-en-device { grid-template-columns: 2rem minmax(0, 1fr) auto; }
 .rb-en-devices[data-live="false"] .rb-en-device-today { display: none; }
+
+/* On a phone the house says it all: no load written under it, only the
+   line the strip keeps once the page has scrolled (its .rb-wxh-mini). */
+.rb-board[data-narrow="true"] .rb-scene[data-energy="true"] > .rb-en-wx .rb-wxh-big { display: none; }

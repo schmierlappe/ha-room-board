@@ -1961,6 +1961,8 @@ function RoomBoard(props: { config: Config }) {
      after its game. */
   const nowPages = createMemo<NowPage[]>(
     () => {
+      /* The energy page is the house's own: nothing else on the bar. */
+      if (energyOn()) return [];
       const team = matchToday();
       const live = !!team && String(team.state ?? "").toUpperCase() === "IN";
       const pages: NowPage[] = [];
