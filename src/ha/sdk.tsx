@@ -214,12 +214,14 @@ export async function callService(
   service: string,
   data: Record<string, unknown> = {},
   target?: ServiceTarget,
-  options?: { returnResponse?: boolean },
+  options?: { returnResponse?: boolean; quiet?: boolean },
 ): Promise<any> {
   /* Home Assistant's own error toast for what the user did, not for a read
      the board makes by itself (a list's items, a forecast): those fail
-     quietly and the card shows what it has. */
-  const result = await hass().callService(domain, service, data, target, !options?.returnResponse, options?.returnResponse);
+     quietly and the card shows what it has. `quiet` too for a first try
+     that has another way to go when it fails. */
+  const notify = !options?.returnResponse && !options?.quiet;
+  const result = await hass().callService(domain, service, data, target, notify, options?.returnResponse);
   return options?.returnResponse ? (result?.response ?? result) : result;
 }
 

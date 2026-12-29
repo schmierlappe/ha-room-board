@@ -626,12 +626,31 @@ export function DiscoverPanel(props: {
           { entity_id: target },
         );
       } else {
-        await callService(
-          "media_player",
-          "play_media",
-          { media_content_id: item.id, media_content_type: "music", enqueue: action },
-          { entity_id: target },
-        );
+        try {
+          await callService(
+            "media_player",
+            "play_media",
+            { media_content_id: item.id, media_content_type: "music", enqueue: action },
+            { entity_id: target },
+            { quiet: true },
+          );
+        } catch (err) {
+          /* A shelf's item Music Assistant no longer finds by its id (a
+             provider's recently played, gone from its catalogue since):
+             asked for by name, type and artist it looks it up again. */
+          if (!/not be found|not found/i.test(errorMessage(err))) throw err;
+          await callService(
+            "music_assistant",
+            "play_media",
+            {
+              media_id: item.name,
+              media_type: item.mediaType,
+              ...(item.artist ? { artist: item.artist } : {}),
+              enqueue: action,
+            },
+            { entity_id: target },
+          );
+        }
       }
       pushRecent(target, {
         name: item.name,

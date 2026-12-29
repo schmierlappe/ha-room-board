@@ -4531,6 +4531,11 @@
    assumptions about being in a dialog; inside the sheet it just needs the
    height to lay out against. */
 .rb-sheet-body .mp-panel { min-height: 100%; }
+/* …and keeps its own height when it is taller than the sheet. A flex item
+   with a min-height of 100% may otherwise shrink to the sheet's height, its
+   shelves spilling out below it, and the tabs, stuck to its foot, scrolled
+   up with them into the middle of the screen (a wall display's Discover). */
+.rb-sheet-body > .mp-panel:not([data-phone="true"]) { flex-shrink: 0; }
 
 /* ---------- the thermostat on a phone: one screen ----------
  *
@@ -19798,3 +19803,12 @@
 .rb-enbar-item > svg { flex: none; color: var(--rb-en-c); }
 .rb-enbar-item > b { font-weight: 650; font-variant-numeric: tabular-nums; }
 .rb-enbar-caret { color: var(--rb-dim); }
+
+/* A portrait wall display (a Shelly on the wall): the picture a good third
+   of the screen, not the phone's band, which was a strip across it. */
+.rb-board[data-portrait="true"] {
+  --rb-head-e: calc(clamp(18rem, 38svh, 32rem) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
+}
+.rb-board[data-portrait="true"]:has(> .rb-scene[data-energy="true"]) {
+  --rb-head-e: calc(clamp(18rem, 38svh, 32rem) + 9rem + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
+}
