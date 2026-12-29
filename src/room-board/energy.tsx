@@ -466,6 +466,8 @@ const DORMER_BACK = RIDGE.z + ((RIDGE.y - DORMER.top) / (RIDGE.y - EAVE.y)) * (E
 /* The battery on the ground in front, the meter box on the wall. */
 const BATTERY = { x0: 3.2, x1: 4.5, z0: 5.3, z1: 5.95, h: 0.6 };
 const METER = { x0: 6.75, x1: 7.55, y0: 1.15, y1: 2.15, z: D + 0.12 };
+/* The gas meter, low on the gable by the front corner, under the balcony. */
+const GAS = { x: -0.06, y0: 0.3, y1: 0.95, z0: 4.46, z1: 4.94 };
 
 const SCENE = {
   terrace: poly(at(-2.6, 0, 0.2), at(0, 0, 0.2), at(0, 0, D + 0.7), at(-2.6, 0, D + 0.7)),
@@ -563,6 +565,9 @@ const SCENE = {
   batteryTop: poly(at(BATTERY.x0, BATTERY.h, BATTERY.z0), at(BATTERY.x1, BATTERY.h, BATTERY.z0), at(BATTERY.x1, BATTERY.h, BATTERY.z1), at(BATTERY.x0, BATTERY.h, BATTERY.z1)),
   batteryLight: at(BATTERY.x1 - 0.35, BATTERY.h / 2, BATTERY.z1),
   batteryStripe: line(at(BATTERY.x0 + 0.05, 0.08, BATTERY.z1), at(BATTERY.x0 + 0.05, BATTERY.h - 0.08, BATTERY.z1)),
+
+  gasFront: poly(at(GAS.x, GAS.y0, GAS.z0), at(GAS.x, GAS.y0, GAS.z1), at(GAS.x, GAS.y1, GAS.z1), at(GAS.x, GAS.y1, GAS.z0)),
+  gasDial: at(GAS.x, GAS.y1 - 0.2, (GAS.z0 + GAS.z1) / 2),
 };
 
 /* The cables, each drawn from where its power comes from. */
@@ -576,14 +581,17 @@ const CABLES = {
   /* The grid comes in under the ground from the front right. */
   grid: line(at(9.0, 0, D + 3.4), at((METER.x0 + METER.x1) / 2 + 0.3, 0, D + 0.35), at((METER.x0 + METER.x1) / 2 + 0.3, METER.y0, D + 0.12)),
   junction: line(at(6.05, 1.62, D + 0.06), at(METER.x0, 1.62, D + 0.08)),
+  /* Gas comes in under the terrace from the front, up into its meter. */
+  gas: line(at(-1.9, 0, D + 1.2), at(-0.3, 0, GAS.z0 + 0.24), at(-0.3, GAS.y0, GAS.z0 + 0.24)),
 };
 
 /* Where each reading's dotted line points. */
 const POINT = {
-  solar: roof(1.6, 0.28),
+  solar: roof(3.4, 0.28),
   home: at((DORMER.x0 + DORMER.x1) / 2, DORMER.top + 0.05, DORMER.z - 0.2),
   battery: at(BATTERY.x0 + 0.2, 0, BATTERY.z1),
   grid: at(9.0, 0, D + 3.4),
+  gas: at(GAS.x, GAS.y1 + 0.05, (GAS.z0 + GAS.z1) / 2),
 };
 const TOP = 92;
 const FOOT = 392;
@@ -729,6 +737,10 @@ export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; cro
       <path class="rb-en-boards" d={SCENE.gableBoards} />
       <polygon class="rb-en-glass" points={SCENE.glass} />
       <path class="rb-en-mullions" d={SCENE.mullions} />
+      <Show when={props.plan.gas}>
+        <polygon class="rb-en-gas-meter" points={SCENE.gasFront} />
+        <circle class="rb-en-gas-dial" cx={SCENE.gasDial[0]} cy={SCENE.gasDial[1]} r="2.6" />
+      </Show>
       <polygon class="rb-en-wall rb-en-wall-front" points={SCENE.front} />
       <path class="rb-en-boards" d={SCENE.frontBoards} />
       <polygon class="rb-en-plinth" points={SCENE.plinth} />
@@ -786,6 +798,11 @@ export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; cro
       <Show when={props.plan.grid}>
         <Cable kind={(grid() ?? 0) < 0 ? "export" : "grid"} d={CABLES.grid} value={grid()} out={(grid() ?? 0) < 0} />
       </Show>
+      {/* A thousandth of a cubic metre an hour taken as a watt, for the pace
+          and the weight of the line: a boiler running reads like a kettle. */}
+      <Show when={props.plan.gas}>
+        <Cable kind="gas" d={CABLES.gas} value={(props.live.gas?.value ?? 0) * 1000} />
+      </Show>
 
       <Show when={!props.bare || props.flow}>
       <Show when={hasSolar()}>
@@ -793,6 +810,15 @@ export function EnergyHouse(props: { plan: Plan; live: Live; bare?: boolean; cro
       </Show>
       <Show when={!props.bare}>
         <Reading kind="home" to={POINT.home} name="Home load" value={powerText(props.live.home)} />
+      </Show>
+      <Show when={props.bare && props.plan.gas}>
+        <Reading
+          kind="gas"
+          to={POINT.gas}
+          name="Gas"
+          value={props.live.gas ? `${props.live.gas.value.toFixed(2)} ${props.live.gas.unit}`.trim() : "—"}
+          side="left"
+        />
       </Show>
       <Show when={props.plan.battery}>
         <Reading kind="battery" to={POINT.battery} name={batteryName()} value={batteryValue()} foot side="left" />
@@ -1204,6 +1230,19 @@ export function SceneEnergy(props: { plan: Plan; live: Live; part: "hero" | "fig
     const state = power <= -MOVING ? ` +${powerText(-power)}` : power >= MOVING ? ` −${powerText(power)}` : "";
     return `${soc !== undefined ? `${Math.round(soc)}%` : "—"}${state}`;
   };
+  /* Where the load comes from, for the phone: the house draws the grid's
+     and the battery's watts already, so the line under the load says the
+     share rather than a third copy of a number. */
+  const share = () => {
+    const home = props.live.home;
+    const value = grid();
+    if (!home || home < MOVING || value === undefined) return undefined;
+    if (value <= -MOVING) return "All own power, the rest to the grid";
+    const own = Math.min(1, Math.max(0, 1 - Math.max(0, value) / home));
+    if (own >= 0.995) return "All own power";
+    if (own <= 0.005) return "All from the grid";
+    return `${Math.round(own * 100)}% own power · ${Math.round((1 - own) * 100)}% grid`;
+  };
   const label = () => `Energy: home ${powerText(props.live.home)}${gridWords() ? `, ${gridWords()!.toLowerCase()}` : ""}`;
 
   if (props.part === "figures") {
@@ -1248,7 +1287,10 @@ export function SceneEnergy(props: { plan: Plan; live: Live; part: "hero" | "fig
         <span class="rb-wxh-temp">{powerText(props.live.home)}</span>
         <span class="rb-wxh-cond">
           <Show when={gridWords()}>
-            <span class="rb-truncate">{gridWords()}</span>
+            <span class="rb-truncate rb-en-gridwords">{gridWords()}</span>
+          </Show>
+          <Show when={share()}>
+            <span class="rb-truncate rb-en-share">{share()}</span>
           </Show>
           <span class="rb-wxh-hilo">
             <Show when={props.plan.solar.power.length}>

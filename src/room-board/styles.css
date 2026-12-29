@@ -19473,6 +19473,11 @@
 .rb-en-line[data-kind="grid"] { --rb-en-c: var(--rb-en-grid); }
 .rb-en-line[data-kind="export"] { --rb-en-c: var(--rb-en-export); }
 .rb-en-line[data-kind="battery"] { --rb-en-c: var(--rb-en-battery); }
+.rb-en-line[data-kind="gas"] { --rb-en-c: var(--rb-en-gas); }
+.rb-en-gas-meter { fill: #e5e7eb; stroke: #6b7280; stroke-width: 1; }
+.rb-en-gas-dial { fill: #fff; stroke: var(--rb-en-gas); stroke-width: 1.4; }
+/* Its figure, a cubic metre an hour, runs longer than a watt does. */
+.rb-en-reading[data-kind="gas"] .rb-en-reading-value { font-size: 21px; }
 .rb-en-track {
   fill: none;
   stroke: #4b5563;
@@ -19870,3 +19875,10 @@
 .rb-board[data-portrait="true"] .rb-ltm-chip-name { flex: 1 1 auto; text-align: left; }
 .rb-board[data-portrait="true"] .rb-ltm-chip-state { display: inline; flex: none; font-size: 0.78rem; opacity: 0.6; }
 .rb-board[data-portrait="true"] .rb-ltm-tiles { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+
+/* The line under the load: the share on a phone (the house says the
+   watts), the grid's watts where the house has no readings on it. */
+.rb-en-share { display: none; }
+.rb-board[data-narrow="true"] .rb-en-wx .rb-en-share { display: inline; }
+.rb-board[data-narrow="true"] .rb-en-wx .rb-en-gridwords { display: none; }
+.rb-board[data-narrow="true"] .rb-en-house[data-crop="true"] .rb-en-reading[data-kind="gas"] .rb-en-reading-value { font-size: 22px; }
