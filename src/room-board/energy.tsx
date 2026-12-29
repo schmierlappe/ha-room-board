@@ -939,11 +939,198 @@ function ticksOf(span: Span, buckets: Date[]): { at: number; text: string }[] {
   return buckets.map((month, at) => ({ at, text: month.toLocaleDateString(undefined, { month: "narrow" }) }));
 }
 
+/* ------------------------------------------------------------------ */
+/* A day's power, as a curve                                           */
+/* ------------------------------------------------------------------ */
+
+type MeanRows = Record<string, { start: number | string; mean?: number | null }[]>;
+
+/** Every sensor a kind's power is read from. */
+function powerIds(plan: Plan): string[] {
+  const of = (rates: Rate[] | undefined) => (rates ?? []).flatMap((rate) => [rate.net, rate.from, rate.to]).filter((id): id is string => !!id);
+  return [...plan.solar.power, ...of(plan.grid?.power), ...of(plan.battery?.power), ...(plan.gas?.rate ?? [])];
+}
+
+export type PowerData = { start: number; step: number; values: Record<Kind, (number | undefined)[]> };
+
+/** What each kind drew through a day, five minutes at a time while the
+    recorder keeps them (ten days), else hour by hour, in watts (gas in its
+    own unit an hour). Positive into the house, negative out of it. */
+function usePower(plan: Accessor<Plan>, span: Accessor<Span>, start: Accessor<Date>): Accessor<PowerData | undefined> {
+  const tick = useTick(5);
+  const [data] = createResource(
+    () => {
+      if (span() !== "day") return false;
+      const from = start().getTime();
+      const now = Date.now() < from + DAY_MS;
+      return { ids: powerIds(plan()), start: from, tick: now ? tick() : 0 };
+    },
+    async ({ ids, start: from }): Promise<PowerData> => {
+      const fine = Date.now() - from < 9 * DAY_MS;
+      const step = fine ? 300_000 : 3_600_000;
+      const n = Math.round(DAY_MS / step);
+      const rows = ids.length
+        ? ((await hass().connection.sendMessagePromise<MeanRows>({
+            type: "recorder/statistics_during_period",
+            start_time: new Date(from).toISOString(),
+            end_time: new Date(from + DAY_MS).toISOString(),
+            statistic_ids: ids,
+            period: fine ? "5minute" : "hour",
+            types: ["mean"],
+            units: { power: "W" },
+          })) ?? {})
+        : {};
+      const series: Record<string, (number | undefined)[]> = {};
+      for (const [id, list] of Object.entries(rows)) {
+        const each = new Array<number | undefined>(n).fill(undefined);
+        for (const row of list) {
+          const index = Math.floor((startOf(row) - from) / step);
+          if (index >= 0 && index < n && typeof row.mean === "number") each[index] = row.mean;
+        }
+        series[id] = each;
+      }
+      const read = (id: string | undefined, i: number) => (id ? series[id]?.[i] : undefined);
+      const add = (values: (number | undefined)[]) =>
+        values.some((v) => v !== undefined) ? values.reduce<number>((all, v) => all + (v ?? 0), 0) : undefined;
+      const rate = (rates: Rate[] | undefined, i: number) =>
+        add(
+          (rates ?? []).map((r) => {
+            if (r.net) {
+              const net = read(r.net, i);
+              return net === undefined ? undefined : r.invert ? -net : net;
+            }
+            const inn = read(r.from, i);
+            const out = read(r.to, i);
+            return inn === undefined && out === undefined ? undefined : (inn ?? 0) - (out ?? 0);
+          }),
+        );
+      const values: Record<Kind, (number | undefined)[]> = { overall: [], solar: [], grid: [], battery: [], gas: [] };
+      const p = plan();
+      for (let i = 0; i < n; i++) {
+        const solar = add(p.solar.power.map((id) => read(id, i)));
+        const grid = rate(p.grid?.power, i);
+        const battery = rate(p.battery?.power, i);
+        values.solar.push(solar === undefined ? undefined : Math.max(0, solar));
+        values.grid.push(grid);
+        values.battery.push(battery);
+        values.overall.push(
+          solar === undefined && grid === undefined && battery === undefined ? undefined : Math.max(0, (solar ?? 0) + (grid ?? 0) + (battery ?? 0)),
+        );
+        values.gas.push(add((p.gas?.rate ?? []).map((id) => read(id, i))));
+      }
+      return { start: from, step, values };
+    },
+  );
+  return () => data.latest;
+}
+
+const CURVE = { w: 340, h: 200, left: 2, right: 36, top: 54, foot: 18 };
+
+/** A day's power as a filled line, drawn in from the left; the cursor and
+    its bubble are the panel's. */
+function Curve(props: { values: (number | undefined)[]; at?: number; onAt: (index: number | undefined) => void; unit: string }) {
+  const n = () => props.values.length;
+  const known = () => props.values.filter((v): v is number => v !== undefined);
+  const top = () => niceTop(Math.max(0, ...known()));
+  const bottom = () => {
+    const least = Math.min(0, ...known());
+    return least < 0 ? -niceTop(-least) : 0;
+  };
+  const plot = CURVE.h - CURVE.top - CURVE.foot;
+  const width = CURVE.w - CURVE.left - CURVE.right;
+  const y = (v: number) => CURVE.top + ((top() - v) / (top() - bottom() || 1)) * plot;
+  const x = (i: number) => CURVE.left + (i / Math.max(1, n() - 1)) * width;
+  const zero = () => y(0);
+  /* The runs of known readings, a line and its fill each. */
+  const runs = createMemo(() => {
+    const out: { line: string; area: string }[] = [];
+    let points: [number, number][] = [];
+    const flush = () => {
+      if (points.length > 1) {
+        const line = points.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join(" ");
+        const first = points[0]!;
+        const last = points[points.length - 1]!;
+        out.push({ line, area: `${line} L${last[0].toFixed(1)} ${zero().toFixed(1)} L${first[0].toFixed(1)} ${zero().toFixed(1)} Z` });
+      }
+      points = [];
+    };
+    props.values.forEach((v, i) => (v === undefined ? flush() : points.push([x(i), y(v)])));
+    flush();
+    return out;
+  });
+  const label = (v: number) => (props.unit === "W" ? powerText(v) : `${v.toFixed(v >= 10 ? 0 : 2)} ${props.unit}`);
+  const pick = (event: PointerEvent) => {
+    const box = (event.currentTarget as SVGSVGElement).getBoundingClientRect();
+    const fx = ((event.clientX - box.left) / box.width) * CURVE.w;
+    props.onAt(Math.max(0, Math.min(n() - 1, Math.round(((fx - CURVE.left) / width) * (n() - 1)))));
+  };
+  const id = `rb-eg-fill-${Math.random().toString(36).slice(2, 8)}`;
+  return (
+    <svg
+      class="rb-eg-svg rb-eg-curve"
+      viewBox={`0 0 ${CURVE.w} ${CURVE.h}`}
+      role="img"
+      aria-label="Power through the day"
+      onPointerDown={pick}
+      onPointerMove={pick}
+      onPointerLeave={() => props.onAt(undefined)}
+    >
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" class="rb-eg-fill-top" />
+          <stop offset="1" class="rb-eg-fill-foot" />
+        </linearGradient>
+        <clipPath id={`${id}-reveal`}>
+          <rect class="rb-eg-reveal" x="0" y="0" width={CURVE.w} height={CURVE.h} />
+        </clipPath>
+      </defs>
+      <For each={[0, 1, 2, 3]}>
+        {(row) => <line class="rb-en-grid-line" x1={CURVE.left} x2={CURVE.left + width} y1={CURVE.top + (row / 4) * plot} y2={CURVE.top + (row / 4) * plot} />}
+      </For>
+      <line class="rb-en-axis" x1={CURVE.left} x2={CURVE.left + width} y1={zero()} y2={zero()} />
+      <g clip-path={`url(#${id}-reveal)`}>
+        <For each={runs()}>
+          {(run) => (
+            <>
+              <path class="rb-eg-area" d={run.area} fill={`url(#${id})`} />
+              <path class="rb-eg-line" d={run.line} />
+            </>
+          )}
+        </For>
+      </g>
+      <Show when={props.at !== undefined && props.values[props.at!] !== undefined}>
+        <line class="rb-eg-cursor" x1={x(props.at!)} x2={x(props.at!)} y1={CURVE.top - 6} y2={zero()} />
+        <circle class="rb-eg-dot" cx={x(props.at!)} cy={y(props.values[props.at!]!)} r="3.4" />
+      </Show>
+      <text class="rb-eg-scale" x={CURVE.w - 1} y={CURVE.top + 3} text-anchor="end">{label(top())}</text>
+      <text class="rb-eg-scale" x={CURVE.w - 1} y={zero() + 3} text-anchor="end">{props.unit === "W" ? "0 W" : `0 ${props.unit}`}</text>
+      <Show when={bottom() < 0}>
+        <text class="rb-eg-scale" x={CURVE.w - 1} y={CURVE.top + plot + 3} text-anchor="end">{label(bottom())}</text>
+      </Show>
+      <For each={[0, 6, 12, 18, 24]}>
+        {(hour) => (
+          <text class="rb-en-tick" x={CURVE.left + (hour / 24) * width} y={CURVE.h - 4} text-anchor={hour === 0 ? "start" : hour === 24 ? "end" : "middle"}>
+            {pad(hour % 24 === 0 && hour ? 24 : hour)}:00
+          </text>
+        )}
+      </For>
+    </svg>
+  );
+}
+
+const TITLES: Record<Kind, string> = {
+  overall: "Home consumption",
+  solar: "Solar production",
+  grid: "Grid",
+  battery: "Battery",
+  gas: "Gas",
+};
+
 const PER: Record<Span, string> = { day: "an hour", week: "a day", month: "a day", year: "a month" };
 
 type Bar = { up: { kind: string; value: number }[]; down: number; total: number; out: number };
 
-const GRAPH = { w: 340, h: 170, left: 4, right: 4, top: 12, foot: 18 };
+const GRAPH = { w: 340, h: 200, left: 4, right: 4, top: 54, foot: 18 };
 
 /** The bars of one span for one kind, grown in from the axis. */
 function Graph(props: { span: Span; buckets: Date[]; bars: Bar[]; unit: string; current: number; onPick: (index: number | undefined) => void; picked?: number }) {
@@ -960,12 +1147,20 @@ function Graph(props: { span: Span; buckets: Date[]; bars: Bar[]; unit: string; 
   const slot = () => (GRAPH.w - GRAPH.left - GRAPH.right) / Math.max(1, props.bars.length);
   const gap = () => Math.min(2.4, slot() * 0.22);
   const h = (value: number) => Math.max(0, value * scale());
+  /* The bar under the finger, as it moves along — a drag, not only a tap. */
+  const pickAt = (event: PointerEvent) => {
+    const box = (event.currentTarget as SVGSVGElement).getBoundingClientRect();
+    const fx = ((event.clientX - box.left) / box.width) * GRAPH.w;
+    props.onPick(Math.max(0, Math.min(props.bars.length - 1, Math.floor((fx - GRAPH.left) / slot()))));
+  };
   return (
     <svg
       class="rb-eg-svg"
       viewBox={`0 0 ${GRAPH.w} ${GRAPH.h}`}
       role="img"
       aria-label="Energy over the span"
+      onPointerDown={(event) => pickAt(event)}
+      onPointerMove={(event) => pickAt(event)}
       onPointerLeave={() => props.onPick(undefined)}
     >
       <line class="rb-en-grid-line" x1={GRAPH.left} x2={GRAPH.w - GRAPH.right} y1={GRAPH.top} y2={GRAPH.top} />
@@ -994,8 +1189,6 @@ function Graph(props: { span: Span; buckets: Date[]; bars: Bar[]; unit: string; 
               data-later={props.current >= 0 && index() > props.current}
               data-picked={index() === props.picked}
               style={{ "--i": String(index()) }}
-              onPointerEnter={() => props.onPick(index())}
-              onClick={() => props.onPick(index())}
             >
               <rect class="rb-en-bar-hit" x={GRAPH.left + index() * slot()} y={GRAPH.top} width={slot()} height={plot} />
               {/* Grown from the axis as one: up above it, out below it. */}
@@ -1031,6 +1224,7 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
   const [kind, setKind] = createSignal<Kind>("overall");
   const [picked, setPicked] = createSignal<number>();
   const data = usePeriod(() => props.plan, span, start);
+  const power = usePower(() => props.plan, span, start);
   const totals = () => data()?.totals;
   const isNow = () => Date.now() < spanStep(span(), start(), 1).getTime();
   const pick = (next: Span) => {
@@ -1150,6 +1344,53 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
     }
   };
 
+  /* A day draws its kind's power as a curve, where the recorder has it. */
+  const curve = createMemo(() => {
+    const known = power();
+    if (span() !== "day" || !known) return undefined;
+    const values = known.values[kind()];
+    return values.some((v) => v !== undefined) ? values : undefined;
+  });
+  /* Where the cursor is: the finger's place, else the latest reading or
+     the bar now. */
+  const cursor = () => {
+    const at = picked();
+    if (at !== undefined) return at;
+    const values = curve();
+    if (values) {
+      for (let i = values.length - 1; i >= 0; i--) if (values[i] !== undefined) return i;
+      return undefined;
+    }
+    const now = current();
+    return now >= 0 ? now : undefined;
+  };
+  /* The bubble over the cursor: its figure and when. */
+  const bubble = () => {
+    const at = cursor();
+    if (at === undefined) return undefined;
+    const values = curve();
+    const known = power();
+    if (values && known) {
+      const value = values[at];
+      if (value === undefined) return undefined;
+      const when = new Date(known.start + at * known.step);
+      return {
+        x: ((CURVE.left + (at / Math.max(1, values.length - 1)) * (CURVE.w - CURVE.left - CURVE.right)) / CURVE.w) * 100,
+        value: kind() === "gas" ? `${value.toFixed(2)} ${gasUnit()}/h` : powerText(value),
+        when: `${pad(when.getHours())}:${pad(when.getMinutes())}`,
+      };
+    }
+    const period = data();
+    const bar = bars()[at];
+    if (!period || !bar || !period.buckets[at]) return undefined;
+    const slot = (GRAPH.w - GRAPH.left - GRAPH.right) / Math.max(1, bars().length);
+    return {
+      x: ((GRAPH.left + (at + 0.5) * slot) / GRAPH.w) * 100,
+      value: `${energyText(bar.total, unit())}${bar.out > 0.005 ? ` · ${energyText(bar.out, unit())} ${kind() === "battery" ? "in" : "out"}` : ""}`,
+      when: bucketName(period.span, period.buckets[at]!),
+    };
+  };
+
   /* The bar picked, else the one now, said in words. */
   const current = () => {
     const known = data();
@@ -1202,8 +1443,8 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
       </Show>
 
       <section class="rb-en-section rb-en-section--graph">
-        <div class="rb-card rb-eg" data-kind={kind()}>
-          <div class="rb-eg-spans" role="tablist" aria-label="Over how long">
+        <div class="rb-eg2" data-kind={kind()} data-span={span()}>
+          <div class="rb-eg2-tabs" role="tablist" aria-label="Over how long">
             <For each={SPANS}>
               {(entry) => (
                 <button type="button" role="tab" aria-selected={span() === entry.id} data-on={span() === entry.id} onClick={() => pick(entry.id)}>
@@ -1213,91 +1454,110 @@ export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) 
             </For>
           </div>
 
-          <div class="rb-eg-kinds" role="tablist" aria-label="What">
-            <For each={kinds()}>
-              {(entry) => (
-                <button
-                  type="button"
-                  role="tab"
-                  class="rb-eg-kind"
-                  data-kind={entry.id}
-                  data-on={kind() === entry.id}
-                  aria-selected={kind() === entry.id}
-                  onClick={() => {
-                    setPicked(undefined);
-                    setKind(entry.id);
-                  }}
-                >
-                  <span class="rb-eg-kind-icon">
-                    <Icon icon={entry.icon} width="18" />
-                  </span>
-                  <span class="rb-eg-kind-name">{entry.label}</span>
-                  <b class="rb-eg-kind-figure">{figureOf(entry.id)}</b>
-                </button>
-              )}
-            </For>
-          </div>
-
-          <div class="rb-eg-nav">
-            <button type="button" class="rb-eg-step" aria-label="Before" onClick={() => step(-1)}>
-              <Icon icon="mdi:chevron-left" width="20" />
-            </button>
-            <div class="rb-eg-head">
-              <span class="rb-eg-when">{spanName(span(), start())}</span>
-              <b class="rb-eg-value">{headline().value}</b>
-              <span class="rb-eg-caption">
-                {headline().caption}
+          <div class="rb-eg2-body">
+            <header class="rb-eg2-head">
+              <div class="rb-eg2-title">
+                <span>{TITLES[kind()]}</span>
+                <b class="rb-eg-value">{headline().value}</b>
                 <Show when={headline().note}>
-                  <i>{headline().note}</i>
+                  <small>{headline().note}</small>
+                </Show>
+              </div>
+              <div class="rb-eg2-kinds" role="tablist" aria-label="What">
+                <For each={kinds()}>
+                  {(entry) => (
+                    <button
+                      type="button"
+                      role="tab"
+                      class="rb-eg2-kind"
+                      data-kind={entry.id}
+                      data-on={kind() === entry.id}
+                      aria-selected={kind() === entry.id}
+                      aria-label={entry.label}
+                      title={`${entry.label} · ${figureOf(entry.id)}`}
+                      onClick={() => {
+                        setPicked(undefined);
+                        setKind(entry.id);
+                      }}
+                    >
+                      <Icon icon={entry.icon} width="24" />
+                    </button>
+                  )}
+                </For>
+              </div>
+            </header>
+
+            <div class="rb-eg2-plot">
+              <Show when={bubble()}>
+                {(shown) => (
+                  <span class="rb-eg2-bubble" style={{ left: `${shown().x}%`, "--x": String(Math.min(100, Math.max(0, shown().x))) }}>
+                    <b>{shown().value}</b>
+                    <small>{shown().when}</small>
+                  </span>
+                )}
+              </Show>
+              <Show
+                when={curve()}
+                keyed
+                fallback={
+                  <Show when={view()} keyed fallback={<div class="rb-eg-wait" />}>
+                    {(shown) => (
+                      <Graph
+                        span={shown.known.span}
+                        buckets={shown.known.buckets}
+                        bars={shown.bars}
+                        unit={unit()}
+                        current={current()}
+                        picked={cursor()}
+                        onPick={setPicked}
+                      />
+                    )}
+                  </Show>
+                }
+              >
+                {(values) => <Curve values={values} at={cursor()} onAt={setPicked} unit={kind() === "gas" ? `${gasUnit()}/h` : "W"} />}
+              </Show>
+            </div>
+
+            <div class="rb-en-legend">
+              <Show when={!curve() && kind() === "overall"}>
+                <Show when={props.plan.solar.energy.length}>
+                  <span data-kind="solar">Solar</span>
+                </Show>
+                <Show when={props.plan.battery}>
+                  <span data-kind="battery">Battery</span>
+                </Show>
+                <span data-kind="grid">Grid</span>
+                <Show when={props.plan.grid?.exports.length}>
+                  <span data-kind="export">Fed in</span>
+                </Show>
+              </Show>
+              <Show when={kind() === "grid"}>
+                <span data-kind="grid">From the grid</span>
+                <Show when={props.plan.grid?.exports.length}>
+                  <span data-kind="export">{curve() ? "Below the line: fed in" : "Fed in"}</span>
+                </Show>
+              </Show>
+              <Show when={kind() === "battery"}>
+                <span data-kind="battery">Out of the battery</span>
+                <span data-kind="charge">{curve() ? "Below the line: charging" : "Charged"}</span>
+              </Show>
+            </div>
+
+            <nav class="rb-eg2-nav">
+              <button type="button" class="rb-eg-step" aria-label="Before" onClick={() => step(-1)}>
+                <Icon icon="mdi:chevron-left" width="20" />
+              </button>
+              <span class="rb-eg2-date">
+                <b>{spanName(span(), start())}</b>
+                <Show when={span() === "day"}>
+                  <small>{start().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</small>
                 </Show>
               </span>
-            </div>
-            <button type="button" class="rb-eg-step" aria-label="After" disabled={isNow()} onClick={() => step(1)}>
-              <Icon icon="mdi:chevron-right" width="20" />
-            </button>
-          </div>
-
-          <div class="rb-eg-read">{readout() ?? `Up to ${energyText(Math.max(0, ...bars().map((bar) => bar.total)), unit())} ${PER[span()]}`}</div>
-
-          <div class="rb-eg-plot">
-            <Show when={view()} keyed fallback={<div class="rb-eg-wait" />}>
-              {(shown) => (
-                <Graph
-                  span={shown.known.span}
-                  buckets={shown.known.buckets}
-                  bars={shown.bars}
-                  unit={unit()}
-                  current={current()}
-                  picked={picked()}
-                  onPick={setPicked}
-                />
-              )}
-            </Show>
-          </div>
-
-          <div class="rb-en-legend">
-            <Show when={kind() === "overall"}>
-              <Show when={props.plan.solar.energy.length}>
-                <span data-kind="solar">Solar</span>
-              </Show>
-              <Show when={props.plan.battery}>
-                <span data-kind="battery">Battery</span>
-              </Show>
-              <span data-kind="grid">Grid</span>
-              <Show when={props.plan.grid?.exports.length}>
-                <span data-kind="export">Fed in</span>
-              </Show>
-            </Show>
-            <Show when={kind() === "grid"}>
-              <span data-kind="grid">From the grid</span>
-              <Show when={props.plan.grid?.exports.length}>
-                <span data-kind="export">Fed in</span>
-              </Show>
-            </Show>
-            <Show when={kind() === "battery"}>
-              <span data-kind="battery">Out of the battery</span>
-              <span data-kind="charge">Charged</span>
-            </Show>
+              <button type="button" class="rb-eg-step" aria-label="After" disabled={isNow()} onClick={() => step(1)}>
+                <Icon icon="mdi:chevron-right" width="20" />
+              </button>
+            </nav>
           </div>
         </div>
       </section>

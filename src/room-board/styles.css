@@ -20094,3 +20094,140 @@
 /* On a phone the house says it all: no load written under it, only the
    line the strip keeps once the page has scrolled (its .rb-wxh-mini). */
 .rb-board[data-narrow="true"] .rb-scene[data-energy="true"] > .rb-en-wx .rb-wxh-big { display: none; }
+
+/* ---------- the energy chart, as a folder ----------
+ *
+ * The spans are the folder's tabs — the one open joins the page under it —
+ * and on the page the kind's name and its total, the kinds as marks to the
+ * right, the chart with a cursor and its bubble, and the day (or week,
+ * month, year) to step through at the foot. A day draws power as a filled
+ * line, drawn in from the left; longer spans draw bars. */
+.rb-eg2 {
+  --k: var(--rb-en-home);
+  --s: color-mix(in srgb, #fff 7%, var(--background, #0b0e1a));
+  --strip: color-mix(in srgb, #fff 3%, var(--background, #0b0e1a));
+}
+.rb-board[data-scheme="light"] .rb-eg2 {
+  --s: #fff;
+  --strip: color-mix(in srgb, #1f2433 6%, #fff);
+}
+.rb-eg2[data-kind="solar"] { --k: var(--rb-en-solar); }
+.rb-eg2[data-kind="grid"] { --k: var(--rb-en-grid); }
+.rb-eg2[data-kind="battery"] { --k: var(--rb-en-battery); }
+.rb-eg2[data-kind="gas"] { --k: var(--rb-en-gas); }
+
+.rb-eg2-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: 1.4rem 1.4rem 0 0;
+  background: var(--strip);
+}
+.rb-eg2-tabs > button {
+  padding: 0.9rem 0 0.95rem;
+  border: 0;
+  border-radius: 1.3rem 1.3rem 0 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0.5;
+  background: none;
+  transition: background 0.3s ease, opacity 0.3s ease;
+}
+.rb-eg2-tabs > button[data-on="true"] { opacity: 1; background: var(--s); }
+
+.rb-eg2-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.1rem 1rem 0.9rem;
+  border-radius: 0 0 1.4rem 1.4rem;
+  background: var(--s);
+}
+.rb-eg2[data-span="day"] .rb-eg2-body { border-top-left-radius: 0; }
+.rb-eg2:not([data-span="day"]) .rb-eg2-body { border-top-left-radius: 1.4rem; }
+.rb-eg2:not([data-span="year"]) .rb-eg2-body { border-top-right-radius: 1.4rem; }
+.rb-eg2[data-span="year"] .rb-eg2-body { border-top-right-radius: 0; }
+.rb-board:not([data-scheme="light"]) .rb-eg2-body { box-shadow: none; }
+.rb-board[data-scheme="light"] .rb-eg2-body { box-shadow: 0 14px 30px -22px rgb(20 28 44 / 0.35); }
+
+.rb-eg2-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.6rem 1rem; }
+.rb-eg2-title { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.rb-eg2-title > span { font-size: 0.92rem; color: var(--rb-dim); }
+.rb-eg2-title > .rb-eg-value { margin: 0; font-size: 2.1rem; font-weight: 650; letter-spacing: -0.02em; }
+.rb-eg2-title > small { font-size: 0.8rem; font-weight: 600; color: var(--k); }
+.rb-eg2[data-kind="overall"] .rb-eg2-title > small { color: #10b981; }
+
+.rb-eg2-kinds { display: flex; gap: 0.15rem; margin-left: auto; }
+.rb-eg2-kind {
+  --c: var(--rb-en-home);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 0.95rem;
+  color: var(--rb-dim);
+  cursor: pointer;
+  background: none;
+  opacity: 0.75;
+  transition: color 0.25s ease, background 0.25s ease, opacity 0.25s ease, transform 0.15s ease;
+}
+.rb-eg2-kind:active { transform: scale(0.92); }
+.rb-eg2-kind[data-kind="solar"] { --c: var(--rb-en-solar); }
+.rb-eg2-kind[data-kind="grid"] { --c: var(--rb-en-grid); }
+.rb-eg2-kind[data-kind="battery"] { --c: var(--rb-en-battery); }
+.rb-eg2-kind[data-kind="gas"] { --c: var(--rb-en-gas); }
+.rb-eg2-kind[data-on="true"] { opacity: 1; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+
+.rb-eg2-plot { position: relative; touch-action: pan-y; }
+.rb-eg2-caption { position: absolute; top: 0.2rem; right: 0; font-size: 0.74rem; color: var(--rb-dim); pointer-events: none; }
+.rb-eg2-bubble {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0.75rem 0.32rem;
+  border-radius: 0.65rem;
+  color: #fff;
+  background: var(--k);
+  box-shadow: 0 8px 18px -10px var(--k);
+  /* Centred over the cursor in the middle, leaning in at the ends so it
+     never runs off the card. */
+  transform: translateX(calc(var(--x, 50) * -1%));
+  pointer-events: none;
+  line-height: 1.15;
+  white-space: nowrap;
+  transition: left 0.06s linear;
+}
+.rb-eg2[data-kind="solar"] .rb-eg2-bubble { color: #3b2a00; }
+.rb-eg2-bubble > b { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rb-eg2-bubble > small { font-size: 0.72rem; font-weight: 600; opacity: 0.85; font-variant-numeric: tabular-nums; }
+
+.rb-eg-line { fill: none; stroke: var(--k); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.rb-eg-fill-top { stop-color: var(--k); stop-opacity: 0.4; }
+.rb-eg-fill-foot { stop-color: var(--k); stop-opacity: 0.03; }
+.rb-eg-cursor { stroke: var(--k); stroke-width: 1.4; stroke-dasharray: 2 3; }
+.rb-eg-dot { fill: var(--k); stroke: var(--s); stroke-width: 2; }
+.rb-eg-reveal {
+  transform-box: fill-box;
+  transform-origin: 0 0;
+  animation: rb-eg-reveal 1.1s cubic-bezier(0.3, 0.8, 0.25, 1) both;
+}
+@keyframes rb-eg-reveal { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .rb-eg-reveal { animation: none; } }
+
+.rb-eg2-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed color-mix(in srgb, var(--rb-ink) 14%, transparent);
+}
+.rb-eg2-date { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.rb-eg2-date > b { font-size: 0.95rem; font-weight: 650; }
+.rb-eg2-date > small { font-size: 0.75rem; color: var(--rb-dim); }
