@@ -19453,7 +19453,7 @@
 @keyframes rb-en-run { to { stroke-dashoffset: -16.2; } }
 
 /* The readings, white over the sky, each with its dotted line. */
-.rb-en-reading { filter: drop-shadow(0 1px 3px rgb(20 28 44 / 0.35)); }
+.rb-en-reading { filter: drop-shadow(0 1px 2px rgb(20 28 44 / 0.45)) drop-shadow(0 0 8px rgb(20 28 44 / 0.25)); }
 .rb-en-leader { fill: none; stroke: rgb(255 255 255 / 0.85); stroke-width: 1.2; stroke-dasharray: 2 3.5; }
 .rb-en-leader-dot { fill: #fff; }
 .rb-en-reading-name { fill: var(--rb-en-text); font-size: 15px; font-weight: 500; letter-spacing: 0.01em; }
@@ -19461,16 +19461,180 @@
 .rb-en-pill > rect { fill: rgb(30 36 48 / 0.55); }
 .rb-en-pill > text { fill: #fff; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
 
-/* On a wide screen the picture and today side by side, the devices under. */
+/* On a wide screen the picture across the top, the day and its charts
+   side by side under it, the devices at the foot. */
 .rb-board[data-narrow="false"] .rb-energy {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(16rem, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: start;
-  gap: 1rem 1.25rem;
+  gap: 1.1rem 1.5rem;
 }
-.rb-board[data-narrow="false"] .rb-en-section:last-child:not(:nth-child(2)) { grid-column: 1 / -1; }
-.rb-board[data-narrow="false"] .rb-en-house { max-height: 60vh; }
+.rb-board[data-narrow="false"] .rb-en-scene,
+.rb-board[data-narrow="false"] .rb-en-section--devices { grid-column: 1 / -1; }
+.rb-board[data-narrow="false"] .rb-en-house { max-height: 54vh; }
 .rb-board[data-narrow="false"] .rb-en-devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 0.4rem; }
+
+/* The picture from edge to edge at the top of the sheet, the sheet's own
+   header lying over its sky until it has scrolled away. */
+.rb-sheet[data-panel="energy"] > .rb-sheet-head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  color: #fff;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.25);
+  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+.rb-sheet[data-panel="energy"] .rb-sheet-back {
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.4);
+  background: rgb(255 255 255 / 0.14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.rb-sheet[data-panel="energy"][data-en-past="true"] > .rb-sheet-head {
+  color: var(--rb-ink);
+  text-shadow: none;
+  background: var(--rb-popover, var(--rb-card, #14161c));
+  box-shadow: 0 1px 0 var(--rb-edge);
+}
+.rb-board[data-scheme="light"] .rb-sheet[data-panel="energy"][data-en-past="true"] > .rb-sheet-head { background: #fff; }
+.rb-sheet[data-panel="energy"][data-en-past="true"] .rb-sheet-back {
+  color: inherit;
+  border-color: color-mix(in srgb, var(--rb-ink) 14%, transparent);
+  background: transparent;
+}
+.rb-sheet[data-panel="energy"] > .rb-sheet-body { padding-top: 0; }
+.rb-sheet[data-panel="energy"] .rb-en-scene {
+  margin: 0 -1rem;
+  padding-top: 3.4rem;
+  border-radius: 0 0 var(--rb-radius) var(--rb-radius);
+}
+
+/* The day: back, its name over a calendar, forward. */
+.rb-en-day { display: flex; align-items: center; gap: 0.4rem; }
+.rb-en-day-step, .rb-en-day-today {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  height: 2.3rem;
+  min-width: 2.3rem;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  color: var(--rb-ink);
+  cursor: pointer;
+  background: var(--rb-surface);
+  box-shadow: inset 0 0 0 1px var(--rb-edge);
+}
+.rb-en-day-step:disabled { opacity: 0.35; cursor: default; }
+.rb-en-day-today { padding: 0 0.9rem; font-size: 0.8rem; font-weight: 650; color: var(--rb-primary, #3b82f6); }
+.rb-en-day-name {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex: 1;
+  height: 2.3rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+  background: var(--rb-surface);
+  box-shadow: inset 0 0 0 1px var(--rb-edge);
+}
+.rb-en-day-name > svg { color: var(--rb-dim); }
+/* The calendar itself: the browser's own, over the whole name. */
+.rb-en-day-name > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.rb-en-day-name > input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+
+/* The hour by hour chart. */
+.rb-en-chart {
+  --rb-en-solar: #f5b301;
+  --rb-en-grid: #4f9dff;
+  --rb-en-export: #a3e635;
+  --rb-en-battery: #10b981;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.8rem 0.65rem;
+  border-radius: 1rem;
+  background: var(--rb-surface);
+  box-shadow: inset 0 0 0 1px var(--rb-edge);
+}
+.rb-en-chart--wait { min-height: 12.5rem; }
+.rb-en-chart-read { min-height: 1.1rem; font-size: 0.78rem; color: var(--rb-dim); font-variant-numeric: tabular-nums; }
+.rb-en-chart-read b { color: var(--rb-ink); font-weight: 650; }
+.rb-en-chart-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.rb-en-grid-line { stroke: color-mix(in srgb, var(--rb-ink) 8%, transparent); stroke-width: 1; stroke-dasharray: 2 3; }
+.rb-en-axis { stroke: color-mix(in srgb, var(--rb-ink) 22%, transparent); stroke-width: 1; }
+.rb-en-tick { fill: var(--rb-dim); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.rb-en-bar-hit { fill: transparent; }
+.rb-en-bar-solar { fill: var(--rb-en-solar); }
+.rb-en-bar-battery { fill: var(--rb-en-battery); }
+.rb-en-bar-grid { fill: var(--rb-en-grid); }
+.rb-en-bar-out { fill: var(--rb-en-export); opacity: 0.85; }
+.rb-en-bar > rect:not(.rb-en-bar-hit) { transition: opacity 0.15s ease, y 0.4s ease, height 0.4s ease; }
+.rb-en-chart-svg:has(.rb-en-bar[data-picked="true"]) .rb-en-bar:not([data-picked="true"]) > rect:not(.rb-en-bar-hit) { opacity: 0.4; }
+.rb-en-bar[data-now="true"] > rect:not(.rb-en-bar-hit) { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rb-en-solar) 50%, transparent)); }
+.rb-en-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; font-size: 0.72rem; color: var(--rb-dim); }
+.rb-en-legend > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.rb-en-legend > span::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 0.2rem; background: var(--rb-en-c); }
+.rb-en-legend > [data-kind="solar"] { --rb-en-c: var(--rb-en-solar); }
+.rb-en-legend > [data-kind="battery"] { --rb-en-c: var(--rb-en-battery); }
+.rb-en-legend > [data-kind="grid"] { --rb-en-c: var(--rb-en-grid); }
+.rb-en-legend > [data-kind="export"] { --rb-en-c: var(--rb-en-export); }
+
+/* The week: a bar a day, the chosen one lit; a tap picks it. */
+.rb-en-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0.7rem 0.6rem 0.55rem;
+  border-radius: 1rem;
+  background: var(--rb-surface);
+  box-shadow: inset 0 0 0 1px var(--rb-edge);
+}
+.rb-en-week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0 0.2rem;
+  border: 0;
+  border-radius: 0.7rem;
+  font: inherit;
+  color: var(--rb-dim);
+  cursor: pointer;
+  background: transparent;
+}
+.rb-en-week-day[data-on="true"] { color: var(--rb-ink); background: color-mix(in srgb, var(--rb-ink) 7%, transparent); }
+.rb-en-week-value { font-size: 0.7rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rb-en-week-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  width: min(1.3rem, 70%);
+  border-radius: 0.45rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--rb-ink) 5%, transparent);
+}
+.rb-en-week-bar > i { display: block; width: 100%; transition: height 0.4s ease; }
+.rb-en-week-grid { background: #4f9dff; }
+.rb-en-week-own { background: linear-gradient(180deg, #f5b301, #10b981); }
+.rb-en-week-day:not([data-on="true"]) .rb-en-week-bar > i { opacity: 0.55; }
+.rb-en-week-name { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; }
 
 /* Today and the devices under the picture. */
 .rb-en-section { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
