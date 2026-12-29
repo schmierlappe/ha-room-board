@@ -19474,41 +19474,65 @@
 .rb-board[data-narrow="false"] .rb-en-house { max-height: 54vh; }
 .rb-board[data-narrow="false"] .rb-en-devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 0.4rem; }
 
-/* The picture from edge to edge at the top of the sheet, the sheet's own
-   header lying over its sky until it has scrolled away. */
-.rb-sheet[data-panel="energy"] > .rb-sheet-head {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 3;
-  color: #fff;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.25);
-  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+/* The energy page in a room's place: the house in the picture's place,
+   the page in the tiles' as one flowing column, not a grid of tiles. */
+.rb-grid[data-energy="true"] { display: block; }
+.rb-grid[data-energy="true"] > :not(.rb-en-page) { display: none !important; }
+.rb-en-page { min-width: 0; padding-bottom: 1rem; }
+.rb-en-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  border-radius: inherit;
+  box-shadow: none;
 }
-.rb-sheet[data-panel="energy"] .rb-sheet-back {
-  color: #fff;
-  border-color: rgb(255 255 255 / 0.4);
-  background: rgb(255 255 255 / 0.14);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+.rb-en-hero > .rb-en-house {
+  width: 100%;
+  height: 100%;
+  max-height: none;
 }
-.rb-sheet[data-panel="energy"][data-en-past="true"] > .rb-sheet-head {
-  color: var(--rb-ink);
-  text-shadow: none;
+.rb-scene[data-energy="true"] > .rb-scene-veil { opacity: 0.35; }
+/* On a phone the house is the header: taller than a room's picture, so it
+   is drawn at the phone's full width, with no title over it (the strip it
+   folds to keeps the solar and the home's readings in view). */
+.rb-board[data-narrow="true"]:has(> .rb-scene[data-energy="true"]) {
+  --rb-head-e: calc(min(108vw, 64svh) + var(--rb-float) - var(--rb-overlap) + var(--rb-bleed-top, 0px));
+}
+.rb-board[data-narrow="true"] .rb-scene[data-energy="true"] > .rb-scene-head { display: none; }
+.rb-board[data-narrow="true"] .rb-scene[data-energy="true"] > .rb-scene-veil { display: none; }
+.rb-board[data-narrow="true"] .rb-scene > .rb-en-hero {
+  padding: var(--rb-bleed-top, 0px) 0 calc(var(--rb-float) - var(--rb-overlap) + 0.4rem);
+  border-radius: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+  transform: none;
+}
+.rb-board[data-narrow="true"] .rb-panel:has(.rb-grid[data-energy="true"]) > .rb-panel-head { display: none; }
+/* The page a sheet over the house's foot, solid, so the house stays behind
+   it as it scrolls up (its tiles are see-through, a room's cards are not). */
+.rb-board[data-narrow="true"] .rb-grid[data-energy="true"] > .rb-en-page {
+  min-height: 100%;
+  margin: 0 calc(var(--rb-pad) * -1);
+  padding: 1rem var(--rb-pad) calc(1rem + var(--rb-safe-foot, 0px));
+  border-radius: 1.5rem 1.5rem 0 0;
   background: var(--rb-popover, var(--rb-card, #14161c));
-  box-shadow: 0 1px 0 var(--rb-edge);
+  box-shadow: 0 -12px 28px -18px rgb(0 0 0 / 0.6);
 }
-.rb-board[data-scheme="light"] .rb-sheet[data-panel="energy"][data-en-past="true"] > .rb-sheet-head { background: #fff; }
-.rb-sheet[data-panel="energy"][data-en-past="true"] .rb-sheet-back {
-  color: inherit;
-  border-color: color-mix(in srgb, var(--rb-ink) 14%, transparent);
-  background: transparent;
+.rb-board[data-narrow="true"][data-scheme="light"] .rb-grid[data-energy="true"] > .rb-en-page { background: #fff; }
+.rb-board[data-narrow="true"] .rb-grid[data-energy="true"] { -webkit-mask-image: none; mask-image: none; }
+/* On a wide screen the house in the middle of its column, and the page
+   across the whole panel, the feed's column standing down. */
+.rb-board[data-narrow="false"] .rb-scene > .rb-en-hero { align-items: center; }
+.rb-board[data-narrow="false"] .rb-panel-body:has(> .rb-grid[data-energy="true"]) { grid-template-columns: minmax(0, 1fr); }
+.rb-board[data-narrow="false"] .rb-panel-body:has(> .rb-grid[data-energy="true"]) > :not(.rb-grid) { display: none; }
+.rb-top-round.rb-top-energy[data-on="true"] {
+  color: var(--rb-primary-foreground, #fff);
+  background: var(--rb-primary, #3b82f6);
 }
-.rb-sheet[data-panel="energy"] > .rb-sheet-body { padding-top: 0; }
-.rb-sheet[data-panel="energy"] .rb-en-scene {
-  margin: 0 -1rem;
-  padding-top: 3.4rem;
-  border-radius: 0 0 var(--rb-radius) var(--rb-radius);
-}
+/* Without the house the day and its charts side by side on a wide page. */
+.rb-board[data-narrow="false"] .rb-energy[data-house="false"] .rb-en-section--devices { grid-column: 1 / -1; }
 
 /* The day: back, its name over a calendar, forward. */
 .rb-en-day { display: flex; align-items: center; gap: 0.4rem; }

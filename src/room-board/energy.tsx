@@ -1012,7 +1012,9 @@ function WeekChart(props: { plan: Plan; week: WeekData; day: Date; onPick: (day:
   );
 }
 
-export function EnergyPanel(props: { plan: Plan; live: Live }) {
+/** The energy page: the house (unless the board draws it in its own
+    picture), the day picked with its charts, and the devices. */
+export function EnergyPanel(props: { plan: Plan; live: Live; house?: boolean }) {
   const [day, setDay] = createSignal(dayOf(Date.now()));
   const isToday = () => sameDay(day(), dayOf(Date.now()));
   const data = useDay(() => props.plan, day);
@@ -1048,29 +1050,13 @@ export function EnergyPanel(props: { plan: Plan; live: Live }) {
   });
   const most = () => Math.max(isToday() ? 1 : 0.01, ...devices().map((device) => (isToday() ? (device.power ?? 0) : (device.energy ?? 0))));
 
-  /* The header lies over the picture until the picture has scrolled away. */
-  let root: HTMLDivElement | undefined;
-  onMount(() => {
-    const body = root?.closest<HTMLElement>(".rb-sheet-body");
-    const sheet = root?.closest<HTMLElement>(".rb-sheet");
-    if (!body || !sheet) return;
-    const scene = root!.querySelector<HTMLElement>(".rb-en-scene");
-    const onScroll = () => {
-      sheet.dataset.enPast = String(body.scrollTop > (scene?.offsetHeight ?? 300) - 70);
-    };
-    body.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    onCleanup(() => {
-      body.removeEventListener("scroll", onScroll);
-      delete sheet.dataset.enPast;
-    });
-  });
-
   return (
-    <div class="rb-energy" ref={root}>
-      <div class="rb-en-scene">
-        <EnergyHouse plan={props.plan} live={props.live} />
-      </div>
+    <div class="rb-energy" data-house={props.house !== false}>
+      <Show when={props.house !== false}>
+        <div class="rb-en-scene">
+          <EnergyHouse plan={props.plan} live={props.live} />
+        </div>
+      </Show>
 
       <section class="rb-en-section rb-en-section--day">
         <DayPicker day={day()} onPick={setDay} />

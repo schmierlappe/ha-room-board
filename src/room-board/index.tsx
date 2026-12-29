@@ -89,7 +89,7 @@ import { useCluster } from "../proxmox/model";
 import { useNetwork, usePings } from "../unifi/model";
 import { groupMonitors, isMonitor, tagGroups, useMonitors } from "../uptime/model";
 import { VacuumCard, VacuumPanel } from "./vacuum";
-import { EnergyBar, EnergyPanel, createEnergy, powerText } from "./energy";
+import { EnergyBar, EnergyHouse, EnergyPanel, createEnergy, powerText } from "./energy";
 import { HeroMetric, Metric } from "./metrics";
 import {
   applyLayout,
@@ -1142,9 +1142,11 @@ function RoomBoard(props: { config: Config }) {
     | "basketball"
     | "tennis"
     | "updates"
-    | "energy"
     | "setup";
   const [panel, setPanel] = createSignal<Panel | undefined>();
+  /* The house's energy as a page of the board, in a room's place: the house
+     in the picture's place, the day and the devices in the tiles'. */
+  const [energyOn, setEnergyOn] = createSignal(false);
 
 
   const PANEL_TITLES: Record<Panel, string> = {
@@ -1173,7 +1175,6 @@ function RoomBoard(props: { config: Config }) {
     basketball: "Basketball",
     tennis: "Tennis",
     updates: "Updates",
-    energy: "Energy",
     setup: "Shown in this room",
   };
 
@@ -1418,7 +1419,7 @@ function RoomBoard(props: { config: Config }) {
       : shownMetrics().slice(from, from + Math.max(1, props.config.maxCards ?? 5));
   };
 
-  const name = () => current()?.label || area()?.name || props.config.title || "Room";
+  const name = () => (energyOn() ? "Energy" : current()?.label || area()?.name || props.config.title || "Room");
   /* The room's own photo from the settings, else the picture Home Assistant
      keeps for the area (Settings → Areas → the area → its picture). */
   const photo = () => imageUrl(current()?.image) ?? imageUrl(fullSize(area()?.picture));
@@ -1436,7 +1437,12 @@ function RoomBoard(props: { config: Config }) {
   /** To another room: the picker closed first, the room a frame later (see the menu). */
   const goToRoom = (position: number) => {
     setRoomsOpen(false);
-    if (position === index()) return;
+    const wasEnergy = energyOn();
+    setEnergyOn(false);
+    if (position === index()) {
+      if (wasEnergy) gridEl()?.scrollTo({ top: 0 });
+      return;
+    }
     if (panel()) closePanel();
     requestAnimationFrame(() => setTimeout(() => setIndex(position), 0));
   };
@@ -1899,6 +1905,13 @@ function RoomBoard(props: { config: Config }) {
 
   /* The house's energy, from Home Assistant's energy setup. */
   const energy = createEnergy();
+  /* Into the energy page, or back to the room from it, from the top. */
+  const toggleEnergy = () => {
+    if (panel()) closePanel();
+    setRoomsOpen(false);
+    setEnergyOn(!energyOn());
+    gridEl()?.scrollTo({ top: 0 });
+  };
 
   type NowPage = "match" | "player" | "energy";
   /* A match being played first, then the player, then a match before or
@@ -1912,7 +1925,7 @@ function RoomBoard(props: { config: Config }) {
       if (playerUp()) pages.push("player");
       if (team && !live) pages.push("match");
       /* The house's power, always there to swipe to when there is any. */
-      if (energy.plan()) pages.push("energy");
+      if (energy.plan() && !energyOn()) pages.push("energy");
       return pages;
     },
     [],
@@ -2071,7 +2084,7 @@ function RoomBoard(props: { config: Config }) {
             {(plan) => (
               <div class="rb-navnow-page">
                 <Guard name="Energy">
-                  <EnergyBar plan={plan()} live={energy.live() ?? {}} onOpen={() => openPanel("energy")} />
+                  <EnergyBar plan={plan()} live={energy.live() ?? {}} onOpen={toggleEnergy} />
                 </Guard>
               </div>
             )}
@@ -2167,8 +2180,8 @@ function RoomBoard(props: { config: Config }) {
           <NavItem
             icon="mdi:lightning-bolt"
             label="Energy"
-            active={panel() === "energy"}
-            onClick={() => openPanel("energy")}
+            active={energyOn()}
+            onClick={toggleEnergy}
           />
         </Show>
         <NavItem
@@ -2268,21 +2281,34 @@ function RoomBoard(props: { config: Config }) {
             </Show>
 
             {/* Left: the room itself. */}
-            <aside ref={sceneEl} class="rb-scene" data-weather={!!weathers().length}>
+            <aside ref={sceneEl} class="rb-scene" data-weather={!!weathers().length && !energyOn()} data-energy={energyOn()}>
               {/* How short the header gets as the tiles scroll (above). */}
               <i class="rb-head-probe" aria-hidden="true" />
               {/* The area with the weather (Home) has its sky in the header
                   instead of a photo: the hour and the condition, with what is
                   happening moving in it, and the figures over it (below). */}
               <Show
-                when={weathers().length}
+                when={energyOn() && energy.plan()}
                 fallback={
-                  <Show when={photo()}>
-                    <div class="rb-scene-photo" style={{ "background-image": `url("${photo()}")` }} />
+                  <Show
+                    when={weathers().length}
+                    fallback={
+                      <Show when={photo()}>
+                        <div class="rb-scene-photo" style={{ "background-image": `url("${photo()}")` }} />
+                      </Show>
+                    }
+                  >
+                    <WeatherSky entityId={weathers()[0]!.id} fill />
                   </Show>
                 }
               >
-                <WeatherSky entityId={weathers()[0]!.id} fill />
+                {(plan) => (
+                  <div class="rb-scene-photo rb-en-scene rb-en-hero">
+                    <Guard name="Energy">
+                      <EnergyHouse plan={plan()} live={energy.live() ?? {}} />
+                    </Guard>
+                  </div>
+                )}
               </Show>
               <div class="rb-scene-veil" />
 
@@ -2363,7 +2389,7 @@ function RoomBoard(props: { config: Config }) {
                   button says where you are; the list says where else. */}
               {/* The guest Wi-Fi, on a tablet: over the floor of the photo,
                   above the room picker. */}
-              <Show when={weathers().length}>
+              <Show when={weathers().length && !energyOn()}>
                 <Guard name="Weather">
                   {/* The centred reading on a phone and a tablet alike; the
                       tablet's has the figures under it. */}
@@ -2372,13 +2398,13 @@ function RoomBoard(props: { config: Config }) {
               </Show>
 
               {/* A tablet's and a desktop's figures, at the foot of the sky. */}
-              <Show when={!narrow() && weathers().length}>
+              <Show when={!narrow() && weathers().length && !energyOn()}>
                 <Guard name="Weather figures">
                   <SceneWeather forecast={forecast} part="figures" onOpen={() => openPanel("weather")} />
                 </Guard>
               </Show>
 
-              <Show when={wifiQrId()}>
+              <Show when={wifiQrId() && !energyOn()}>
                 <div class="rb-scene-wifi">
                   <WifiQr entityId={wifiQrId()} />
                 </div>
@@ -2398,7 +2424,7 @@ function RoomBoard(props: { config: Config }) {
                 when={!narrow()}
                 fallback={
                   <header class="rb-panel-head">
-                  <h2 class="rb-panel-title">Overview</h2>
+                  <h2 class="rb-panel-title">{energyOn() ? "Energy" : "Overview"}</h2>
                   <span class="rb-panel-meta">
                     {entities().length} {entities().length === 1 ? "entity" : "entities"}
                   </span>
@@ -2447,7 +2473,7 @@ function RoomBoard(props: { config: Config }) {
                     </nav>
                   </Show>
                   <div class="rb-top-row">
-                    <h2 class="rb-panel-title">Overview</h2>
+                    <h2 class="rb-panel-title">{energyOn() ? "Energy" : "Overview"}</h2>
                     <div class="rb-top-side">
                       <span class="rb-top-when">{topWhen()}</span>
                       <Show when={laundryPill()}>
@@ -2457,10 +2483,12 @@ function RoomBoard(props: { config: Config }) {
                         <button
                           type="button"
                           class="rb-top-round rb-top-energy"
+                          data-on={energyOn()}
+                          aria-pressed={energyOn()}
                           aria-label="Energy"
                           title={`Energy · home ${powerText(energy.live()?.home)}`}
                           onPointerDown={swallow}
-                          onClick={() => openPanel("energy")}
+                          onClick={toggleEnergy}
                         >
                           <Icon icon="mdi:lightning-bolt" width="19" />
                         </button>
@@ -2501,6 +2529,7 @@ function RoomBoard(props: { config: Config }) {
 
               <Show
                 when={
+                  (energyOn() && !!energy.plan()) ||
                   metrics().length ||
                   calendarIds().length ||
                   players().length ||
@@ -2573,6 +2602,7 @@ function RoomBoard(props: { config: Config }) {
                   class="rb-grid"
                   ref={setGridEl}
                   data-arranging={arranging()}
+                  data-energy={energyOn()}
                   onClick={(event) => {
                     /* A tap on the tiles' empty top, over the picture: handed
                        on to the button under it there (styles.css). */
@@ -2584,6 +2614,15 @@ function RoomBoard(props: { config: Config }) {
                     under?.closest<HTMLElement>("button, a, [role='button']")?.click();
                   }}
                 >
+                  <Show when={energyOn() && energy.plan()}>
+                    {(plan) => (
+                      <div class="rb-en-page">
+                        <Guard name="Energy">
+                          <EnergyPanel plan={plan()} live={energy.live() ?? {}} house={false} />
+                        </Guard>
+                      </div>
+                    )}
+                  </Show>
                   <Show when={calendarIds().length}>
                     <Guard name="Agenda"><CalendarCard
                       ids={calendarIds()}
@@ -2965,10 +3004,6 @@ function RoomBoard(props: { config: Config }) {
 
                       <Show when={panel() === "updates"}>
                         <UpdatesPanel updates={updates()} restart={props.config.updates === false ? [] : restartFor()} />
-                      </Show>
-
-                      <Show when={panel() === "energy" && energy.plan()}>
-                        {(plan) => <EnergyPanel plan={plan()} live={energy.live() ?? {}} />}
                       </Show>
 
                       <Show when={panel() === "activity"}>
