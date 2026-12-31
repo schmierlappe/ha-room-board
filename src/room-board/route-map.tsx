@@ -22,11 +22,20 @@ const project = (lat: number, lon: number, zoom: number) => {
   };
 };
 
+/** A stretch of the road traffic is slowing, as [lon, lat] pairs. */
+export type Slow = { points: [number, number][]; level: "slow" | "jam" };
+/** Something on the way: a speed camera (with its limit) or a report. */
+export type Spot = { lat: number; lon: number; kind: "fixed" | "redlight" | "mobile" | "report"; limit?: number; label?: string };
+
 export function RouteMap(props: {
   from: Place;
   to: Place;
   /** The road as [lon, lat] pairs, when known. */
   line?: [number, number][];
+  /** Who drew the road, for the credit line. */
+  lineBy?: string;
+  slow?: Slow[];
+  spots?: Spot[];
 }) {
   let box: HTMLDivElement | undefined;
   const [size, setSize] = createSignal({ w: 640, h: 260 });
@@ -75,8 +84,12 @@ export function RouteMap(props: {
         tiles.push({ key: `${zoom}/${tx}/${ty}`, x: tx * TILE - left, y: ty * TILE - top, z: zoom, tx: wrapped, ty });
       }
     }
-    const path = points.map(([lon, lat]) => at(lat, lon)).map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-    return { tiles, path, start: at(props.from.lat, props.from.lon), end: at(props.to.lat, props.to.lon) };
+    const draw = (line: [number, number][]) =>
+      line.map(([lon, lat]) => at(lat, lon)).map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const path = draw(points);
+    const slow = (props.slow ?? []).filter((s) => s.points.length > 1).map((s) => ({ d: draw(s.points), level: s.level }));
+    const spots = (props.spots ?? []).map((spot) => ({ ...spot, ...at(spot.lat, spot.lon) })).filter((p) => p.x >= -8 && p.y >= -8 && p.x <= w + 8 && p.y <= h + 8);
+    return { tiles, path, slow, spots, start: at(props.from.lat, props.from.lon), end: at(props.to.lat, props.to.lon) };
   });
 
   return (
@@ -92,7 +105,21 @@ export function RouteMap(props: {
       <svg class="rb-trip-svg" width={size().w} height={size().h} aria-hidden="true">
         <path d={view().path} class="rb-trip-road-casing" />
         <path d={view().path} class="rb-trip-road" data-dashed={!props.line?.length} />
+        <For each={view().slow}>{(s) => <path d={s.d} class="rb-trip-road-slow" data-level={s.level} />}</For>
       </svg>
+      {/* What is on the way: a speed camera as its sign, a report as a mark. */}
+      <For each={view().spots}>
+        {(spot) => (
+          <span class="rb-trip-spot" data-kind={spot.kind} title={spot.label} style={{ left: `${spot.x}px`, top: `${spot.y}px` }}>
+            <Show
+              when={spot.kind !== "report" && spot.limit}
+              fallback={<Icon icon={spot.kind === "redlight" ? "mdi:traffic-light" : spot.kind === "report" ? "mdi:alert" : "mdi:cctv"} width="12" />}
+            >
+              {spot.limit}
+            </Show>
+          </span>
+        )}
+      </For>
       <span class="rb-trip-pin rb-trip-pin--from" style={{ left: `${view().start.x}px`, top: `${view().start.y}px` }}>
         <i />
         <small>{props.from.label}</small>
@@ -104,7 +131,7 @@ export function RouteMap(props: {
       <Show when={!props.line?.length}>
         <span class="rb-trip-map-note">As the crow flies</span>
       </Show>
-      <span class="rb-trip-credit">{TILE_CREDIT}{props.line?.length ? " · Route © OSRM" : ""}</span>
+      <span class="rb-trip-credit">{TILE_CREDIT}{props.line?.length ? ` · Route © ${props.lineBy ?? "OSRM"}` : ""}</span>
     </div>
   );
 }

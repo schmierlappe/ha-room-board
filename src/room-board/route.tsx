@@ -1,7 +1,7 @@
-import { For, Show, createEffect, createMemo, createSignal, mapArray, on, onCleanup, onMount, type Accessor } from "solid-js";
-import { RouteMap, roadBetween, type Place } from "./route-map";
-import { Icon, getEntityView, useEntity, type EntityView } from "@glasshome/widget-sdk";
-import { state as haStore } from "../ha/store";
+import { For, Show, createEffect, createMemo, createResource, createSignal, mapArray, on, onCleanup, onMount, type Accessor } from "solid-js";
+import { RouteMap, roadBetween, type Place, type Slow, type Spot } from "./route-map";
+import { Icon, getEntityView, useEntities, useEntity, type EntityView } from "@glasshome/widget-sdk";
+import { hass, state as haStore } from "../ha/store";
 import { Spark } from "./spark";
 import { openable, sinceLabel } from "./util";
 
@@ -28,6 +28,8 @@ export type Route = {
   /** The way home from wherever one is: a Waze or Google travel time whose
       start follows a person, shown only while away. */
   here?: boolean;
+  /** The TomTom config entry, for the road it runs along (tomtom/route). */
+  entry?: string;
 };
 
 const ROLE: [keyof Route, RegExp][] = [
@@ -78,7 +80,13 @@ function routesWhere(wantArea: (area: string | null | undefined) => boolean): Ro
     if (!wantArea(device.area_id)) continue;
     const raw = (device.name_by_user || device.name || "Route").trim();
     const back = /\s*[-–]\s*return$/i.test(raw);
-    wanted.set(device.id, { key: device.id, name: raw.replace(/\s*[-–]\s*return$/i, ""), back, all: [] });
+    wanted.set(device.id, {
+      key: device.id,
+      name: raw.replace(/\s*[-–]\s*return$/i, ""),
+      back,
+      all: [],
+      entry: device.primary_config_entry ?? device.config_entries?.[0] ?? undefined,
+    });
   }
   if (!wanted.size) return [];
   for (const [id, entry] of Object.entries(haStore.entityRegistry)) {
@@ -647,14 +655,83 @@ export function RouteDetail(props: {
   );
 }
 
+/* What tomtom/route answers: the line the route runs along and, for a
+   live route, the stretches traffic is slowing (lat, lon pairs). */
+type TomTomRoute = {
+  points?: [number, number][] | null;
+  start?: { latitude?: number; longitude?: number; label?: string };
+  destination?: { latitude?: number; longitude?: number; label?: string };
+  live?: { sections?: { points?: [number, number][]; magnitude?: number | null; delay?: number | null }[] };
+};
+
+const CAMERA = /camera/i;
+
 function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[]; roads?: boolean }) {
   const r = useRoute(() => props.route);
+  /* TomTom's own road for the route, asked again when it recomputes. */
+  const [tomtom] = createResource(
+    () => (!props.route.here && props.route.entry ? { entry: props.route.entry, at: r().changed ?? r().updated } : false),
+    async ({ entry }) => {
+      try {
+        return await hass().connection.sendMessagePromise<TomTomRoute>({ type: "tomtom/route", config_entry_id: entry });
+      } catch {
+        return undefined;
+      }
+    },
+  );
+  const ttLine = () => {
+    const points = tomtom.latest?.points;
+    return points?.length ? points.map(([lat, lon]) => [lon, lat] as [number, number]) : undefined;
+  };
+  const slow = (): Slow[] =>
+    (tomtom.latest?.live?.sections ?? [])
+      .filter((s) => (s.points?.length ?? 0) > 1)
+      .map((s) => ({
+        points: s.points!.map(([lat, lon]) => [lon, lat] as [number, number]),
+        level: (s.magnitude ?? 0) >= 3 || (s.delay ?? 0) >= 300 ? "jam" : "slow",
+      }));
+  /* The speed cameras and reports TomTom found on the way: its geo
+     locations on the route's own device, nearest first. */
+  const found = useEntities(() => props.route.all.filter((id) => id.startsWith("geo_location.")));
+  const along = createMemo(() =>
+    found()
+      .map((e) => {
+        const a = e.attributes ?? {};
+        const type = String(a["type"] ?? "");
+        return {
+          id: e.id,
+          lat: Number(a["latitude"]),
+          lon: Number(a["longitude"]),
+          camera: CAMERA.test(type),
+          kind: (/redlight/i.test(type) ? "redlight" : /mobile/i.test(type) ? "mobile" : CAMERA.test(type) ? "fixed" : "report") as Spot["kind"],
+          type: String(a["type_name"] ?? type),
+          place: String(a["place"] ?? a["from"] ?? ""),
+          note: String(a["description"] ?? ""),
+          summary: String(a["summary"] ?? e.friendlyName ?? ""),
+          limit: Number(a["speed_limit"]) || undefined,
+          url: typeof a["url"] === "string" ? (a["url"] as string) : undefined,
+          provider: String(a["provider"] ?? ""),
+          km: Number(e.state),
+        };
+      })
+      .filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lon))
+      .sort((a, b) => (Number.isFinite(a.km) ? a.km : 1e9) - (Number.isFinite(b.km) ? b.km : 1e9)),
+  );
+  const cameras = () => along().filter((s) => s.camera);
+  const incidents = () => along().filter((s) => !s.camera);
   /* The ends: Waze's own start and end, else home and the zone of the name. */
   const ends = createMemo((): { from: Place; to: Place } | undefined => {
     if (props.route.here) {
       const from = r().origin;
       const to = r().destination;
       return from && to ? { from: { ...from, label: "Here" }, to: { ...to, label: "Home" } } : undefined;
+    }
+    const t = tomtom.latest;
+    if (t?.start?.latitude !== undefined && t?.destination?.latitude !== undefined) {
+      return {
+        from: { lat: t.start.latitude!, lon: t.start.longitude!, label: t.start.label || (props.route.back ? props.route.name : "Home") },
+        to: { lat: t.destination.latitude!, lon: t.destination.longitude!, label: t.destination.label || (props.route.back ? "Home" : props.route.name) },
+      };
     }
     return endsOf(props.route, props.zones, props.places);
   });
@@ -723,7 +800,16 @@ function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[
             </p>
           }
         >
-          {(e) => <RouteMap from={e().from} to={e().to} line={road()} />}
+          {(e) => (
+            <RouteMap
+              from={e().from}
+              to={e().to}
+              line={ttLine() ?? road()}
+              lineBy={ttLine() ? "TomTom" : undefined}
+              slow={slow()}
+              spots={along().map((s) => ({ lat: s.lat, lon: s.lon, kind: s.kind, limit: s.limit, label: s.summary }))}
+            />
+          )}
         </Show>
       </div>
 
@@ -790,6 +876,71 @@ function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[
               </span>
             </div>
           </div>
+        </div>
+      </Show>
+
+      <Show when={cameras().length}>
+        <div class="rb-tdx-section">
+          <h4>Speed cameras</h4>
+          <ul class="rb-tdx-cams">
+            <For each={cameras()}>
+              {(cam) => (
+                <li>
+                  <span class="rb-tdx-sign" data-kind={cam.kind}>
+                    <Show when={cam.limit} fallback={<Icon icon={cam.kind === "redlight" ? "mdi:traffic-light" : "mdi:cctv"} width="16" />}>
+                      {cam.limit}
+                    </Show>
+                  </span>
+                  <span class="rb-tdx-cam-text">
+                    <b class="rb-truncate">{cam.place || cam.type}</b>
+                    <small class="rb-truncate">
+                      {cam.type}
+                      <Show when={cam.note}> · {cam.note}</Show>
+                    </small>
+                  </span>
+                  <span class="rb-tdx-cam-at">
+                    <Show when={Number.isFinite(cam.km)}>
+                      <b>{cam.km.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b>
+                      <small>km</small>
+                    </Show>
+                  </span>
+                  <Show when={cam.url}>
+                    <a class="rb-tdx-cam-link" href={cam.url} target="_blank" rel="noopener noreferrer" aria-label={`${cam.place} on ${cam.provider || "the map"}`}>
+                      <Icon icon="mdi:open-in-new" width="15" />
+                    </a>
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+          <small class="rb-tdx-source">Speed cameras from blitzer.de, through TomTom</small>
+        </div>
+      </Show>
+
+      <Show when={incidents().length}>
+        <div class="rb-tdx-section">
+          <h4>Traffic</h4>
+          <ul class="rb-tdx-cams">
+            <For each={incidents()}>
+              {(item) => (
+                <li>
+                  <span class="rb-tdx-sign" data-kind="report">
+                    <Icon icon="mdi:alert" width="16" />
+                  </span>
+                  <span class="rb-tdx-cam-text">
+                    <b class="rb-truncate">{item.type || "Report"}</b>
+                    <small class="rb-truncate">{item.summary}</small>
+                  </span>
+                  <span class="rb-tdx-cam-at">
+                    <Show when={Number.isFinite(item.km)}>
+                      <b>{item.km.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b>
+                      <small>km</small>
+                    </Show>
+                  </span>
+                </li>
+              )}
+            </For>
+          </ul>
         </div>
       </Show>
 
