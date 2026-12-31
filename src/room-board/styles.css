@@ -17140,6 +17140,26 @@
 @keyframes rb-trip-here { 70%, 100% { box-shadow: 0 0 0 14px rgb(59 130 246 / 0), 0 2px 6px rgb(0 0 0 / 0.45); } }
 @media (prefers-reduced-motion: reduce) { .rb-trip-pin--from[data-live="true"] > i { animation: none; box-shadow: 0 0 0 6px rgb(59 130 246 / 0.25), 0 2px 6px rgb(0 0 0 / 0.45); } }
 .rb-trip-pin--to > b { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; color: #0b0d12; background: var(--trip-tone); border: 2.5px solid #fff; box-shadow: 0 3px 10px rgb(0 0 0 / 0.45); }
+/* Motorway shields on the line: blue for an Autobahn, green for an E-road. */
+.rb-trip-shield {
+  position: absolute;
+  z-index: 2;
+  translate: -50% -50%;
+  padding: 0.1rem 0.4rem;
+  border: 1.5px solid #fff;
+  border-radius: 0.35rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #fff;
+  background: #1d4ed8;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+.rb-trip-shield[data-kind="e"] { background: #15803d; }
+.rb-trip-shield[data-kind="b"] { color: #111; background: #facc15; border-color: #111; }
 .rb-tdx-hint { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; padding: 0.6rem 0.75rem; border-radius: 0.8rem; font-size: 0.78rem; line-height: 1.35; color: var(--rb-dim); background: color-mix(in srgb, var(--rb-dim) 10%, transparent); }
 .rb-trip-zoom { position: absolute; z-index: 3; right: 0.55rem; bottom: 1.5rem; display: flex; flex-direction: column; border-radius: 0.75rem; overflow: hidden; background: rgb(255 255 255 / 0.9); box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); }
 .rb-trip-zoom button { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; color: #1a1d24; background: transparent; cursor: pointer; }

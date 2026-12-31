@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createResource, createSignal, mapArray, on, onCleanup, onMount, type Accessor } from "solid-js";
-import { RouteMap, roadBetween, type Place, type Slow, type Spot } from "./route-map";
+import { RouteMap, roadBetween, roadRefs, type Place, type Road, type Slow, type Spot } from "./route-map";
 import { Icon, getEntityView, useEntities, useEntity, type EntityView } from "@glasshome/widget-sdk";
 import { hass, state as haStore } from "../ha/store";
 import { Spark } from "./spark";
@@ -254,7 +254,7 @@ function RouteRow(props: { route: Route; zones: EntityView[]; places?: string[];
       (key) => {
         setRoad(undefined);
         const e = ends();
-        if (key && e) void roadBetween(e.from, e.to).then((line) => setRoad(line));
+        if (key && e) void roadBetween(e.from, e.to).then((found) => setRoad(found?.line));
       },
     ),
   );
@@ -749,14 +749,20 @@ function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[
     }
     return endsOf(props.route, props.zones, props.places);
   });
-  const [road, setRoad] = createSignal<[number, number][] | undefined>();
+  /* The road from OSRM where TomTom has none: for the way home, the one of
+     its choices that takes Waze's roads, with their shields. Kept while the
+     next one loads, so a moving "here" does not blink the line away. */
+  const [road, setRoad] = createSignal<Road | undefined>();
   createEffect(
     on(
-      () => (props.roads && ends() ? JSON.stringify(ends()) : ""),
+      () => (props.roads && !ttLine() && ends() ? `${JSON.stringify(ends())}|${r().via ?? ""}` : ""),
       (key) => {
-        setRoad(undefined);
         const e = ends();
-        if (key && e) void roadBetween(e.from, e.to).then((line) => setRoad(line));
+        if (!key || !e) return setRoad(undefined);
+        const prefer = props.route.here ? roadRefs(r().via) : [];
+        void roadBetween(e.from, e.to, prefer).then((found) => {
+          if (found) setRoad(found);
+        });
       },
     ),
   );
@@ -818,7 +824,8 @@ function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[
             <RouteMap
               from={e().from}
               to={e().to}
-              line={ttLine() ?? road()}
+              line={ttLine() ?? road()?.line}
+              shields={ttLine() ? undefined : road()?.shields}
               lineBy={ttLine() ? "TomTom" : undefined}
               live={props.route.here === true}
               slow={slow()}
