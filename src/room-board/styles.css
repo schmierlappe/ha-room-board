@@ -17084,7 +17084,9 @@
 /* A route's map (route-map.tsx). */
 .rb-trip-map {
   position: relative;
-  height: clamp(12rem, 32cqw, 18rem);
+  height: clamp(14rem, 40cqw, 22rem);
+  touch-action: none;
+  cursor: grab;
   overflow: hidden;
   border-radius: 0.9rem;
   background: #1f2228;
@@ -17109,6 +17111,11 @@
 .rb-trip-pin--from > i { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / 0.25), 0 2px 6px rgb(0 0 0 / 0.5); }
 .rb-trip-pin--to > svg { display: grid; padding: 0.25rem; border-radius: 50%; color: #0b0d12; background: var(--trip-tone); box-shadow: 0 0 0 4px color-mix(in srgb, var(--trip-tone) 35%, transparent), 0 2px 6px rgb(0 0 0 / 0.5); }
 .rb-trip-pin--from small, .rb-trip-pin--to small { margin-top: 0.15rem; }
+.rb-tdx-hint { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; padding: 0.6rem 0.75rem; border-radius: 0.8rem; font-size: 0.78rem; line-height: 1.35; color: var(--rb-dim); background: color-mix(in srgb, var(--rb-dim) 10%, transparent); }
+.rb-trip-map:active { cursor: grabbing; }
+.rb-trip-zoom { position: absolute; z-index: 2; right: 0.45rem; bottom: 1.4rem; display: flex; flex-direction: column; gap: 1px; border-radius: 0.6rem; overflow: hidden; box-shadow: 0 2px 8px rgb(0 0 0 / 0.4); }
+.rb-trip-zoom button { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; color: #fff; background: rgb(18 20 26 / 0.82); backdrop-filter: blur(6px); cursor: pointer; }
+.rb-trip-zoom button:hover { background: rgb(40 44 54 / 0.9); }
 .rb-trip-credit { position: absolute; right: 0.35rem; bottom: 0.25rem; font-size: 0.58rem; color: rgb(255 255 255 / 0.55); text-shadow: 0 1px 2px #000; }
 .rb-trip-map-note { position: absolute; left: 0.5rem; top: 0.45rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.66rem; font-weight: 650; color: rgb(255 255 255 / 0.75); background: rgb(10 12 18 / 0.7); }
 .rb-trip-map-missing { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.78rem; color: var(--rb-dim); }

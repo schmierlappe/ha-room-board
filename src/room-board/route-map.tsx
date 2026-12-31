@@ -36,6 +36,8 @@ export function RouteMap(props: {
   lineBy?: string;
   slow?: Slow[];
   spots?: Spot[];
+  /** What the map opens on, when not the whole road. */
+  fit?: { lat: number; lon: number }[];
 }) {
   let box: HTMLDivElement | undefined;
   const [size, setSize] = createSignal({ w: 640, h: 260 });
@@ -49,6 +51,42 @@ export function RouteMap(props: {
     onCleanup(() => observer.disconnect());
   });
 
+  /* Zoom and pan on top of the fitted view: the buttons, a wheel, a drag. */
+  const [extra, setExtra] = createSignal(0);
+  const [pan, setPan] = createSignal({ x: 0, y: 0 });
+  const zoomBy = (step: number) => {
+    const next = Math.max(-6, Math.min(8, extra() + step));
+    if (next === extra()) return;
+    const k = 2 ** (next - extra());
+    setPan((p) => ({ x: p.x * k, y: p.y * k }));
+    setExtra(next);
+  };
+  const reset = () => {
+    setExtra(0);
+    setPan({ x: 0, y: 0 });
+  };
+  let drag: { id: number; x: number; y: number; from: { x: number; y: number } } | undefined;
+  const down = (e: PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button, a")) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: pan() };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    setPan({ x: drag.from.x - (e.clientX - drag.x), y: drag.from.y - (e.clientY - drag.y) });
+  };
+  const up = (e: PointerEvent) => {
+    if (drag?.id === e.pointerId) drag = undefined;
+  };
+  let wheelAt = 0;
+  const wheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const now = Date.now();
+    if (now - wheelAt < 250) return;
+    wheelAt = now;
+    zoomBy(e.deltaY < 0 ? 1 : -1);
+  };
+
   const view = createMemo(() => {
     const { w, h } = size();
     const points: [number, number][] = props.line?.length
@@ -57,31 +95,38 @@ export function RouteMap(props: {
           [props.from.lon, props.from.lat],
           [props.to.lon, props.to.lat],
         ];
-    const lats = points.map((p) => p[1]);
-    const lons = points.map((p) => p[0]);
+    const frame: [number, number][] = props.fit?.length ? props.fit.map((p) => [p.lon, p.lat]) : points;
+    const lats = frame.map((p) => p[1]);
+    const lons = frame.map((p) => p[0]);
     const [minLat, maxLat, minLon, maxLon] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
-    /* The closest zoom at which the route fits with room for the markers. */
-    let zoom = 16;
-    for (; zoom > 3; zoom--) {
-      const a = project(maxLat, minLon, zoom);
-      const b = project(minLat, maxLon, zoom);
-      if (b.x - a.x <= w - 70 && b.y - a.y <= h - 70) break;
-    }
+    /* The closest zoom, between the whole steps, at which the route fits
+       with just room for the pins at its ends; tiles of the step above,
+       scaled down to it, so their labels stay sharp. */
+    const a0 = project(maxLat, minLon, 0);
+    const b0 = project(minLat, maxLon, 0);
+    /* Camera signs sit anywhere in the frame, not only at its ends. */
+    const [mw, mh] = props.fit?.length ? [96, 110] : [48, 56];
+    const fitW = Math.log2(Math.max(1, w - mw) / Math.max(1e-9, b0.x - a0.x));
+    const fitH = Math.log2(Math.max(1, h - mh) / Math.max(1e-9, b0.y - a0.y));
+    const fitted = Math.max(3, Math.min(15, fitW, fitH));
+    const zoom = Math.max(2, Math.min(18, fitted + extra()));
+    const z = Math.min(18, Math.ceil(zoom - 0.05));
+    const tile = TILE * 2 ** (zoom - z);
     const a = project(maxLat, minLon, zoom);
     const b = project(minLat, maxLon, zoom);
-    const left = (a.x + b.x) / 2 - w / 2;
-    const top = (a.y + b.y) / 2 - h / 2;
+    const left = (a.x + b.x) / 2 - w / 2 + pan().x;
+    const top = (a.y + b.y) / 2 - h / 2 + pan().y;
     const at = (lat: number, lon: number) => {
       const p = project(lat, lon, zoom);
       return { x: p.x - left, y: p.y - top };
     };
     const tiles: { key: string; x: number; y: number; z: number; tx: number; ty: number }[] = [];
-    const count = 2 ** zoom;
-    for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + w) / TILE); tx++) {
-      for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + h) / TILE); ty++) {
+    const count = 2 ** z;
+    for (let tx = Math.floor(left / tile); tx <= Math.floor((left + w) / tile); tx++) {
+      for (let ty = Math.floor(top / tile); ty <= Math.floor((top + h) / tile); ty++) {
         if (ty < 0 || ty >= count) continue;
         const wrapped = ((tx % count) + count) % count;
-        tiles.push({ key: `${zoom}/${tx}/${ty}`, x: tx * TILE - left, y: ty * TILE - top, z: zoom, tx: wrapped, ty });
+        tiles.push({ key: `${z}/${tx}/${ty}`, x: tx * tile - left, y: ty * tile - top, z, tx: wrapped, ty });
       }
     }
     const draw = (line: [number, number][]) =>
@@ -89,16 +134,16 @@ export function RouteMap(props: {
     const path = draw(points);
     const slow = (props.slow ?? []).filter((s) => s.points.length > 1).map((s) => ({ d: draw(s.points), level: s.level }));
     const spots = (props.spots ?? []).map((spot) => ({ ...spot, ...at(spot.lat, spot.lon) })).filter((p) => p.x >= -8 && p.y >= -8 && p.x <= w + 8 && p.y <= h + 8);
-    return { tiles, path, slow, spots, start: at(props.from.lat, props.from.lon), end: at(props.to.lat, props.to.lon) };
+    return { tiles, tile, path, slow, spots, start: at(props.from.lat, props.from.lon), end: at(props.to.lat, props.to.lon) };
   });
 
   return (
-    <div class="rb-trip-map" ref={box}>
+    <div class="rb-trip-map" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
       <For each={view().tiles}>
         {(t) => (
           <>
-            <img class="rb-trip-tile" src={`https://${tilePath(t.z, t.tx, t.ty)}`} alt="" loading="lazy" style={{ left: `${t.x}px`, top: `${t.y}px` }} />
-            <img class="rb-trip-tile rb-trip-tile--labels" src={`https://${labelPath(t.z, t.tx, t.ty)}`} alt="" loading="lazy" style={{ left: `${t.x}px`, top: `${t.y}px` }} />
+            <img class="rb-trip-tile" src={`https://${tilePath(t.z, t.tx, t.ty)}`} alt="" loading="lazy" style={{ left: `${t.x}px`, top: `${t.y}px`, width: `${view().tile}px`, height: `${view().tile}px` }} />
+            <img class="rb-trip-tile rb-trip-tile--labels" src={`https://${labelPath(t.z, t.tx, t.ty)}`} alt="" loading="lazy" style={{ left: `${t.x}px`, top: `${t.y}px`, width: `${view().tile}px`, height: `${view().tile}px` }} />
           </>
         )}
       </For>
@@ -131,6 +176,19 @@ export function RouteMap(props: {
       <Show when={!props.line?.length}>
         <span class="rb-trip-map-note">As the crow flies</span>
       </Show>
+      <div class="rb-trip-zoom">
+        <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1)}>
+          <Icon icon="mdi:plus" width="18" />
+        </button>
+        <button type="button" aria-label="Zoom out" onClick={() => zoomBy(-1)}>
+          <Icon icon="mdi:minus" width="18" />
+        </button>
+        <Show when={extra() !== 0 || pan().x !== 0 || pan().y !== 0}>
+          <button type="button" aria-label="Back to the route" onClick={reset}>
+            <Icon icon="mdi:fit-to-screen-outline" width="17" />
+          </button>
+        </Show>
+      </div>
       <span class="rb-trip-credit">{TILE_CREDIT}{props.line?.length ? ` · Route © ${props.lineBy ?? "OSRM"}` : ""}</span>
     </div>
   );

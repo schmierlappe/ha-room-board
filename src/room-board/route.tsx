@@ -64,9 +64,23 @@ function hereRoutes(): Route[] {
   const out: Route[] = [];
   for (const [id, entry] of Object.entries(haStore.entityRegistry)) {
     if (!entry || entry.disabled_by || !id.startsWith("sensor.") || !HERE_PLATFORMS.test(entry.platform ?? "")) continue;
-    out.push({ key: id, name: "From here", back: true, here: true, travel: id, all: [id] });
+    out.push({ key: id, name: "From here", back: true, here: true, travel: id, all: [id, ...trackerSpots()] });
   }
   return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/* The speed cameras around wherever one is: TomTom's tracker search (a
+   radius that follows a person or phone) puts them on a "Tracker" device. */
+function trackerSpots(): string[] {
+  const trackers = new Set(
+    Object.values(haStore.devices)
+      .filter((d) => d && /tomtom/i.test(d.manufacturer ?? "") && /^tracker$/i.test(d.model ?? ""))
+      .map((d) => d!.id),
+  );
+  if (!trackers.size) return [];
+  return Object.entries(haStore.entityRegistry)
+    .filter(([id, e]) => id.startsWith("geo_location.") && e && !e.disabled_by && e.device_id && trackers.has(e.device_id))
+    .map(([id]) => id);
 }
 
 /** A way home from here counts only while one is away from home. */
@@ -808,6 +822,9 @@ function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[
               lineBy={ttLine() ? "TomTom" : undefined}
               slow={slow()}
               spots={along().map((s) => ({ lat: s.lat, lon: s.lon, kind: s.kind, limit: s.limit, label: s.summary }))}
+              /* The way home is long and the cameras are around you: open on
+                 you and them, the whole way a zoom-out away. */
+              fit={props.route.here && along().length ? [e().from, ...along().map((s) => ({ lat: s.lat, lon: s.lon }))] : undefined}
             />
           )}
         </Show>
@@ -879,9 +896,19 @@ function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[
         </div>
       </Show>
 
-      <Show when={cameras().length}>
+      <Show
+        when={cameras().length}
+        fallback={
+          <Show when={props.route.here}>
+            <p class="rb-tdx-hint">
+              <Icon icon="mdi:cctv" width="16" />
+              <span>For speed cameras on the way home, add a TomTom search in tracker mode that follows you, with a radius of a few kilometres.</span>
+            </p>
+          </Show>
+        }
+      >
         <div class="rb-tdx-section">
-          <h4>Speed cameras</h4>
+          <h4>{props.route.here ? "Speed cameras around you" : "Speed cameras"}</h4>
           <ul class="rb-tdx-cams">
             <For each={cameras()}>
               {(cam) => (
