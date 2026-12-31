@@ -722,6 +722,18 @@ function RoomBoard(props: { config: Config }) {
   const homeRoom = () => /^home$/i.test((current()?.label || area()?.name || current()?.area || "").trim());
   const isOn = (player: EntityView) =>
     isPlaying(player) || (player.state === "paused" && !!attr<string>(player, "media_title", ""));
+  /* For the dock: playing, or paused within the last minute and a half — so
+     a pause tapped there can be undone, but a speaker left paused since
+     yesterday does not sit at the foot of the board. */
+  const DOCK_GRACE = 90_000;
+  /** When each player stopped playing, while that is under the grace. */
+  const stoppedAt = new Map<string, number>();
+  const [graceTick, setGraceTick] = createSignal(0);
+  const isLive = (player: EntityView) => {
+    graceTick();
+    if (isPlaying(player)) return true;
+    return isOn(player) && Date.now() - (stoppedAt.get(player.id) ?? 0) < DOCK_GRACE;
+  };
   const housePlaying = createMemo(
     () => {
       if (!homeRoom()) return NONE;
@@ -729,7 +741,7 @@ function RoomBoard(props: { config: Config }) {
       const names = new Set<string>();
       const out: EntityView[] = [];
       for (const player of tvPlayers()) {
-        if (own.has(player.id) || player.isHidden || !isOn(player)) continue;
+        if (own.has(player.id) || player.isHidden || !isLive(player)) continue;
         const name = (player.friendlyName ?? player.id).trim().toLowerCase();
         if (names.has(name)) continue;
         names.add(name);
@@ -769,6 +781,43 @@ function RoomBoard(props: { config: Config }) {
     }
     return out;
   });
+
+  /* The moment a player stops, noted; the dock looks again right then and
+     once its grace is over. */
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
+  const graceAgain = () => {
+    clearTimeout(graceTimer);
+    const now = Date.now();
+    let next = Infinity;
+    for (const [id, at] of stoppedAt) {
+      const end = at + DOCK_GRACE;
+      if (end > now) next = Math.min(next, end);
+      else stoppedAt.delete(id);
+    }
+    if (next === Infinity) return;
+    graceTimer = setTimeout(() => {
+      setGraceTick((n) => n + 1);
+      graceAgain();
+    }, next - now + 250);
+  };
+  const playingNow = new Set<string>();
+  createEffect(() => {
+    const now = Date.now();
+    let stopped = false;
+    for (const player of [...cardPlayers(), ...tvPlayers()]) {
+      if (isPlaying(player)) {
+        playingNow.add(player.id);
+        stoppedAt.delete(player.id);
+      } else if (playingNow.delete(player.id)) {
+        stoppedAt.set(player.id, now);
+        stopped = true;
+      }
+    }
+    if (!stopped) return;
+    setGraceTick((n) => n + 1);
+    graceAgain();
+  });
+  onCleanup(() => clearTimeout(graceTimer));
 
   const activePlayer = createMemo(() =>
     withPlexTwin(pickPlayer(panelPlayers(), chosenPlayer() || heldPlayer()), plexPlayers()),
@@ -1954,10 +2003,10 @@ function RoomBoard(props: { config: Config }) {
      is on elsewhere in the house, first. */
   const dockPlayers = createMemo(() => {
     const own = cardPlayers();
-    if (own.some(isOn) || !housePlaying().length) return own;
+    if (own.some(isLive) || !housePlaying().length) return own;
     return [...housePlaying(), ...own];
   });
-  const playerUp = () => homeDock() && dockPlayers().some(isOn);
+  const playerUp = () => homeDock() && dockPlayers().some(isLive);
 
   /* The house's energy, from Home Assistant's energy setup. */
   const energy = createEnergy();
