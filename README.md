@@ -144,6 +144,8 @@ They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/inte
 | `activityIcons` | `[]` | Icons for Harmony activities in the remote, as `Name=icon` (any Home Assistant icon, e.g. `Fernsehen=mdi:television-guide`, `Kino=cbi:netflix`, or a flag, `Fernsehen Polnisch=flag:pl`), optionally `=#colour` for the tile. Without one the icon is guessed from the name: brands (Sky, Fire TV, Shield, Netflix, Prime Video, Disney+… — the `cbi:` logos need Custom Brand Icons), a country flag for a language ("Deutsch", "Polnisch", "Polski", "ORF", …), else the kind of thing (TV, music, film, games). Flags: `de`, `pl`, `at`, `ch`, `fr`, `it`, `nl`, `es`, `gb`, `ru`, `ua`. |
 | `routePlaces` | `[]` | For the map on each TomTom route in the Routes overlay, places Home Assistant has no zone for, as `Name=latitude,longitude` (e.g. `Wiesloch=49.294,8.698`). A route runs between `zone.home` and the zone (or place) named like the route; "… - return" runs the other way. |
 | `routeRoads` | `false` | Draw the road on route maps, from the public OSRM router — which sends both places of each route to router.project-osrm.org. Off: a dashed line between them. |
+| `routeLead` | | The place the Routes card shows large by default, e.g. `Work`: the way there before noon, home after it. Empty: the worst trip while there is traffic, else the first. |
+| `routeDays` | `[]` | Places kept to some weekdays, as `Name=days` (e.g. `Wiesloch=thu`, `Gym=mon,wed,fri`): on the card only on those days, and leading it then. Days: `mon tue wed thu fri sat sun` (or `Mo Di Mi Do Fr Sa So`). |
 | `routeCard` | | The card for the Routes overlay, as YAML, e.g. `routeCard: {type: custom:tomtom-card}`. Without it: the TomTom integration's `tomtom-card` when it is installed, else the routes summary. |
 | `routeDetails` | `false` | Under the routes summary in the overlay: each route's map, numbers and last 24 hours (`routePlaces` and `routeRoads` are for those maps). |
 | `tmdbApiKey` | | Optional. A free [TMDB](https://www.themoviedb.org/settings/api) API key (v3 key or read access token): a film's page in Recently added then shows its cast, director and tagline. Everything else on the page — plot, rating, genres, trailer, Open in Plex, Play on a TV — works without it. |
@@ -193,6 +195,7 @@ title: Commute          # optional, default "Routes"
 | `layout` | `auto` | `landscape` or `portrait` to fix the layout; `auto` goes by the card's width. |
 | `routePlaces` | | As on the board: a route's destination as `Name=latitude,longitude` for its map when there is no zone with that name. |
 | `routeRoads` | `false` | As on the board: draw the road (asks router.project-osrm.org). |
+| `routeLead` / `routeDays` | | As on the board: the place shown large by default, and places kept to some weekdays. |
 | `theme` | `aurora` | `aurora`, `forest` or `home_assistant`. |
 
 ## Development

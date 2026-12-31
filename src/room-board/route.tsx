@@ -280,6 +280,36 @@ function Way(props: { leg: Leg; onPick?: (route: Route) => void }) {
   );
 }
 
+/* ---------- which routes a day has ---------- */
+
+const WEEKDAY: Record<string, number> = {
+  sun: 0, sunday: 0, so: 0, sonntag: 0,
+  mon: 1, monday: 1, mo: 1, montag: 1,
+  tue: 2, tuesday: 2, di: 2, dienstag: 2,
+  wed: 3, wednesday: 3, mi: 3, mittwoch: 3,
+  thu: 4, thursday: 4, do: 4, donnerstag: 4,
+  fri: 5, friday: 5, fr: 5, freitag: 5,
+  sat: 6, saturday: 6, sa: 6, samstag: 6,
+};
+
+/** "Wiesloch=thu" or "Gym=mon,wed,fri": a place's weekdays, by its name. */
+export function routeDays(entries: readonly string[] | undefined): Map<string, Set<number>> {
+  const out = new Map<string, Set<number>>();
+  for (const entry of entries ?? []) {
+    const at = entry.lastIndexOf("=");
+    if (at <= 0) continue;
+    const days = new Set(
+      entry
+        .slice(at + 1)
+        .split(/[\s,;/]+/)
+        .map((day) => WEEKDAY[day.trim().toLowerCase()])
+        .filter((day): day is number => day !== undefined),
+    );
+    if (days.size) out.set(placeName(entry.slice(0, at)), days);
+  }
+  return out;
+}
+
 /**
  * All the routes at a glance: the trip that matters now as the headline
  * (the worst while there is traffic, else the way there in the morning and
@@ -299,9 +329,31 @@ export function RoutesSummary(props: {
   inPanel?: boolean;
   /** The routes' details below it in the overlay: a tapped route jumps there. */
   details?: boolean;
+  /** The place the card leads with by default ("Work"). */
+  lead?: string;
+  /** Places kept to some weekdays ("Wiesloch=thu"): shown, and leading, only then. */
+  days?: readonly string[];
 }) {
+  /* Today's weekday, kept up past midnight. */
+  const [today, setToday] = createSignal(new Date().getDay());
+  const dayTick = setInterval(() => setToday(new Date().getDay()), 60_000);
+  onCleanup(() => clearInterval(dayTick));
+  const schedule = createMemo(() => routeDays(props.days));
+  /* A place kept to some days is on the card only on them. */
+  const shown = createMemo(() =>
+    props.routes.filter((route) => {
+      const days = schedule().get(placeName(route.name));
+      return !days || days.has(today());
+    }),
+  );
+  /* The place the day is for: one kept to today, else the standard one. */
+  const leadName = createMemo(() => {
+    const own = shown().find((route) => schedule().get(placeName(route.name))?.has(today()));
+    if (own) return placeName(own.name);
+    return props.lead ? placeName(props.lead) : undefined;
+  });
   const legs = mapArray(
-    () => props.routes,
+    () => shown(),
     (route): Leg => ({ route, read: useRoute(() => route) }),
   );
   const groups = createMemo(() => {
@@ -324,10 +376,31 @@ export function RoutesSummary(props: {
   const hourTick = setInterval(() => setHour(new Date().getHours()), 60_000);
   onCleanup(() => clearInterval(hourTick));
   const focus = createMemo(() => {
+    const wantBack = hour() >= 12;
+    /* A day's place leads whatever the traffic elsewhere: that is the trip. */
+    const name = leadName();
+    if (name) {
+      const mine = live().filter((leg) => placeName(leg.route.name) === name);
+      const pick = mine.find((leg) => leg.route.back === wantBack) ?? mine[0];
+      if (pick) return pick;
+    }
     const w = worst();
     if (!w || w.read().level !== "clear") return w;
-    const wantBack = hour() >= 12;
     return live().find((leg) => leg.route.back === wantBack) ?? live()[0];
+  });
+  /* The trip's own picture: how long it takes now against free roads. */
+  const bar = createMemo(() => {
+    const f = focus();
+    if (!f) return undefined;
+    const r = f.read();
+    if (r.minutes === undefined) return undefined;
+    const base = r.free ?? Math.max(0, r.minutes - r.delay);
+    const span = Math.max(r.minutes, r.usual ?? 0, base) * 1.12 || 1;
+    return {
+      free: Math.min(100, (Math.min(base, r.minutes) / span) * 100),
+      late: Math.max(0, ((r.minutes - Math.min(base, r.minutes)) / span) * 100),
+      usual: r.usual ? Math.min(100, (r.usual / span) * 100) : undefined,
+    };
   });
   const level = () => worst()?.read().level ?? "clear";
   const focusTitle = () => {
@@ -341,15 +414,6 @@ export function RoutesSummary(props: {
     const r = f.read();
     return r.delay >= 1 ? `${r.word} · +${Math.round(r.delay)} min` : r.word;
   };
-  /* One short line: how it flows and when you would arrive. */
-  const focusLine = () => {
-    const f = focus();
-    if (!f) return focusState();
-    const r = f.read();
-    const how = r.delay >= 1 && r.level !== "clear" ? `${r.word} +${Math.round(r.delay)}` : r.word;
-    return r.arrive ? `${how} · arrive ${r.arrive}` : how;
-  };
-
   let el!: HTMLElement;
   const [width, setWidth] = createSignal(0);
   const wide = () => width() >= 480;
@@ -386,27 +450,65 @@ export function RoutesSummary(props: {
         <Show when={worst()?.read().updated}>{(when) => <small>{sinceLabel(when())}</small>}</Show>
       </header>
 
-      {/* The trip that matters now, and nothing else large. */}
+      {/* The trip that matters now: where to, how it flows, how long and
+          when you would be there, and the time it takes against free roads. */}
       <section class="rb-rsx-hero" data-level={focus()?.read().level ?? "clear"} data-down={!focus()}>
-        <div class="rb-rsx-big">
-          <b>{focus()?.read().minutes ?? "–"}</b>
-          <small>min</small>
-        </div>
-        <div class="rb-rsx-what">
+        <div class="rb-rsx-head">
+          <span class="rb-rsx-icon">
+            <Icon icon={focus()?.route.back ? "mdi:home-outline" : "mdi:car-outline"} width="18" />
+          </span>
           <strong class="rb-truncate">{focusTitle()}</strong>
-          <span class="rb-rsx-state rb-truncate">
+          <span class="rb-rsx-chip">
             <i />
-            {focusLine()}
+            {focusState()}
           </span>
         </div>
+        <div class="rb-rsx-figures">
+          <div class="rb-rsx-big">
+            <b>{focus()?.read().minutes ?? "–"}</b>
+            <small>min</small>
+          </div>
+          <Show when={focus() && !focus()!.read().down}>
+            <div class="rb-rsx-arrive">
+              <small>Arrive</small>
+              <b>{focus()!.read().arrive || "–"}</b>
+              <Show when={focus()!.read().km !== undefined}>
+                <span>{focus()!.read().km!.toLocaleString(undefined, { maximumFractionDigits: 0 })} km</span>
+              </Show>
+            </div>
+          </Show>
+        </div>
+        <Show when={bar()}>
+          {(b) => (
+            <div class="rb-rsx-bar" aria-hidden="true">
+              <i class="rb-rsx-bar-free" style={{ width: `${b().free}%` }} />
+              <i class="rb-rsx-bar-late" style={{ width: `${b().late}%` }} />
+              <Show when={b().usual !== undefined}>
+                <em style={{ left: `${b().usual}%` }} title="Usual" />
+              </Show>
+            </div>
+          )}
+        </Show>
       </section>
 
       {/* Every place as one plain row: there and back. */}
       <ul class="rb-rsx-list">
         <For each={groups()}>
           {(group) => (
-            <li class="rb-rsx-row">
-              <span class="rb-rsx-name rb-truncate">{group.name}</span>
+            <li class="rb-rsx-row" data-lead={placeName(group.name) === leadName()}>
+              <span class="rb-rsx-name">
+                <span class="rb-truncate">{group.name}</span>
+                <Show when={schedule().get(placeName(group.name))}>
+                  {(days) => (
+                    <small class="rb-rsx-days">
+                      {[...days()]
+                        .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+                        .map((day) => new Date(2024, 0, 7 + day).toLocaleDateString(undefined, { weekday: "short" }))
+                        .join(" · ")}
+                    </small>
+                  )}
+                </Show>
+              </span>
               <span class="rb-rsx-ways">
                 <Show when={group.there}>{(leg) => <Way leg={leg()} onPick={picker()} />}</Show>
                 <Show when={group.back}>{(leg) => <Way leg={leg()} onPick={picker()} />}</Show>

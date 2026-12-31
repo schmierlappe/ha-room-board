@@ -310,6 +310,20 @@ const configSchema = defineConfig({
       "(e.g. Wiesloch=49.294,8.698), where Home Assistant has no zone of that name. Home is " +
       "zone.home.",
   }),
+  routeLead: field.text({
+    title: "Standard route",
+    default: "",
+    description:
+      "The place the Routes card shows large by default (e.g. Work): the way there before noon, " +
+      "home after it. Empty: the worst trip while there is traffic, else the first.",
+  }),
+  routeDays: field.stringList({
+    title: "Routes on some days",
+    description:
+      "A place kept to some weekdays, as Name=days (e.g. Wiesloch=thu, Gym=mon,wed,fri). It is on " +
+      "the card only on those days, and leads it then. Days: mon tue wed thu fri sat sun (or Mo Di " +
+      "Mi Do Fr Sa So).",
+  }),
   routeRoads: field.toggle({
     title: "Draw the road on route maps",
     default: false,
@@ -2704,7 +2718,7 @@ function RoomBoard(props: { config: Config }) {
                   </Keyed>
 
                   <Show when={routes().length}>
-                    <Guard name="Routes"><RoutesSummary routes={routes()} onOpen={() => openPanel("routes")} /></Guard>
+                    <Guard name="Routes"><RoutesSummary routes={routes()} lead={props.config.routeLead || undefined} days={props.config.routeDays ?? []} onOpen={() => openPanel("routes")} /></Guard>
                   </Show>
 
                   <Show when={covers().length}>
@@ -2927,7 +2941,7 @@ function RoomBoard(props: { config: Config }) {
                       <Show when={panel() === "routes" && routes().length}>
                         <Show
                           when={routeCard()}
-                          fallback={<RoutesSummary routes={routes()} inPanel details={props.config.routeDetails === true} />}
+                          fallback={<RoutesSummary routes={routes()} inPanel details={props.config.routeDetails === true} lead={props.config.routeLead || undefined} days={props.config.routeDays ?? []} />}
                         >
                           {(card) => <LovelaceCard config={card()} transparent />}
                         </Show>

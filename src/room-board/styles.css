@@ -20231,3 +20231,152 @@
 .rb-eg2-date { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
 .rb-eg2-date > b { font-size: 0.95rem; font-weight: 650; }
 .rb-eg2-date > small { font-size: 0.75rem; color: var(--rb-dim); }
+
+/* ---------- routes: the trip, drawn ----------
+ * The trip that matters now as a small panel of its own: where to with how
+ * it flows as a coloured chip, the minutes large with the arrival and the
+ * distance beside them, and a bar of the time against free roads — the
+ * delay in its colour, the usual time marked. Then each place as a row, its
+ * way there and back as pills tinted by traffic, a place kept to some days
+ * marked with them. */
+.rb-rsx-hero {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.85rem 0.9rem 0.9rem;
+  border-radius: 1rem;
+  --tone: var(--rsx-clear);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tone) 16%, transparent), transparent 60%),
+    color-mix(in srgb, var(--rb-ink) 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent);
+}
+.rb-rsx-hero[data-level="slow"] { --tone: var(--rsx-slow); }
+.rb-rsx-hero[data-level="jam"] { --tone: var(--rsx-jam); }
+.rb-rsx-hero[data-down="true"] { --tone: var(--rb-dim); }
+.rb-rsx-head { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+.rb-rsx-head > strong { flex: 1; min-width: 0; font-size: 1rem; font-weight: 650; }
+.rb-rsx-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.7rem;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+}
+.rb-rsx-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+.rb-rsx-chip > i { width: 0.42rem; height: 0.42rem; border-radius: 50%; background: currentColor; }
+.rb-rsx-figures { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.8rem; }
+.rb-rsx-hero .rb-rsx-big > b { font-size: 3.1rem; }
+.rb-rsx-hero[data-level="clear"] .rb-rsx-big > b { color: var(--rb-ink); }
+.rb-rsx-arrive { display: grid; justify-items: end; line-height: 1.1; }
+.rb-rsx-arrive > small { font-size: 0.66rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rb-dim); }
+.rb-rsx-arrive > b { font-size: 1.35rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rb-rsx-arrive > span { font-size: 0.74rem; color: var(--rb-dim); }
+.rb-rsx-bar {
+  position: relative;
+  display: flex;
+  height: 0.42rem;
+  overflow: visible;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rb-ink) 9%, transparent);
+}
+.rb-rsx-bar > i { display: block; height: 100%; }
+.rb-rsx-bar-free { border-radius: 999px 0 0 999px; background: var(--rsx-clear); }
+.rb-rsx-bar-late { border-radius: 0 999px 999px 0; background: var(--tone); }
+.rb-rsx-hero[data-level="clear"] .rb-rsx-bar-free { border-radius: 999px; }
+.rb-rsx-bar > em {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--rb-ink);
+  opacity: 0.45;
+  transform: translateX(-1px);
+}
+
+.rb-rsx-list { gap: 0.4rem; }
+.rb-rsx-row {
+  padding: 0.5rem 0.6rem 0.5rem 0.75rem;
+  border-top: 0;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--rb-ink) 4%, transparent);
+}
+.rb-rsx-row[data-lead="true"] { box-shadow: inset 3px 0 0 var(--rb-primary, #7c6cf0); }
+.rb-rsx-name { display: flex; flex-direction: column; gap: 0.05rem; }
+.rb-rsx-days { font-size: 0.66rem; font-weight: 650; letter-spacing: 0.04em; color: var(--rb-primary, #7c6cf0); }
+.rb-rsx-ways { gap: 0.35rem; }
+.rb-rsx-way {
+  min-width: 0;
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rsx-clear) 12%, transparent);
+}
+.rb-rsx-way[data-level="slow"] { background: color-mix(in srgb, var(--rsx-slow) 16%, transparent); }
+.rb-rsx-way[data-level="jam"] { background: color-mix(in srgb, var(--rsx-jam) 16%, transparent); }
+.rb-rsx-way[data-level="down"] { background: color-mix(in srgb, var(--rb-ink) 6%, transparent); }
+.rb-rsx[data-fit="tile"] .rb-rsx-hero { padding: 0.7rem; gap: 0.55rem; }
+.rb-rsx[data-fit="tile"] .rb-rsx-hero .rb-rsx-big > b { font-size: 2.4rem; }
+.rb-rsx[data-fit="tile"] .rb-rsx-chip { display: none; }
+.rb-rsx[data-slim="true"] .rb-rsx-figures { flex-direction: column; align-items: flex-start; }
+.rb-rsx[data-slim="true"] .rb-rsx-arrive { justify-items: start; }
+.rb-rsx[data-panel="true"] .rb-rsx-hero { background: color-mix(in srgb, var(--rb-ink) 5%, transparent); }
+.rb-rsx[data-fit="tile"] .rb-rsx-row { padding: 0.45rem 0.55rem 0.5rem 0.7rem; }
+.rb-rsx[data-fit="tile"] .rb-rsx-way { flex: 1 1 0; justify-content: center; }
+.rb-rsx-dir { flex: none; }
+/* Wide (two across, one high) and wide screens: the trip beside the places. */
+.rb-rsx:is([data-shape="wide"], [data-layout="landscape"]):not([data-panel="true"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.55rem 0.8rem;
+}
+.rb-rsx:is([data-shape="wide"], [data-layout="landscape"]):not([data-panel="true"]) .rb-rsx-top { grid-column: 1 / -1; }
+.rb-rsx:is([data-shape="wide"], [data-layout="landscape"]):not([data-panel="true"]) .rb-rsx-list { align-content: start; min-height: 0; overflow: hidden; }
+.rb-rsx[data-shape="wide"] { padding: 0.8rem 0.9rem; }
+.rb-rsx[data-shape="wide"] .rb-rsx-hero { padding: 0.6rem 0.7rem; gap: 0.4rem; }
+.rb-rsx[data-shape="wide"] .rb-rsx-hero .rb-rsx-big > b { font-size: 2.3rem; }
+.rb-rsx[data-shape="wide"] .rb-rsx-chip { display: none; }
+.rb-rsx[data-shape="wide"] .rb-rsx-icon { width: 1.7rem; height: 1.7rem; }
+.rb-rsx[data-shape="wide"] .rb-rsx-arrive > b { font-size: 1.05rem; }
+.rb-rsx[data-shape="wide"] .rb-rsx-row { flex-direction: column; align-items: stretch; gap: 0.25rem; padding: 0.4rem 0.55rem 0.45rem 0.7rem; }
+.rb-rsx[data-shape="wide"] .rb-rsx-ways { justify-content: space-between; }
+.rb-rsx[data-shape="wide"] .rb-rsx-way { flex: 1 1 0; justify-content: center; padding: 0.2rem 0.4rem; }
+/* On the board the card knows its own height: a short one keeps the trip
+   and every place in view by putting each place on one line and the trip's
+   figures closer. */
+.rb-grid > .rb-rsx { container: rsx / size; }
+.rb-rsx-arrive > b { white-space: nowrap; }
+@container rsx (max-height: 300px) {
+  .rb-rsx { gap: 0.5rem; }
+  .rb-rsx-hero { padding: 0.55rem 0.65rem; gap: 0.35rem; }
+  .rb-rsx-hero .rb-rsx-big > b { font-size: 2.1rem; }
+  .rb-rsx-chip, .rb-rsx-arrive > span { display: none; }
+  .rb-rsx-icon { width: 1.6rem; height: 1.6rem; }
+  .rb-rsx-head > strong { font-size: 0.92rem; }
+  .rb-rsx-arrive > b { font-size: 1rem; }
+  .rb-rsx-list { gap: 0.3rem; }
+  .rb-rsx .rb-rsx-row { flex-direction: row; align-items: center; gap: 0.4rem; padding: 0.3rem 0.4rem 0.3rem 0.6rem; }
+  .rb-rsx-name { flex-direction: row; align-items: baseline; gap: 0.35rem; }
+  .rb-rsx .rb-rsx-ways { flex: none; gap: 0.25rem; }
+  .rb-rsx .rb-rsx-way { flex: none; padding: 0.15rem 0.4rem; }
+  .rb-rsx-way > b { font-size: 0.85rem; }
+}
+.rb-rsx[data-fit="tile"] .rb-rsx-arrive > span { display: none; }
+.rb-rsx[data-fit="tile"] .rb-rsx-arrive > b { font-size: 1.1rem; }
+.rb-rsx[data-fit="tile"] .rb-rsx-list { gap: 0.3rem; }

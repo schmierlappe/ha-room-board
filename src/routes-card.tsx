@@ -18,6 +18,8 @@
  *   layout: auto             # auto | landscape | portrait
  *   routePlaces: ["Gym=49.41,8.69"]   # map ends with no zone, as on the board
  *   routeRoads: false        # draw the road (asks router.project-osrm.org)
+ *   routeLead: Work          # the place shown large by default
+ *   routeDays: ["Wiesloch=thu"]       # a place only on these weekdays (it leads then)
  *   theme: aurora            # aurora | forest | home_assistant
  */
 import { createMemo, createSignal, ErrorBoundary, onCleanup, onMount, Show, type JSX } from "solid-js";
@@ -37,6 +39,8 @@ type TomTomConfig = {
   layout?: "auto" | "landscape" | "portrait";
   routePlaces?: string[];
   routeRoads?: boolean;
+  routeLead?: string;
+  routeDays?: string[];
   theme?: string;
 };
 
@@ -132,7 +136,7 @@ function TomTomView(props: { config: TomTomConfig }) {
           </div>
         }
       >
-        <RoutesSummary routes={routes()} title={title()} layout={props.config.layout} onOpen={() => setOpen(true)} />
+        <RoutesSummary routes={routes()} title={title()} layout={props.config.layout} lead={props.config.routeLead} days={props.config.routeDays} onOpen={() => setOpen(true)} />
       </Show>
 
       <Show when={open() && routes().length}>
@@ -146,7 +150,7 @@ function TomTomView(props: { config: TomTomConfig }) {
               <h2 class="rb-sheet-title rb-truncate">{title()}</h2>
             </header>
             <div class="rb-sheet-body">
-              <RoutesSummary routes={routes()} title={title()} layout={props.config.layout} inPanel />
+              <RoutesSummary routes={routes()} title={title()} layout={props.config.layout} lead={props.config.routeLead} days={props.config.routeDays} inPanel />
               <RoutesPanel
                 routes={routes()}
                 zones={zones()}
