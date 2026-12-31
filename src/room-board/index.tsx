@@ -41,7 +41,7 @@ import {
 } from "../media-player/remote-config";
 import { ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, LaundryButton, MachineGlyph, appliancesOf, isBusy, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
-import { RoutesPanel, RoutesSummary, routesFor } from "./route";
+import { RouteDetail, RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
 import { z } from "zod";
 import { setActivityIcons } from "../media-player/app-icons";
@@ -1340,15 +1340,14 @@ function RoomBoard(props: { config: Config }) {
   /* The overlay: the room's own machines, else the house's. */
   const panelMachines = () => (machines().length ? machines() : houseMachines());
   const routeIds = createMemo(() => new Set(routes().flatMap((route) => route.all)));
-  /* The Routes overlay: the card asked for, else the TomTom integration's
-     own card where it is loaded (it registers tomtom-card), else the
-     summary. Read when the overlay opens, so a card loaded late is found. */
+  /* The Routes overlay: a card asked for in the settings, else the board's
+     own, open on the route the card was showing. */
   const routeCard = createMemo(() => {
     if (panel() !== "routes") return undefined;
     const asked = props.config.routeCard as Record<string, unknown> | undefined;
-    if (asked && typeof asked.type === "string") return asked;
-    return hasCustomCard("custom:tomtom-card") ? { type: "custom:tomtom-card" } : undefined;
+    return asked && typeof asked.type === "string" ? asked : undefined;
   });
+  const [routeFocus, setRouteFocus] = createSignal<string>();
 
   const machineIds = createMemo(() => {
     const ids = new Set<string>();
@@ -2718,7 +2717,7 @@ function RoomBoard(props: { config: Config }) {
                   </Keyed>
 
                   <Show when={routes().length}>
-                    <Guard name="Routes"><RoutesSummary routes={routes()} lead={props.config.routeLead || undefined} days={props.config.routeDays ?? []} onOpen={() => openPanel("routes")} /></Guard>
+                    <Guard name="Routes"><RoutesSummary routes={routes()} lead={props.config.routeLead || undefined} days={props.config.routeDays ?? []} onOpen={(route) => { setRouteFocus(route?.key); openPanel("routes"); }} /></Guard>
                   </Show>
 
                   <Show when={covers().length}>
@@ -2941,7 +2940,16 @@ function RoomBoard(props: { config: Config }) {
                       <Show when={panel() === "routes" && routes().length}>
                         <Show
                           when={routeCard()}
-                          fallback={<RoutesSummary routes={routes()} inPanel details={props.config.routeDetails === true} lead={props.config.routeLead || undefined} days={props.config.routeDays ?? []} />}
+                          fallback={
+                            <RouteDetail
+                              routes={routes()}
+                              start={routeFocus()}
+                              zones={zones()}
+                              places={props.config.routePlaces ?? []}
+                              roads={props.config.routeRoads === true}
+                              days={props.config.routeDays ?? []}
+                            />
+                          }
                         >
                           {(card) => <LovelaceCard config={card()} transparent />}
                         </Show>

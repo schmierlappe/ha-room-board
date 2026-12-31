@@ -29,7 +29,7 @@ import { applyHass, hasHass, type Hass } from "./ha/store";
 import { WidgetContext } from "./ha/sdk";
 import { cardCss } from "./ha/css";
 import { addFont, AURORA_CSS, FOREST_CSS } from "./ha/themes";
-import { allRoutes, RoutesPanel, RoutesSummary, type Route } from "./room-board/route";
+import { allRoutes, RouteDetail, RoutesSummary, type Route } from "./room-board/route";
 import { useZones } from "./room-board/people";
 
 type TomTomConfig = {
@@ -117,6 +117,7 @@ function TomTomView(props: { config: TomTomConfig }) {
   const routes = createMemo(() => chosen(props.config));
   const zones = useZones();
   const [open, setOpen] = createSignal(false);
+  const [focus, setFocus] = createSignal<string>();
   const close = () => setOpen(false);
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape" && open()) close();
@@ -136,7 +137,7 @@ function TomTomView(props: { config: TomTomConfig }) {
           </div>
         }
       >
-        <RoutesSummary routes={routes()} title={title()} layout={props.config.layout} lead={props.config.routeLead} days={props.config.routeDays} onOpen={() => setOpen(true)} />
+        <RoutesSummary routes={routes()} title={title()} layout={props.config.layout} lead={props.config.routeLead} days={props.config.routeDays} onOpen={(route) => { setFocus(route?.key); setOpen(true); }} />
       </Show>
 
       <Show when={open() && routes().length}>
@@ -150,12 +151,13 @@ function TomTomView(props: { config: TomTomConfig }) {
               <h2 class="rb-sheet-title rb-truncate">{title()}</h2>
             </header>
             <div class="rb-sheet-body">
-              <RoutesSummary routes={routes()} title={title()} layout={props.config.layout} lead={props.config.routeLead} days={props.config.routeDays} inPanel />
-              <RoutesPanel
+              <RouteDetail
                 routes={routes()}
+                start={focus()}
                 zones={zones()}
                 places={props.config.routePlaces ?? []}
                 roads={props.config.routeRoads === true}
+                days={props.config.routeDays}
               />
             </div>
           </section>

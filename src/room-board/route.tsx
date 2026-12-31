@@ -115,6 +115,38 @@ function clockIn(minutes: number | undefined, now: number): string {
   return new Date(now + minutes * 60_000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+/** "49.99,11.78" (Waze's resolved start or end) as a place. */
+function coordsOf(value: unknown): { lat: number; lon: number } | undefined {
+  const m = typeof value === "string" ? value.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/) : null;
+  return m ? { lat: Number(m[1]), lon: Number(m[2]) } : undefined;
+}
+
+/** "A9 - E51; A9 - E45; A6 - E50" as the roads one would name: A9 · A6. */
+export function shortVia(via: string | undefined): string | undefined {
+  if (!via) return undefined;
+  const roads: string[] = [];
+  for (const part of via.split(";")) {
+    const road = part.trim().split(/\s+-\s+|\s*,\s*/)[0]?.trim();
+    if (road && !roads.includes(road)) roads.push(road);
+  }
+  return roads.slice(0, 3).join(" · ") || undefined;
+}
+
+/** Minutes as the card says them: 13 min, or 2 h 57 for a long way. */
+function Duration(props: { minutes: number | undefined }) {
+  const m = () => (props.minutes === undefined ? undefined : Math.round(props.minutes));
+  return (
+    <Show when={m() !== undefined} fallback={<><b>–</b><small>min</small></>}>
+      <Show when={m()! >= 60} fallback={<><b>{m()}</b><small>min</small></>}>
+        <b>{Math.floor(m()! / 60)}</b>
+        <small>h</small>
+        <b>{String(m()! % 60).padStart(2, "0")}</b>
+        <small>min</small>
+      </Show>
+    </Show>
+  );
+}
+
 /** The live reading of a route, shared by the card and the overlay. */
 function useRoute(route: () => Route) {
   const travel = useEntity(() => route().travel);
@@ -146,6 +178,12 @@ function useRoute(route: () => Route) {
       level: lvl,
       word: route().here ? "With traffic" : LEVEL_WORD[lvl],
       via: typeof t?.attributes?.["route"] === "string" ? (t.attributes["route"] as string) : undefined,
+      reportsNew: Number(reports()?.attributes?.["new"]) || 0,
+      fixed: Number(cameras()?.attributes?.["camera_fixed"] ?? reports()?.attributes?.["camera_fixed"]) || 0,
+      redlight: Number(cameras()?.attributes?.["camera_redlight"] ?? reports()?.attributes?.["camera_redlight"]) || 0,
+      changed: t?.attributes?.["route_changed_at"] as string | undefined,
+      origin: coordsOf(t?.attributes?.["origin"]),
+      destination: coordsOf(t?.attributes?.["destination"]),
       arrive: clockIn(minutes, now()),
       updated: (t?.attributes?.["computed_at"] as string | undefined) ?? t?.lastUpdated,
       down: !t || t.state === "unavailable" || t.state === "unknown" || (typeof error === "string" && !!error),
@@ -334,6 +372,20 @@ export function routeDays(entries: readonly string[] | undefined): Map<string, S
   return out;
 }
 
+/** The routes a day has: the way home from here only while away, a place
+    kept to some weekdays only on them. */
+export function routesToday(routes: Route[], schedule: Map<string, Set<number>>, today: number): Route[] {
+  return routes.filter((route) => {
+    if (route.here) {
+      const view = getEntityView(route.travel!);
+      const km = Number(view?.attributes?.["distance"] ?? view?.attributes?.["distance_km"]);
+      return Number.isFinite(km) && km > AWAY_KM;
+    }
+    const days = schedule.get(placeName(route.name));
+    return !days || days.has(today);
+  });
+}
+
 /**
  * All the routes at a glance: the trip that matters now as the headline
  * (the worst while there is traffic, else the way there in the morning and
@@ -348,7 +400,8 @@ export function RoutesSummary(props: {
   routes: Route[];
   title?: string;
   layout?: "auto" | "landscape" | "portrait";
-  onOpen?: () => void;
+  /** Tapped: with the route the card shows, for the overlay to open on. */
+  onOpen?: (route?: Route) => void;
   /** In the overlay: a route tapped scrolls to its details. */
   inPanel?: boolean;
   /** The routes' details below it in the overlay: a tapped route jumps there. */
@@ -364,17 +417,7 @@ export function RoutesSummary(props: {
   onCleanup(() => clearInterval(dayTick));
   const schedule = createMemo(() => routeDays(props.days));
   /* A place kept to some days is on the card only on them. */
-  const shown = createMemo(() =>
-    props.routes.filter((route) => {
-      if (route.here) {
-        const view = getEntityView(route.travel!);
-        const km = Number(view?.attributes?.["distance"] ?? view?.attributes?.["distance_km"]);
-        return Number.isFinite(km) && km > AWAY_KM;
-      }
-      const days = schedule().get(placeName(route.name));
-      return !days || days.has(today());
-    }),
-  );
+  const shown = createMemo(() => routesToday(props.routes, schedule(), today()));
   /* The place the day is for: one kept to today, else the standard one. */
   const leadName = createMemo(() => {
     const own = shown().find((route) => schedule().get(placeName(route.name))?.has(today()));
@@ -420,25 +463,18 @@ export function RoutesSummary(props: {
     if (!w || w.read().level !== "clear") return w;
     return live().find((leg) => leg.route.back === wantBack) ?? live()[0];
   });
-  const long = () => {
-    const minutes = focus()?.read().minutes;
-    return minutes !== undefined && minutes >= 90 ? minutes : undefined;
-  };
-  /* The trip's own picture: how long it takes now against free roads. */
-  const bar = createMemo(() => {
-    const f = focus();
-    if (!f) return undefined;
-    const r = f.read();
-    if (r.minutes === undefined) return undefined;
-    const base = r.free ?? Math.max(0, r.minutes - r.delay);
-    const span = Math.max(r.minutes, r.usual ?? 0, base) * 1.12 || 1;
-    return {
-      free: Math.min(100, (Math.min(base, r.minutes) / span) * 100),
-      late: Math.max(0, ((r.minutes - Math.min(base, r.minutes)) / span) * 100),
-      usual: r.usual ? Math.min(100, (r.usual / span) * 100) : undefined,
-    };
-  });
   const level = () => worst()?.read().level ?? "clear";
+  /* Under the time: the roads and the distance for the way home from here,
+     how it flows for a TomTom route. */
+  const heroLine = () => {
+    const f = focus();
+    if (!f) return "TomTom has no reading";
+    const r = f.read();
+    const km = r.km !== undefined ? `${Math.round(r.km)} km` : "";
+    if (f.route.here) return [shortVia(r.via) ? `via ${shortVia(r.via)}` : "", km].filter(Boolean).join(" · ");
+    const how = r.delay >= 1 && r.level !== "clear" ? `${r.word} +${Math.round(r.delay)} min` : r.word;
+    return [how, km].filter(Boolean).join(" · ");
+  };
   const focusTitle = () => {
     const f = focus();
     if (!f) return "No route right now";
@@ -480,54 +516,48 @@ export function RoutesSummary(props: {
       data-many={legs().length > 4}
       data-fit={width() && width() < 300 ? "tile" : undefined}
       data-slim={width() > 0 && width() < 240}
-      {...(props.onOpen ? openable(props.onOpen, props.title ?? "Routes") : {})}
+      {...(props.onOpen ? openable(() => props.onOpen!(focus()?.route), props.title ?? "Routes") : {})}
     >
       <header class="rb-rsx-top">
         <span>{props.title ?? "Routes"}</span>
         <Show when={worst()?.read().updated}>{(when) => <small>{sinceLabel(when())}</small>}</Show>
       </header>
 
-      {/* The trip that matters now: where to, how it flows, how long and
-          when you would be there, and the time it takes against free roads. */}
-      <section class="rb-rsx-hero" data-level={focus()?.read().level ?? "clear"} data-down={!focus()}>
+      {/* The trip that matters now, plainly: where to, how long, when you
+          would be there, and one quiet line under it. */}
+      <section
+        class="rb-rsx-hero"
+        data-level={focus()?.read().level ?? "clear"}
+        data-down={!focus()}
+        data-here={focus()?.route.here === true}
+      >
         <div class="rb-rsx-head">
           <span class="rb-rsx-icon">
-            <Icon icon={focus()?.route.back ? "mdi:home-outline" : "mdi:car-outline"} width="18" />
+            <Icon icon={focus()?.route.back ? "mdi:home-variant-outline" : "mdi:car-outline"} width="16" />
           </span>
           <strong class="rb-truncate">{focusTitle()}</strong>
-          <span class="rb-rsx-chip">
-            <i />
-            {focusState()}
-          </span>
         </div>
-        <Show when={focus()?.route.here && focus()?.read().via}>
-          <span class="rb-rsx-via rb-truncate">via {focus()!.read().via}</span>
-        </Show>
         <div class="rb-rsx-figures">
-          {/* A long way as hours and minutes: 4:22 h reads, 262 min does not. */}
           <div class="rb-rsx-big">
-            <b>{long() ? `${Math.floor(long()! / 60)}:${String(Math.round(long()! % 60)).padStart(2, "0")}` : (focus()?.read().minutes ?? "–")}</b>
-            <small>{long() ? "h" : "min"}</small>
+            <Duration minutes={focus()?.read().minutes} />
           </div>
-          <Show when={focus() && !focus()!.read().down}>
+          <Show when={focus() && !focus()!.read().down && focus()!.read().arrive}>
             <div class="rb-rsx-arrive">
               <small>Arrive</small>
-              <b>{focus()!.read().arrive || "–"}</b>
-              <Show when={focus()!.read().km !== undefined}>
-                <span>{focus()!.read().km!.toLocaleString(undefined, { maximumFractionDigits: 0 })} km</span>
-              </Show>
+              <b>{focus()!.read().arrive}</b>
             </div>
           </Show>
         </div>
-        <Show when={bar()}>
-          {(b) => (
-            <div class="rb-rsx-bar" aria-hidden="true">
-              <i class="rb-rsx-bar-free" style={{ width: `${b().free}%` }} />
-              <i class="rb-rsx-bar-late" style={{ width: `${b().late}%` }} />
-              <Show when={b().usual !== undefined}>
-                <em style={{ left: `${b().usual}%` }} title="Usual" />
-              </Show>
-            </div>
+        <span class="rb-rsx-line rb-truncate">
+          <i />
+          {heroLine()}
+        </span>
+        {/* The way home: its motorways as their signs. */}
+        <Show when={focus()?.route.here && shortVia(focus()!.read().via)}>
+          {(roads) => (
+            <span class="rb-rsx-shields">
+              <For each={roads().split(" · ")}>{(road) => <span class="rb-tdx-road">{road}</span>}</For>
+            </span>
           )}
         </Show>
       </section>
@@ -561,5 +591,223 @@ export function RoutesSummary(props: {
         </For>
       </ul>
     </article>
+  );
+}
+
+/* ---------- one route, in full: the overlay ---------- */
+
+const routeTitle = (route: Route) =>
+  route.here ? "Home from here" : route.back ? `Home from ${route.name}` : `To ${route.name}`;
+
+/**
+ * The overlay the Routes card opens: the route it was showing, in full —
+ * how long now and when you would arrive, the map, the times against free
+ * roads and the usual, the roads Waze takes or what TomTom reports on the
+ * way (traffic, speed cameras), and the last day of travel times — with the
+ * day's other routes as chips to look at instead.
+ */
+export function RouteDetail(props: {
+  routes: Route[];
+  /** The route to open on (the card's), by key. */
+  start?: string;
+  zones?: EntityView[];
+  places?: string[];
+  roads?: boolean;
+  days?: readonly string[];
+}) {
+  const today = new Date().getDay();
+  const list = createMemo(() => routesToday(props.routes, routeDays(props.days), today));
+  const [picked, setPicked] = createSignal<string | undefined>(props.start);
+  const route = createMemo(() => list().find((r) => r.key === picked()) ?? list()[0] ?? props.routes[0]);
+  return (
+    <div class="rb-tdx-panel">
+      <Show when={list().length > 1}>
+        <div class="rb-tdx-chips" role="tablist" aria-label="Routes">
+          <For each={list()}>
+            {(entry) => (
+              <button
+                type="button"
+                role="tab"
+                class="rb-tdx-chip"
+                data-on={entry.key === route()?.key}
+                aria-selected={entry.key === route()?.key}
+                onClick={() => setPicked(entry.key)}
+              >
+                <Icon icon={entry.back ? "mdi:home-variant-outline" : "mdi:car-outline"} width="15" />
+                <span class="rb-truncate">{routeTitle(entry)}</span>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={route()} keyed>
+        {(current) => <TripDetail route={current} zones={props.zones ?? []} places={props.places} roads={props.roads} />}
+      </Show>
+    </div>
+  );
+}
+
+function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[]; roads?: boolean }) {
+  const r = useRoute(() => props.route);
+  /* The ends: Waze's own start and end, else home and the zone of the name. */
+  const ends = createMemo((): { from: Place; to: Place } | undefined => {
+    if (props.route.here) {
+      const from = r().origin;
+      const to = r().destination;
+      return from && to ? { from: { ...from, label: "Here" }, to: { ...to, label: "Home" } } : undefined;
+    }
+    return endsOf(props.route, props.zones, props.places);
+  });
+  const [road, setRoad] = createSignal<[number, number][] | undefined>();
+  createEffect(
+    on(
+      () => (props.roads && ends() ? JSON.stringify(ends()) : ""),
+      (key) => {
+        setRoad(undefined);
+        const e = ends();
+        if (key && e) void roadBetween(e.from, e.to).then((line) => setRoad(line));
+      },
+    ),
+  );
+  const roadsList = () =>
+    (r().via ?? "")
+      .split(";")
+      .map((part) => part.trim())
+      .filter(Boolean);
+  const speed = () => (r().km && r().minutes ? Math.round(r().km! / (r().minutes! / 60)) : undefined);
+  const clock = (when: string | undefined) =>
+    when ? new Date(when).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : undefined;
+
+  return (
+    <section class="rb-tdx" data-level={r().down ? "down" : r().level} data-here={props.route.here === true}>
+      <header class="rb-tdx-head">
+        <span class="rb-tdx-icon">
+          <Icon icon={props.route.back ? "mdi:home-variant-outline" : "mdi:car-outline"} width="20" />
+        </span>
+        <div class="rb-tdx-titles">
+          <h3 class="rb-truncate">{routeTitle(props.route)}</h3>
+          <span>
+            {props.route.here ? "From where you are, live" : props.route.back ? "Way back" : "Way there"}
+            <Show when={r().updated}> · updated {sinceLabel(r().updated)}</Show>
+          </span>
+        </div>
+        <span class="rb-tdx-pill">
+          <i />
+          {r().down ? "No route" : r().word}
+        </span>
+      </header>
+
+      <div class="rb-tdx-hero">
+        <div class="rb-rsx-big">
+          <Duration minutes={r().down ? undefined : r().minutes} />
+        </div>
+        <div class="rb-tdx-when">
+          <div>
+            <small>Arrive</small>
+            <b>{r().down ? "–" : r().arrive || "–"}</b>
+          </div>
+          <div>
+            <small>Distance</small>
+            <b>{r().km !== undefined ? `${r().km!.toLocaleString(undefined, { maximumFractionDigits: 1 })} km` : "–"}</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="rb-tdx-map">
+        <Show
+          when={ends()}
+          fallback={
+            <p class="rb-trip-map-missing">
+              <Icon icon="mdi:map-marker-question-outline" width="16" />
+              No map: add a zone named “{props.route.name}” in Home Assistant, or the place in the card's routePlaces setting.
+            </p>
+          }
+        >
+          {(e) => <RouteMap from={e().from} to={e().to} line={road()} />}
+        </Show>
+      </div>
+
+      {/* The times: against free roads and the usual for a TomTom route, the
+          pace for the way home from here. */}
+      <div class="rb-tdx-grid">
+        <Show
+          when={!props.route.here}
+          fallback={
+            <>
+              <div><small>Average</small><b>{speed() ? `${speed()} km/h` : "–"}</b></div>
+              <div><small>Roads</small><b>{roadsList().length || "–"}</b></div>
+            </>
+          }
+        >
+          <div><small>Free roads</small><b>{r().free !== undefined ? `${Math.round(r().free!)} min` : "–"}</b></div>
+          <div><small>Usual</small><b>{r().usual !== undefined ? `${Math.round(r().usual!)} min` : "–"}</b></div>
+          <div data-tone={r().delay >= 1 ? r().level : undefined}><small>Delay</small><b>{r().delay >= 1 ? `+${Math.round(r().delay)} min` : "None"}</b></div>
+          <div><small>Average</small><b>{speed() ? `${speed()} km/h` : "–"}</b></div>
+        </Show>
+      </div>
+
+      {/* Waze's roads, in the order driven. */}
+      <Show when={props.route.here && roadsList().length}>
+        <div class="rb-tdx-section">
+          <h4>The way</h4>
+          <ol class="rb-tdx-roads">
+            <For each={roadsList()}>
+              {(part, index) => (
+                <li>
+                  <span class="rb-tdx-road">{part}</span>
+                  <Show when={index() < roadsList().length - 1}>
+                    <Icon icon="mdi:chevron-right" width="16" />
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ol>
+        </div>
+      </Show>
+
+      {/* What TomTom sees on the way. */}
+      <Show when={!props.route.here}>
+        <div class="rb-tdx-section">
+          <h4>On the way</h4>
+          <div class="rb-tdx-alerts">
+            <div data-on={r().reports > 0}>
+              <Icon icon="mdi:car-brake-alert" width="18" />
+              <b>{r().reports}</b>
+              <span>
+                traffic report{r().reports === 1 ? "" : "s"}
+                <Show when={r().reportsNew > 0}> · {r().reportsNew} new</Show>
+              </span>
+            </div>
+            <div data-on={r().cameras > 0}>
+              <Icon icon="mdi:cctv" width="18" />
+              <b>{r().cameras}</b>
+              <span>
+                speed camera{r().cameras === 1 ? "" : "s"}
+                <Show when={r().fixed || r().redlight}>
+                  {" · "}
+                  {[r().fixed ? `${r().fixed} fixed` : "", r().redlight ? `${r().redlight} red light` : ""].filter(Boolean).join(", ")}
+                </Show>
+              </span>
+            </div>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={props.route.travel}>
+        <div class="rb-tdx-section">
+          <h4>Last 24 hours</h4>
+          <div class="rb-trip-chart">
+            <Spark entityId={props.route.travel!} hours={24} interactive caption="Travel time" tone="var(--tdx-tone)" />
+          </div>
+        </div>
+      </Show>
+
+      <footer class="rb-tdx-foot">
+        <Show when={r().changed}>
+          <span>Route changed {clock(r().changed)}</span>
+        </Show>
+        <span>{props.route.here ? "Powered by Waze" : "TomTom"}</span>
+      </footer>
+    </section>
   );
 }
