@@ -735,6 +735,10 @@ function RoomBoard(props: { config: Config }) {
   const playsNow = (player: EntityView) =>
     isPlaying(player) &&
     (player.state !== "on" || !!(attr<string>(player, "media_title", "") || attr<string>(player, "media_channel", "") || attr<string>(player, "app_name", "")));
+  /* A group of speakers (Home Assistant's media player group) only repeats
+     what its members play: the dock shows the members, never the group. */
+  const isGroup = (player: EntityView) =>
+    haStore.entityRegistry[player.id]?.platform === "group" || Array.isArray(player.attributes?.["entity_id"]);
   const isLive = (player: EntityView) => {
     graceTick();
     if (playsNow(player)) return true;
@@ -747,7 +751,7 @@ function RoomBoard(props: { config: Config }) {
       const names = new Set<string>();
       const out: EntityView[] = [];
       for (const player of tvPlayers()) {
-        if (own.has(player.id) || player.isHidden || !isLive(player)) continue;
+        if (own.has(player.id) || player.isHidden || isGroup(player) || !isLive(player)) continue;
         const name = (player.friendlyName ?? player.id).trim().toLowerCase();
         if (names.has(name)) continue;
         names.add(name);
@@ -2008,7 +2012,7 @@ function RoomBoard(props: { config: Config }) {
   /* The dock's players: the room's own while one of them is on, else what
      is on elsewhere in the house, first. */
   const dockPlayers = createMemo(() => {
-    const own = cardPlayers();
+    const own = cardPlayers().filter((player) => !isGroup(player));
     if (own.some(isLive) || !housePlaying().length) return own;
     return [...housePlaying(), ...own];
   });
