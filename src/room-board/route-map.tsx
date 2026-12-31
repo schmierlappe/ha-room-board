@@ -36,6 +36,8 @@ export function RouteMap(props: {
   lineBy?: string;
   slow?: Slow[];
   spots?: Spot[];
+  /** The start is where one is now: a live location dot, not a pin. */
+  live?: boolean;
   /** What the map opens on, when not the whole road. */
   fit?: { lat: number; lon: number }[];
 }) {
@@ -105,7 +107,7 @@ export function RouteMap(props: {
     const a0 = project(maxLat, minLon, 0);
     const b0 = project(minLat, maxLon, 0);
     /* Camera signs sit anywhere in the frame, not only at its ends. */
-    const [mw, mh] = props.fit?.length ? [96, 110] : [48, 56];
+    const [mw, mh] = props.fit?.length ? [96, 120] : [56, 84];
     const fitW = Math.log2(Math.max(1, w - mw) / Math.max(1e-9, b0.x - a0.x));
     const fitH = Math.log2(Math.max(1, h - mh) / Math.max(1e-9, b0.y - a0.y));
     const fitted = Math.max(3, Math.min(15, fitW, fitH));
@@ -115,7 +117,8 @@ export function RouteMap(props: {
     const a = project(maxLat, minLon, zoom);
     const b = project(minLat, maxLon, zoom);
     const left = (a.x + b.x) / 2 - w / 2 + pan().x;
-    const top = (a.y + b.y) / 2 - h / 2 + pan().y;
+    /* A touch higher than the middle: the names hang under the pins. */
+    const top = (a.y + b.y) / 2 - h / 2 + 12 + pan().y;
     const at = (lat: number, lon: number) => {
       const p = project(lat, lon, zoom);
       return { x: p.x - left, y: p.y - top };
@@ -131,7 +134,17 @@ export function RouteMap(props: {
     }
     const draw = (line: [number, number][]) =>
       line.map(([lon, lat]) => at(lat, lon)).map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-    const path = draw(points);
+    /* No road known: a gentle arc between the ends, not a ruler line. */
+    const arc = () => {
+      const s0 = at(props.from.lat, props.from.lon);
+      const e0 = at(props.to.lat, props.to.lon);
+      const dx = e0.x - s0.x;
+      const dy = e0.y - s0.y;
+      const bend = 0.14;
+      const c = { x: (s0.x + e0.x) / 2 - dy * bend, y: (s0.y + e0.y) / 2 + dx * bend };
+      return `M${s0.x.toFixed(1)},${s0.y.toFixed(1)} Q${c.x.toFixed(1)},${c.y.toFixed(1)} ${e0.x.toFixed(1)},${e0.y.toFixed(1)}`;
+    };
+    const path = props.line?.length ? draw(points) : arc();
     const slow = (props.slow ?? []).filter((s) => s.points.length > 1).map((s) => ({ d: draw(s.points), level: s.level }));
     const spots = (props.spots ?? []).map((spot) => ({ ...spot, ...at(spot.lat, spot.lon) })).filter((p) => p.x >= -8 && p.y >= -8 && p.x <= w + 8 && p.y <= h + 8);
     return { tiles, tile, path, slow, spots, start: at(props.from.lat, props.from.lon), end: at(props.to.lat, props.to.lon) };
@@ -148,7 +161,8 @@ export function RouteMap(props: {
         )}
       </For>
       <svg class="rb-trip-svg" width={size().w} height={size().h} aria-hidden="true">
-        <path d={view().path} class="rb-trip-road-casing" />
+        <path d={view().path} class="rb-trip-road-glow" data-dashed={!props.line?.length} />
+        <path d={view().path} class="rb-trip-road-casing" data-dashed={!props.line?.length} />
         <path d={view().path} class="rb-trip-road" data-dashed={!props.line?.length} />
         <For each={view().slow}>{(s) => <path d={s.d} class="rb-trip-road-slow" data-level={s.level} />}</For>
       </svg>
@@ -165,27 +179,32 @@ export function RouteMap(props: {
           </span>
         )}
       </For>
-      <span class="rb-trip-pin rb-trip-pin--from" style={{ left: `${view().start.x}px`, top: `${view().start.y}px` }}>
+      <span class="rb-trip-pin rb-trip-pin--from" data-live={props.live === true} style={{ left: `${view().start.x}px`, top: `${view().start.y}px` }}>
         <i />
         <small>{props.from.label}</small>
       </span>
       <span class="rb-trip-pin rb-trip-pin--to" style={{ left: `${view().end.x}px`, top: `${view().end.y}px` }}>
-        <Icon icon="mdi:flag-checkered" width="16" />
+        <b>
+          <Icon icon={/^home$/i.test(props.to.label) ? "mdi:home-variant" : "mdi:flag-checkered"} width="15" />
+        </b>
         <small>{props.to.label}</small>
       </span>
       <Show when={!props.line?.length}>
-        <span class="rb-trip-map-note">As the crow flies</span>
+        <span class="rb-trip-map-note">
+          <Icon icon="mdi:map-marker-distance" width="13" />
+          As the crow flies
+        </span>
       </Show>
       <div class="rb-trip-zoom">
         <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1)}>
-          <Icon icon="mdi:plus" width="18" />
+          <Icon icon="mdi:plus" width="16" />
         </button>
         <button type="button" aria-label="Zoom out" onClick={() => zoomBy(-1)}>
-          <Icon icon="mdi:minus" width="18" />
+          <Icon icon="mdi:minus" width="16" />
         </button>
         <Show when={extra() !== 0 || pan().x !== 0 || pan().y !== 0}>
           <button type="button" aria-label="Back to the route" onClick={reset}>
-            <Icon icon="mdi:fit-to-screen-outline" width="17" />
+            <Icon icon="mdi:fit-to-screen-outline" width="15" />
           </button>
         </Show>
       </div>

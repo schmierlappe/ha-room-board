@@ -820,6 +820,7 @@ function TripDetail(props: { route: Route; zones: EntityView[]; places?: string[
               to={e().to}
               line={ttLine() ?? road()}
               lineBy={ttLine() ? "TomTom" : undefined}
+              live={props.route.here === true}
               slow={slow()}
               spots={along().map((s) => ({ lat: s.lat, lon: s.lon, kind: s.kind, limit: s.limit, label: s.summary }))}
               /* The way home is long and the cameras are around you: open on
