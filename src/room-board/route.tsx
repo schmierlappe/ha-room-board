@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, mapArray, on, onCleanup, onMount, type Accessor } from "solid-js";
 import { RouteMap, roadBetween, type Place } from "./route-map";
-import { Icon, useEntity, type EntityView } from "@glasshome/widget-sdk";
+import { Icon, getEntityView, useEntity, type EntityView } from "@glasshome/widget-sdk";
 import { state as haStore } from "../ha/store";
 import { Spark } from "./spark";
 import { openable, sinceLabel } from "./util";
@@ -25,6 +25,9 @@ export type Route = {
   newCameras?: string;
   /** Every entity of the route, kept off the board's own readings. */
   all: string[];
+  /** The way home from wherever one is: a Waze or Google travel time whose
+      start follows a person, shown only while away. */
+  here?: boolean;
 };
 
 const ROLE: [keyof Route, RegExp][] = [
@@ -40,13 +43,32 @@ const isRoute = (device: { model?: string | null; manufacturer?: string | null }
   /tomtom/i.test(device.manufacturer ?? "") && /^route$/i.test(device.model ?? "");
 
 export function routesFor(areaId: string | undefined, isHome: boolean): Route[] {
-  return routesWhere((area) => (area ? area === areaId : isHome));
+  const fixed = routesWhere((area) => (area ? area === areaId : isHome));
+  return isHome ? [...hereRoutes(), ...fixed] : fixed;
 }
 
 /** Every TomTom route in the house, or those of one area (room-routes-card). */
 export function allRoutes(areaId?: string): Route[] {
-  return routesWhere((area) => !areaId || area === areaId);
+  const fixed = routesWhere((area) => !areaId || area === areaId);
+  return areaId ? fixed : [...hereRoutes(), ...fixed];
 }
+
+/* Travel times that start where a person is (Waze Travel Time and Google
+   Travel Time take a person or a tracker as their origin): the way home
+   from here, on holiday or anywhere away. */
+const HERE_PLATFORMS = /^(waze_travel_time|google_travel_time)$/;
+
+function hereRoutes(): Route[] {
+  const out: Route[] = [];
+  for (const [id, entry] of Object.entries(haStore.entityRegistry)) {
+    if (!entry || entry.disabled_by || !id.startsWith("sensor.") || !HERE_PLATFORMS.test(entry.platform ?? "")) continue;
+    out.push({ key: id, name: "From here", back: true, here: true, travel: id, all: [id] });
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** A way home from here counts only while one is away from home. */
+const AWAY_KM = 2;
 
 function routesWhere(wantArea: (area: string | null | undefined) => boolean): Route[] {
   const devices = haStore.devices;
@@ -110,7 +132,7 @@ function useRoute(route: () => Route) {
     const free = Number(t?.attributes?.["travel_time_no_traffic_minutes"]);
     const usual = Number(t?.attributes?.["travel_time_historic_minutes"]);
     const late = num(delay()) ?? Number(t?.attributes?.["traffic_delay_minutes"]);
-    const km = num(length()) ?? Number(t?.attributes?.["distance_km"]);
+    const km = num(length()) ?? Number(t?.attributes?.["distance_km"] ?? t?.attributes?.["distance"]);
     const error = t?.attributes?.["error"];
     const lvl = level(Number.isFinite(late) ? late : undefined, Number.isFinite(free) ? free : undefined);
     return {
@@ -122,7 +144,8 @@ function useRoute(route: () => Route) {
       reports: num(reports()) ?? 0,
       cameras: num(cameras()) ?? 0,
       level: lvl,
-      word: LEVEL_WORD[lvl],
+      word: route().here ? "With traffic" : LEVEL_WORD[lvl],
+      via: typeof t?.attributes?.["route"] === "string" ? (t.attributes["route"] as string) : undefined,
       arrive: clockIn(minutes, now()),
       updated: (t?.attributes?.["computed_at"] as string | undefined) ?? t?.lastUpdated,
       down: !t || t.state === "unavailable" || t.state === "unknown" || (typeof error === "string" && !!error),
@@ -237,7 +260,8 @@ function RouteRow(props: { route: Route; zones: EntityView[]; places?: string[];
 export function RoutesPanel(props: { routes: Route[]; zones?: EntityView[]; places?: string[]; roads?: boolean }) {
   return (
     <div class="rb-trip-panel">
-      <For each={props.routes}>
+      {/* A way home from here has no fixed ends to draw a map between. */}
+      <For each={props.routes.filter((route) => !route.here)}>
         {(route) => <RouteRow route={route} zones={props.zones ?? []} places={props.places} roads={props.roads} />}
       </For>
     </div>
@@ -342,6 +366,11 @@ export function RoutesSummary(props: {
   /* A place kept to some days is on the card only on them. */
   const shown = createMemo(() =>
     props.routes.filter((route) => {
+      if (route.here) {
+        const view = getEntityView(route.travel!);
+        const km = Number(view?.attributes?.["distance"] ?? view?.attributes?.["distance_km"]);
+        return Number.isFinite(km) && km > AWAY_KM;
+      }
       const days = schedule().get(placeName(route.name));
       return !days || days.has(today());
     }),
@@ -376,6 +405,9 @@ export function RoutesSummary(props: {
   const hourTick = setInterval(() => setHour(new Date().getHours()), 60_000);
   onCleanup(() => clearInterval(hourTick));
   const focus = createMemo(() => {
+    /* Away from home, the way back is the trip, whatever the day. */
+    const home = live().find((leg) => leg.route.here);
+    if (home) return home;
     const wantBack = hour() >= 12;
     /* A day's place leads whatever the traffic elsewhere: that is the trip. */
     const name = leadName();
@@ -388,6 +420,10 @@ export function RoutesSummary(props: {
     if (!w || w.read().level !== "clear") return w;
     return live().find((leg) => leg.route.back === wantBack) ?? live()[0];
   });
+  const long = () => {
+    const minutes = focus()?.read().minutes;
+    return minutes !== undefined && minutes >= 90 ? minutes : undefined;
+  };
   /* The trip's own picture: how long it takes now against free roads. */
   const bar = createMemo(() => {
     const f = focus();
@@ -406,6 +442,7 @@ export function RoutesSummary(props: {
   const focusTitle = () => {
     const f = focus();
     if (!f) return "No route right now";
+    if (f.route.here) return "Home from here";
     return f.route.back ? `Home from ${f.route.name}` : `To ${f.route.name}`;
   };
   const focusState = () => {
@@ -463,10 +500,14 @@ export function RoutesSummary(props: {
             {focusState()}
           </span>
         </div>
+        <Show when={focus()?.route.here && focus()?.read().via}>
+          <span class="rb-rsx-via rb-truncate">via {focus()!.read().via}</span>
+        </Show>
         <div class="rb-rsx-figures">
+          {/* A long way as hours and minutes: 4:22 h reads, 262 min does not. */}
           <div class="rb-rsx-big">
-            <b>{focus()?.read().minutes ?? "–"}</b>
-            <small>min</small>
+            <b>{long() ? `${Math.floor(long()! / 60)}:${String(Math.round(long()! % 60)).padStart(2, "0")}` : (focus()?.read().minutes ?? "–")}</b>
+            <small>{long() ? "h" : "min"}</small>
           </div>
           <Show when={focus() && !focus()!.read().down}>
             <div class="rb-rsx-arrive">
@@ -492,8 +533,10 @@ export function RoutesSummary(props: {
       </section>
 
       {/* Every place as one plain row: there and back. */}
+      {/* Away from home only the way back matters, and it is the panel
+          above: the everyday places come back once home again. */}
       <ul class="rb-rsx-list">
-        <For each={groups()}>
+        <For each={focus()?.route.here ? [] : groups().filter((group) => !(group.there ?? group.back)?.route.here)}>
           {(group) => (
             <li class="rb-rsx-row" data-lead={placeName(group.name) === leadName()}>
               <span class="rb-rsx-name">

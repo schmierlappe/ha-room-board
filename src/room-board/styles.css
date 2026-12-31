@@ -20380,3 +20380,5 @@
 .rb-rsx[data-fit="tile"] .rb-rsx-arrive > span { display: none; }
 .rb-rsx[data-fit="tile"] .rb-rsx-arrive > b { font-size: 1.1rem; }
 .rb-rsx[data-fit="tile"] .rb-rsx-list { gap: 0.3rem; }
+.rb-rsx-via { margin-top: -0.35rem; font-size: 0.74rem; color: var(--rb-dim); }
+.rb-rsx[data-fit="tile"] .rb-rsx-head > strong { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
