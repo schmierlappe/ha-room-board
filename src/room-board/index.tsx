@@ -729,9 +729,15 @@ function RoomBoard(props: { config: Config }) {
   /** When each player stopped playing, while that is under the grace. */
   const stoppedAt = new Map<string, number>();
   const [graceTick, setGraceTick] = createSignal(0);
+  /* Playing for the dock: "on" counts only with something on it (a
+     receiver's channel, an app) — a group of speakers is "on" with nothing
+     playing at all. */
+  const playsNow = (player: EntityView) =>
+    isPlaying(player) &&
+    (player.state !== "on" || !!(attr<string>(player, "media_title", "") || attr<string>(player, "media_channel", "") || attr<string>(player, "app_name", "")));
   const isLive = (player: EntityView) => {
     graceTick();
-    if (isPlaying(player)) return true;
+    if (playsNow(player)) return true;
     return isOn(player) && Date.now() - (stoppedAt.get(player.id) ?? 0) < DOCK_GRACE;
   };
   const housePlaying = createMemo(
@@ -805,7 +811,7 @@ function RoomBoard(props: { config: Config }) {
     const now = Date.now();
     let stopped = false;
     for (const player of [...cardPlayers(), ...tvPlayers()]) {
-      if (isPlaying(player)) {
+      if (playsNow(player)) {
         playingNow.add(player.id);
         stoppedAt.delete(player.id);
       } else if (playingNow.delete(player.id)) {
