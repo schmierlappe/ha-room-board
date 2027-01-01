@@ -2254,15 +2254,6 @@ function RoomBoard(props: { config: Config }) {
             onClick={() => setRoomsOpen((was) => !was)}
           />
         </Show>
-        {/* The player when nothing is playing: no row above to open it from. */}
-        <Show when={homeDock() && !playerUp()}>
-          <NavItem
-            icon="mdi:play-circle-outline"
-            label="Media"
-            active={panel() === "media"}
-            onClick={() => openPanel("media")}
-          />
-        </Show>
         <Show
           when={nav.uptime}
           fallback={
