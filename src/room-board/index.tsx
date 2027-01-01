@@ -2031,7 +2031,10 @@ function RoomBoard(props: { config: Config }) {
       .filter(([id, entry]) => id.startsWith("media_player.") && entry?.platform === "universal" && !entry.disabled_by)
       .map(([id]) => id)
       .sort((a, b) => Number(/current|now|playing/i.test(b)) - Number(/current|now|playing/i.test(a)) || a.localeCompare(b));
-    return universal[0] ?? "";
+    if (universal[0]) return universal[0];
+    /* One from YAML without a unique id is in no registry: known by the
+       child it names while one of its players is on. */
+    return tvPlayers().find((player) => !!attr<string>(player, "active_child", ""))?.id ?? "";
   });
   const nowPlayingEntity = useEntities(() => (nowPlayingId() ? [nowPlayingId()] : []));
   const nowPlayingChild = useEntities(() => {
