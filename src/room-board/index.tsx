@@ -106,6 +106,7 @@ import {
   type RoomLayout,
   type Size,
 } from "./arrange";
+import { dragToClose, tileColumns } from "./sheet-drag";
 import { AreaTile } from "./roomstatus";
 /* The weather scenes are the weather widget's own drawings, and they come
    with the widget's own stylesheet — both are prefixed, so the two live in
@@ -593,6 +594,8 @@ function RoomBoard(props: { config: Config }) {
 
   const [index, setIndex] = createSignal(lastRoom.get(roomsKey()) ?? 0);
   const [roomsOpen, setRoomsOpen] = createSignal(false);
+  let areaScrim: HTMLButtonElement | undefined;
+  let areaTiles: HTMLDivElement | undefined;
   createEffect(() => lastRoom.set(roomsKey(), index()));
 
   /* Clamped rather than stored: a room removed in settings would otherwise
@@ -2369,11 +2372,23 @@ function RoomBoard(props: { config: Config }) {
                 <button
                   type="button"
                   class="rb-areasheet-scrim"
+                  ref={areaScrim}
                   tabIndex={-1}
                   aria-label="Close"
                   onClick={() => setRoomsOpen(false)}
                 />
-                <div class="rb-areasheet-panel" role="dialog" aria-label="Areas">
+                <div
+                  class="rb-areasheet-panel"
+                  role="dialog"
+                  aria-label="Areas"
+                  ref={(el) =>
+                    dragToClose(el, {
+                      scroller: () => areaTiles,
+                      scrim: () => areaScrim,
+                      onClose: () => setRoomsOpen(false),
+                    })
+                  }
+                >
                   <span class="rb-areasheet-grip" />
                   <header class="rb-areasheet-head">
                     <h2>Areas</h2>
@@ -2387,7 +2402,13 @@ function RoomBoard(props: { config: Config }) {
                       <Icon icon="mdi:close" width="18" />
                     </button>
                   </header>
-                  <div class="rb-areasheet-tiles">
+                  {/* Every area at once: the columns follow how many there
+                      are, the rows share the height that is left. */}
+                  <div
+                    class="rb-areasheet-tiles"
+                    ref={areaTiles}
+                    style={{ "--rb-area-cols": String(tileColumns(rooms().length, size().w, size().h)) }}
+                  >
                     <Index each={rooms()}>
                       {(room, position) => {
                         const name = () => room().label || room().area || "Room";

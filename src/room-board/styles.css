@@ -18176,8 +18176,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-  max-height: 78%;
+  max-height: 92%;
   padding: 0.5rem var(--rb-pad, 1rem) calc(1rem + var(--rb-safe-foot, 0px));
+  will-change: transform;
   border-radius: 1.6rem 1.6rem 0 0;
   color: var(--rb-ink);
   background: var(--rb-popover, var(--rb-card, #14161c));
@@ -18218,7 +18219,10 @@
 }
 .rb-areasheet-tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--rb-area-cols, 2), minmax(0, 1fr));
+  /* As tall as a tile likes to be, less when the sheet is full: all of them
+     fit. Only a board of very many areas on a very short screen scrolls. */
+  grid-auto-rows: minmax(3rem, 8.4rem);
   gap: 0.55rem;
   min-height: 0;
   overflow-y: auto;
@@ -18236,8 +18240,9 @@
   justify-content: space-between;
   gap: 0.6rem;
   min-width: 0;
-  height: 8.4rem;
-  padding: 0.7rem 0.75rem 0.75rem;
+  min-height: 0;
+  container: rb-areatile / size;
+  padding: 0.6rem 0.65rem;
   border: 0;
   border-radius: 1.25rem;
   overflow: hidden;
@@ -18346,6 +18351,27 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rb-rs-tone) 55%, transparent);
 }
 .rb-areatile .rb-rs-chip > svg[data-icon] { color: var(--rb-rs-tone); filter: brightness(1.35); }
+
+/* A tile with less room says less: one chip, then only the name. */
+.rb-areatile .rb-rs-chip { max-width: 100%; }
+@container rb-areatile (max-width: 9rem) {
+  .rb-areatile-name { font-size: 0.88rem; }
+  .rb-areatile-icon { width: 1.9rem; height: 1.9rem; border-radius: 0.65rem; }
+  .rb-areatile-climate > b { font-size: 1rem; }
+  .rb-areatile-foot .rb-rs-chip ~ .rb-rs-chip { display: none; }
+}
+@container rb-areatile (max-height: 5.4rem) {
+  .rb-areatile-icon { width: 1.7rem; height: 1.7rem; border-radius: 0.6rem; }
+  .rb-areatile-climate > span { display: none; }
+  .rb-areatile-foot { gap: 0.15rem; }
+  .rb-areatile-name { font-size: 0.88rem; }
+}
+@container rb-areatile (max-height: 4rem) {
+  .rb-areatile-foot > :not(.rb-areatile-name) { display: none; }
+}
+@container rb-areatile (max-height: 2.6rem) {
+  .rb-areatile-icon { display: none; }
+}
 
 /* The room on screen: ringed in the primary colour, its icon filled. */
 .rb-areatile[data-current="true"] {
