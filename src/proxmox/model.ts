@@ -49,6 +49,8 @@ export type ProxNode = {
   name: string;
   online: boolean | undefined;
   cpu?: number;
+  /** The CPU sensor, for its history. */
+  cpuId?: string;
   memory?: number;
   memoryMax?: number;
   disk?: number;
@@ -305,6 +307,7 @@ function nodeOf(id: string, name: string, device: Device, list: Part[]): ProxNod
     name,
     online: status ? status === "online" : undefined,
     cpu: num(findPart(list, "node_cpu")),
+    cpuId: findPart(list, "node_cpu")?.id,
     memory: num(findPart(list, "node_memory_percentage")),
     memoryMax: bytes(findPart(list, "node_max_memory")),
     disk: diskShare(list),

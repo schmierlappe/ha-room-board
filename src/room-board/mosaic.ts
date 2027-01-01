@@ -23,6 +23,9 @@ import { clearData, clearStyle, setData, setStyle } from "./dom";
  * pulled forward to the next slot that fits it, and the figures still close.
  */
 
+/** The servers' dashboard on a phone, in its half-tile rows. */
+export const PHONE_DASH_ROWS = 9;
+
 /** What a card will accept. */
 export type Fit = "portrait" | "small" | "any";
 
@@ -221,14 +224,14 @@ export function applyMosaic(grid: HTMLElement, on: boolean, ordered?: HTMLElemen
     return;
   }
 
-  /* The servers in one card take two columns and two tiles' height, ahead of
-     the figures: whole rows, so the mosaic below still closes. */
+  /* The servers in one card are a dashboard, the whole width, ahead of the
+     figures: whole rows, so the mosaic below still closes. */
   const big = cards.filter((card) => card.classList.contains("rb-card--servers"));
   const others = cards.filter((card) => !big.includes(card));
   big.forEach((card, position) => {
     setStyle(card, "order", String(position));
-    setStyle(card, "grid-column", "span 2");
-    setStyle(card, "grid-row", "span 4");
+    setStyle(card, "grid-column", "1 / -1");
+    setStyle(card, "grid-row", `span ${PHONE_DASH_ROWS}`);
     setData(card, "shape", "big");
   });
 

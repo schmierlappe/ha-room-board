@@ -25,7 +25,7 @@
 export const layoutRoom = (room: string, narrow: boolean) => (narrow ? `${room}#phone` : room);
 
 import { clearData, clearStyle, setData, setDisabled, setStyle } from "./dom";
-import { applyMosaic } from "./mosaic";
+import { PHONE_DASH_ROWS, applyMosaic } from "./mosaic";
 
 /* The three icons the arranging controls draw. They are built by hand, outside
    Solid, so the SDK's Icon component is out of reach here; the paths are the
@@ -69,11 +69,12 @@ export function cardKey(el: HTMLElement): string {
   return name === "plex" ? "media" : name;
 }
 
-/** The five sizes: one tile, two across, two down, two by two, and a
-    16:9 picture three across and two down — bigger than the big square. */
-export type Size = "compact" | "wide" | "portrait" | "big" | "cinema" | "half";
+/** The sizes: one tile, two across, two down, two by two, and a
+    16:9 picture three across and two down — bigger than the big square. And a dashboard, for the servers only: the
+    whole width, four tiles down and a half more on a phone. */
+export type Size = "compact" | "wide" | "portrait" | "big" | "cinema" | "half" | "dash";
 
-export const SIZES: Size[] = ["compact", "wide", "portrait", "big", "cinema", "half"];
+export const SIZES: Size[] = ["compact", "wide", "portrait", "big", "cinema", "half", "dash"];
 
 const SIZE_LABEL: Record<Size, string> = {
   compact: "Small (1×1)",
@@ -82,6 +83,7 @@ const SIZE_LABEL: Record<Size, string> = {
   big: "Big (2×2)",
   cinema: "Cinema (16:9, 3×2)",
   half: "Half (½ tile: one column, half a tile high)",
+  dash: "Dashboard (full width)",
 };
 
 const SPANS: Record<Size, [number, number]> = {
@@ -91,6 +93,7 @@ const SPANS: Record<Size, [number, number]> = {
   big: [2, 2],
   cinema: [3, 2],
   half: [1, 1],
+  dash: [2, 4],
 };
 
 /* What each size tells the card about its shape, in the mosaic's words, so
@@ -103,6 +106,7 @@ const SHAPES: Record<Size, string> = {
   /* Drawn as its big design, given more room: every card has one. */
   cinema: "big",
   half: "half",
+  dash: "big",
 };
 
 export type RoomLayout = {
@@ -147,7 +151,7 @@ export function writeLayout(entries: string[], room: string, layout: RoomLayout)
 }
 
 /** The card that sums a room up (the servers in one): until somebody places
-    it, it comes first and big — in a room arranged before it existed too,
+    it, it comes first and as a dashboard — in a room arranged before it existed too,
     where a new card otherwise goes last and small. */
 const leads = (el: HTMLElement) => el.classList.contains("rb-card--servers");
 
@@ -167,17 +171,13 @@ export function orderedCards(grid: HTMLElement, order: string[]): HTMLElement[] 
 }
 
 /** The size the board gives a card of its own accord. */
-const sizeByDefault = (el: HTMLElement): Size =>
-  leads(el) ||
-  el.classList.contains("rb-card--hero") ||
-  el.classList.contains("rb-card--media") ||
-  el.classList.contains("rb-card--plex")
-    ? "big"
-    : el.classList.contains("rb-card--routes")
-      ? Number(el.dataset.legs) > 2
-        ? "big"
-        : "wide"
-      : "compact";
+const sizeByDefault = (el: HTMLElement): Size => {
+  if (leads(el)) return "dash";
+  const is = (kind: string) => el.classList.contains(`rb-card--${kind}`);
+  if (is("hero") || is("media") || is("plex")) return "big";
+  if (is("routes")) return Number(el.dataset.legs) > 2 ? "big" : "wide";
+  return "compact";
+};
 
 /** The mosaic's shapes, in the arrangement's words. */
 const FROM_SHAPE: Record<string, Size> = { small: "compact", wide: "wide", portrait: "portrait", big: "big", half: "half" };
@@ -185,9 +185,10 @@ const FROM_SHAPE: Record<string, Size> = { small: "compact", wide: "wide", portr
 export function sizeOf(el: HTMLElement, layout: RoomLayout, narrow = false): Size {
   if (layout.sizes) {
     const key = cardKey(el);
-    return layout.sizes.get(key) ?? (leads(el) && !layout.order.includes(key) ? "big" : "compact");
+    return layout.sizes.get(key) ?? (leads(el) && !layout.order.includes(key) ? "dash" : "compact");
   }
   /* A phone not yet arranged: the shape the mosaic gave the card. */
+  if (narrow && leads(el)) return "dash";
   if (narrow) return FROM_SHAPE[el.dataset.shape ?? ""] ?? "compact";
   return sizeByDefault(el);
 }
@@ -238,8 +239,10 @@ export function applyLayout(grid: HTMLElement, narrow: boolean, layout: RoomLayo
       /* On a phone the rows are half a tile high (styles.css), so every size
          takes twice its rows there — and a half tile one: two of them stack
          in the space of one small tile. */
-      const rows = narrow && size !== "half" ? down * 2 : down;
-      setStyle(card, "grid-column", size === "cinema" ? cinemaColumns(grid) : `span ${across}`);
+      let rows = narrow && size !== "half" ? down * 2 : down;
+      if (narrow && size === "dash") rows = PHONE_DASH_ROWS;
+      const columns = size === "dash" ? "1 / -1" : `span ${across}`;
+      setStyle(card, "grid-column", size === "cinema" ? cinemaColumns(grid) : columns);
       setStyle(card, "grid-row", `span ${rows}`);
       setData(card, "size", size);
       setData(card, "shape", SHAPES[size]);
@@ -308,6 +311,7 @@ export function attachControls(
            the big square again, a sixth button that changes nothing. */
         if (size === "half" && !narrow) continue;
         if (size === "cinema" && narrow) continue;
+        if (size === "dash" && !leads(card)) continue;
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.action = "size";

@@ -1,4 +1,4 @@
-import { For, Index, Show, createMemo } from "solid-js";
+import { For, Index, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { Icon } from "@glasshome/widget-sdk";
 import { clusterTitle, type Cluster, type ProxNode } from "../proxmox/model";
 import { rateDigits, type Network, type Ping } from "../unifi/model";
@@ -7,6 +7,7 @@ import { unifiVars } from "../unifi/styles";
 import { formatMs, summarise, type Monitor } from "../uptime/model";
 import { uptimeVars } from "../uptime/styles";
 import { Half } from "./half";
+import { ServerDash } from "./server-dash";
 import { CPU, MEM, level, nodeLevel, totals } from "./proxmox";
 
 /**
@@ -15,6 +16,8 @@ import { CPU, MEM, level, nodeLevel, totals } from "./proxmox";
  * a live picture of its own — the day's traffic, a blade per node, a tick per
  * monitor. The head says whether anything needs a look. Each unit opens its
  * own overlay; the head opens the one in most trouble.
+ *
+ * Given the room, it is a whole monitoring dashboard instead (server-dash.tsx).
  */
 
 type Tone = "ok" | "warn" | "alarm";
@@ -110,8 +113,38 @@ export function ServersCard(props: {
       .filter(Boolean)
       .join(" · ") || "Online";
 
+  /* By the room it has rather than the size it was given: a tile is another
+     size on every screen. */
+  let card: HTMLElement | undefined;
+  const [roomy, setRoomy] = createSignal(false);
+  onMount(() => {
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = card!;
+      if (width && height) setRoomy((width >= 320 && height >= 560) || (width >= 560 && height >= 420));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(card!);
+    onCleanup(() => watch.disconnect());
+  });
+
   return (
-    <article class="rb-card rb-card--servers" data-tone={tone()} style={{ ...unifiVars(), ...uptimeVars() }}>
+    <article ref={card} class="rb-card rb-card--servers" data-tone={tone()} data-dash={roomy() ? "" : undefined} style={{ ...unifiVars(), ...uptimeVars() }}>
+      <Show when={roomy()}>
+        <ServerDash
+          network={props.network}
+          pings={props.pings}
+          cluster={props.cluster}
+          monitors={props.monitors}
+          tone={tone()}
+          headline={headline()}
+          onHead={() => worst()?.open()}
+          onNetwork={props.onNetwork}
+          onCluster={props.onCluster}
+          onMonitors={props.onMonitors}
+        />
+      </Show>
+      <Show when={!roomy()}>
       <div class="svx">
         <button type="button" class="svx-head" onClick={() => worst()?.open()}>
           <span class="svx-orb" aria-hidden="true">
@@ -185,7 +218,7 @@ export function ServersCard(props: {
                   <b>{up().up}<i>/{up().total}</i></b>
                   <small>up</small>
                 </span>
-                <span class="svx-view svx-ticks" aria-hidden="true">
+                <span class="svx-view svx-ticks" data-many={props.monitors.length > 60 ? "" : undefined} aria-hidden="true">
                   <Index each={props.monitors}>{(monitor) => <i data-status={monitor().status} />}</Index>
                 </span>
               </button>
@@ -193,6 +226,7 @@ export function ServersCard(props: {
           </Show>
         </div>
       </div>
+      </Show>
       {/* Half a tile has one face and so one tap: the head's. */}
       <button type="button" class="svx-half" aria-label="Servers" onClick={() => worst()?.open()} />
       <Half

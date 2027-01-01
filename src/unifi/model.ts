@@ -376,10 +376,15 @@ function throughputOf(
   const rates = gatewayEntities.filter(isRate);
   const downAuto = wanFirst(rates.filter((e) => /(_rx|download|_in)\b|_rx_/.test(slugOf(e))));
   const upAuto = wanFirst(rates.filter((e) => /(_tx|upload|_out)\b|_tx_/.test(slugOf(e))));
-  const tested = (pattern: RegExp) => speedtest.find((e) => pattern.test(e.id))?.id;
+  /* A house may have two: Speedtest.net's and the gateway's own (…_dl, …_ul).
+     The one with a reading, as a test that failed says 0. */
+  const tested = (pattern: RegExp) => {
+    const found = speedtest.filter((e) => pattern.test(e.id) && isRate(e));
+    return (found.find((e) => (num(e) ?? 0) > 0) ?? found[0])?.id;
+  };
   return {
-    down: pick(options.down) ?? pick(downAuto?.id) ?? pick(tested(/download/i)),
-    up: pick(options.up) ?? pick(upAuto?.id) ?? pick(tested(/upload/i)),
+    down: pick(options.down) ?? pick(downAuto?.id) ?? pick(tested(/download|_dl(_\d+)?$/i)),
+    up: pick(options.up) ?? pick(upAuto?.id) ?? pick(tested(/upload|_ul(_\d+)?$/i)),
   };
 }
 
