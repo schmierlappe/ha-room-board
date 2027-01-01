@@ -324,6 +324,14 @@ const configSchema = defineConfig({
       "the card only on those days, and leads it then. Days: mon tue wed thu fri sat sun (or Mo Di " +
       "Mi Do Fr Sa So).",
   }),
+  nowPlaying: field.entity("media_player", {
+    title: "Player at the foot (what is playing now)",
+    description:
+      "A media player that follows whatever plays in the house — a Universal Media Player with " +
+      "the house's players as its children. The player at the foot of the board then shows only " +
+      "while it plays (or is on, like a receiver on a channel), as the child playing. Empty: the " +
+      "house's Universal Media Player when there is one, else the room's and the house's players.",
+  }),
   routeRoads: field.toggle({
     title: "Draw the road on route maps",
     default: false,
@@ -2011,12 +2019,37 @@ function RoomBoard(props: { config: Config }) {
   /* The player is up: something playing, or paused with a title on it. */
   /* The dock's players: the room's own while one of them is on, else what
      is on elsewhere in the house, first. */
+  /* What plays now, from one entity that follows the house's players (a
+     Universal Media Player): up only while it plays — or is on, as a
+     receiver is on a channel — shown as the child it is playing through. */
+  const nowPlayingId = createMemo(() => {
+    /* The picker stores a list; a YAML config may give a plain id. */
+    const raw = props.config.nowPlaying as unknown;
+    const set = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof set === "string" && set.startsWith("media_player.")) return set;
+    const universal = Object.entries(haStore.entityRegistry)
+      .filter(([id, entry]) => id.startsWith("media_player.") && entry?.platform === "universal" && !entry.disabled_by)
+      .map(([id]) => id)
+      .sort((a, b) => Number(/current|now|playing/i.test(b)) - Number(/current|now|playing/i.test(a)) || a.localeCompare(b));
+    return universal[0] ?? "";
+  });
+  const nowPlayingEntity = useEntities(() => (nowPlayingId() ? [nowPlayingId()] : []));
+  const nowPlayingChild = useEntities(() => {
+    const child = attr<string>(nowPlayingEntity()[0], "active_child", "");
+    return child ? [child] : [];
+  });
+  const NOW_STATES = new Set(["playing", "on", "buffering"]);
+  const nowPlayingUp = () => NOW_STATES.has(nowPlayingEntity()[0]?.state ?? "");
   const dockPlayers = createMemo(() => {
+    if (nowPlayingEntity().length) {
+      const shown = nowPlayingChild()[0] ?? nowPlayingEntity()[0];
+      return nowPlayingUp() && shown ? [shown] : NONE;
+    }
     const own = cardPlayers().filter((player) => !isGroup(player));
     if (own.some(isLive) || !housePlaying().length) return own;
     return [...housePlaying(), ...own];
   });
-  const playerUp = () => homeDock() && dockPlayers().some(isLive);
+  const playerUp = () => homeDock() && (nowPlayingEntity().length ? nowPlayingUp() : dockPlayers().some(isLive));
 
   /* The house's energy, from Home Assistant's energy setup. */
   const energy = createEnergy();
