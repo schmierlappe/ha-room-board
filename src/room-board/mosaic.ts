@@ -221,9 +221,21 @@ export function applyMosaic(grid: HTMLElement, on: boolean, ordered?: HTMLElemen
     return;
   }
 
-  const plan = planMosaic(cards.map(fitOf));
-  plan.forEach(({ index, shape }, position) => {
-    const card = cards[index]!;
+  /* The servers in one card take two columns and two tiles' height, ahead of
+     the figures: whole rows, so the mosaic below still closes. */
+  const big = cards.filter((card) => card.classList.contains("rb-card--servers"));
+  const others = cards.filter((card) => !big.includes(card));
+  big.forEach((card, position) => {
+    setStyle(card, "order", String(position));
+    setStyle(card, "grid-column", "span 2");
+    setStyle(card, "grid-row", "span 4");
+    setData(card, "shape", "big");
+  });
+
+  const plan = planMosaic(others.map(fitOf));
+  plan.forEach(({ index, shape }, at) => {
+    const card = others[index]!;
+    const position = big.length + at;
     setStyle(card, "order", String(position));
     /* Two columns, not the whole row: on a phone that is the row, and on a
        wider portrait screen two figures sit side by side. */

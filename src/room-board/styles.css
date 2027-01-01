@@ -20581,3 +20581,198 @@
   background: color-mix(in srgb, var(--rb-ink) 8%, transparent);
 }
 .rb-tdx-source { font-size: 0.7rem; color: var(--rb-dim); }
+
+/* ---------- the servers in one card ----------
+ *
+ * A small rack: the head, and a unit each for the network, Proxmox and
+ * Uptime Kuma, with a light down its side. Drawn to whatever size it is
+ * given (the container queries below): rows with a picture each, three
+ * columns where it is wide and low, bare lines where it is small. */
+.rb-card--servers {
+  --svx-tone: var(--up-ok);
+  position: relative;
+  grid-column: span 2;
+  grid-row: span 2;
+  padding: 0;
+  overflow: hidden;
+}
+.rb-card--servers[data-tone="warn"] { --svx-tone: var(--up-wait); }
+.rb-card--servers[data-tone="alarm"] { --svx-tone: var(--up-bad); }
+.rb-board:not([data-narrow="true"]) .rb-grid > .rb-card--servers { contain: size; }
+.svx {
+  container: svx / size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 9rem;
+  padding: 0.75rem;
+  color: var(--rb-ink);
+  background: radial-gradient(110% 60% at 0% 0%, color-mix(in srgb, var(--svx-tone) 15%, transparent), transparent 65%);
+}
+.svx button, .svx-half {
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.svx button:focus-visible { outline: 2px solid var(--rb-primary, #3b82f6); outline-offset: -2px; }
+.svx-head { display: flex; flex: none; align-items: center; gap: 0.65rem; min-width: 0; padding: 0.1rem 0.15rem; border-radius: 0.8rem; background: none; }
+.svx-orb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  color: var(--up-on);
+  background: var(--svx-tone);
+  box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--svx-tone) 22%, transparent), 0 0 1.1rem color-mix(in srgb, var(--svx-tone) 45%, transparent);
+}
+.rb-card--servers[data-tone="alarm"] .svx-orb { animation: svx-beat 1.8s ease-in-out infinite; }
+@keyframes svx-beat { 50% { box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--svx-tone) 8%, transparent); } }
+.svx-titles { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.svx-titles > small { font-size: 0.7rem; font-weight: 600; color: var(--rb-dim); }
+.svx-titles > b { font-size: 1.12rem; font-weight: 680; letter-spacing: -0.015em; }
+
+.svx-units { display: flex; flex: 1; flex-direction: column; gap: 0.45rem; min-height: 0; }
+.svx-unit {
+  --svx-unit: var(--up-ok);
+  --svx-hue: var(--uf-blue);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  flex: 1 1 0;
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.5rem 0.7rem 0.55rem 0.85rem;
+  border-radius: 0.95rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--rb-ink) 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rb-ink) 6%, transparent);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.svx-unit:hover { background: color-mix(in srgb, var(--rb-ink) 9%, transparent); }
+.svx-unit:active { transform: scale(0.985); }
+.svx-unit[data-unit="proxmox"] { --svx-hue: #e57000; }
+.svx-unit[data-unit="uptime"] { --svx-hue: var(--svx-unit); }
+.svx-unit[data-tone="warn"] { --svx-unit: var(--up-wait); }
+.svx-unit[data-tone="alarm"] { --svx-unit: var(--up-bad); }
+.svx-unit:not([data-tone="ok"]) { background: color-mix(in srgb, var(--svx-unit) 11%, transparent); }
+/* The unit's light. */
+.svx-unit::before {
+  content: "";
+  z-index: 1;
+  position: absolute;
+  left: 0.3rem;
+  top: 0.65rem;
+  bottom: 0.65rem;
+  width: 0.2rem;
+  border-radius: 1rem;
+  background: var(--svx-unit);
+  box-shadow: 0 0 0.5rem color-mix(in srgb, var(--svx-unit) 70%, transparent);
+}
+.svx-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.65rem;
+  color: var(--svx-hue);
+  background: color-mix(in srgb, var(--svx-hue) 16%, transparent);
+}
+.svx-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.svx-text > b { font-size: 0.9rem; font-weight: 650; }
+.svx-text > small { font-size: 0.72rem; color: var(--rb-dim); }
+.svx-unit:not([data-tone="ok"]) .svx-text > small { font-weight: 620; color: var(--svx-unit); }
+.svx-figure { display: flex; align-items: baseline; gap: 0.3rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.svx-figure > b { font-size: 1.3rem; font-weight: 660; letter-spacing: -0.03em; line-height: 1; }
+.svx-figure > b > i { font-style: normal; font-size: 0.68em; font-weight: 560; opacity: 0.5; }
+.svx-figure > b > i[data-way] { margin-right: 0.1em; font-weight: 700; opacity: 1; }
+.svx-figure i[data-way="down"] { color: var(--uf-blue); }
+.svx-figure i[data-way="up"] { color: var(--uf-up); }
+.svx-figure > .svx-rate-up { font-size: 0.95rem; }
+.svx-figure > small { font-size: 0.68rem; font-weight: 560; color: var(--rb-dim); }
+
+/* The picture under a unit's line. */
+.svx-view { grid-column: 1 / -1; align-self: stretch; min-width: 0; min-height: 0; }
+/* The traffic fills the unit's foot from edge to edge. */
+.svx-wave { position: relative; margin: 0 -0.7rem -0.55rem -0.85rem; }
+.svx-wave > .uf-pulse { z-index: 0; height: 100%; -webkit-mask-image: none; mask-image: none; }
+.svx-blades { display: flex; align-items: center; gap: 0.55rem; }
+.svx-blade { display: flex; flex: 1 1 0; flex-direction: column; gap: 0.22rem; min-width: 0; max-width: 11rem; }
+.svx-blade > small { overflow: hidden; font-size: 0.64rem; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; color: var(--rb-dim); }
+.svx-blade > i { --svx-bar: var(--uf-blue); display: block; height: 0.28rem; border-radius: 1rem; overflow: hidden; background: color-mix(in srgb, var(--rb-ink) 11%, transparent); }
+.svx-blade > i[data-hue="mem"] { --svx-bar: var(--uf-up); }
+.svx-blade > i[data-level="warn"] { --svx-bar: var(--up-wait); }
+.svx-blade > i[data-level="alarm"] { --svx-bar: var(--up-bad); }
+.svx-blade > i > b { display: block; height: 100%; border-radius: inherit; background: var(--svx-bar); transition: width 0.6s ease; }
+.svx-blade[data-level="off"] > small { color: var(--up-bad); }
+.svx-blade[data-level="off"] > i > b { display: none; }
+/* Six nodes and more: no room for their names. */
+.svx-blades[data-many] { gap: 0.35rem; }
+.svx-blades[data-many] > .svx-blade > small { display: none; }
+.svx-blades[data-many] > .svx-blade > i { height: 0.4rem; }
+.svx-ticks { display: flex; align-items: center; gap: clamp(1px, 0.6cqw, 0.25rem); }
+.svx-ticks > i { flex: 1 1 0; min-width: 1px; max-width: 2rem; height: min(100%, 1.5rem); border-radius: 0.3rem; background: var(--up-ok); opacity: 0.85; }
+.svx-ticks > i[data-status="down"] { background: var(--up-bad); opacity: 1; }
+.svx-ticks > i[data-status="pending"] { background: var(--up-wait); opacity: 1; }
+.svx-ticks > i[data-status="maintenance"] { background: var(--up-maint); }
+.svx-ticks > i[data-status="unknown"] { background: var(--rb-dim); opacity: 0.4; }
+
+/* Narrow: the unit's words over its figure, one rate. */
+@container svx (max-width: 15rem) {
+  .svx-titles > b { font-size: 0.95rem; white-space: normal; line-height: 1.15; }
+  .svx-unit { gap: 0.3rem 0.45rem; padding-right: 0.5rem; }
+  .svx-icon { width: 1.6rem; height: 1.6rem; border-radius: 0.5rem; }
+  .svx-text > b { font-size: 0.78rem; }
+  .svx-text > small { font-size: 0.66rem; }
+  .svx-figure > b { font-size: 1rem; }
+  .svx-figure > :is(small, .svx-rate-up), .svx-more { display: none; }
+  .svx-wave { margin-right: -0.5rem; }
+}
+/* Low: no pictures; the lines share the height. */
+@container svx (max-height: 14.5rem) {
+  .svx-unit { grid-template-rows: minmax(0, 1fr); padding-block: 0.2rem; }
+  .svx-view { display: none; }
+  .svx-unit::before { top: 0.4rem; bottom: 0.4rem; }
+}
+/* Small: three bare lines. */
+@container svx (max-height: 14.5rem) and (max-width: 15rem) {
+  .svx-titles > small, .svx-text > small { display: none; }
+  .svx-orb { width: 1.5rem; height: 1.5rem; box-shadow: none; }
+  .svx-titles > b { font-size: 0.85rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .svx-units { gap: 0.3rem; }
+  .svx-icon { width: 1.4rem; height: 1.4rem; background: none; }
+}
+/* Low but wide: three columns, each with its picture again. */
+@container svx (max-height: 14.5rem) and (min-width: 19rem) {
+  .svx-units { flex-direction: row; }
+  .svx-unit { grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr); align-content: start; gap: 0.25rem 0.4rem; padding: 0.5rem 0.5rem 0.5rem 0.75rem; }
+  .svx-icon { width: 1.5rem; height: 1.5rem; border-radius: 0.5rem; }
+  .svx-text > b { font-size: 0.78rem; }
+  .svx-text > small, .svx-more { display: none; }
+  .svx-figure { grid-column: 1 / -1; }
+  .svx-figure > b { font-size: 1.15rem; }
+  .svx-figure > .svx-rate-up { display: none; }
+  .svx-view { display: flex; }
+  .svx-wave { margin: 0 -0.5rem -0.5rem -0.75rem; }
+  .svx-blades { gap: 0.3rem; }
+  .svx-blade > small { display: none; }
+}
+/* Half a tile: one face, one tap. */
+.svx-half { display: none; }
+.rb-board[data-narrow="true"] .rb-grid > .rb-card--servers[data-shape="half"] > .svx-half {
+  display: block !important;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: none;
+}
+@media (prefers-reduced-motion: reduce) { .svx-orb { animation: none !important; } }

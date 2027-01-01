@@ -115,7 +115,9 @@ When Home Assistant has updates waiting (Home Assistant itself, add-ons, HACS, i
 
 ### Network, servers and monitors
 
-Four cards appear by themselves where they belong:
+In a room with *server* in its name, a house with at least two of UniFi, Proxmox VE and Uptime Kuma gets them in one **Servers** card: whether all is well or what needs a look, then a row each with the traffic, the nodes' load and every monitor. Tap a row for its overlay, or the headline for the one in most trouble. It stands in for the separate Network and Proxmox cards below; to have those instead, take the Servers card off with **Arrange**.
+
+Otherwise four cards appear by themselves where they belong:
 
 - **Network (UniFi):** in a room whose area holds UniFi devices, or whose name says *server*, *rack*, *network* or *unifi*. The gateway's throughput (or your speed test's), its load, clients and latency; tap for every device and Wi-Fi network.
 - **Proxmox:** in a room whose area holds Proxmox VE devices, or whose name says *server*, *rack* or *proxmox*. The nodes and their guests; tap for the whole cluster.

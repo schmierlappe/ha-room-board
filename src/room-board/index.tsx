@@ -85,6 +85,7 @@ import { UnifiBoardPanel, UnifiCard, usePingList } from "./unifi";
 import { ProxmoxBoardPanel, ProxmoxCard } from "./proxmox";
 import { SynologyCard, SynologyPanel } from "./synology";
 import { useSynology } from "./synology-model";
+import { ServersCard } from "./servers";
 import { useCluster } from "../proxmox/model";
 import { useNetwork, usePings } from "../unifi/model";
 import { groupMonitors, isMonitor, tagGroups, useMonitors } from "../uptime/model";
@@ -508,6 +509,10 @@ const CARD_LABELS: Record<string, string> = {
   vacuum: "Vacuum",
   camera: "Cameras",
   routes: "Routes",
+  servers: "Servers",
+  unifi: "Network",
+  proxmox: "Proxmox",
+  uptime: "Uptime Kuma",
 };
 
 /* The same entities in the same order: a card's list is unchanged, so the
@@ -1488,6 +1493,21 @@ function RoomBoard(props: { config: Config }) {
   );
   const cluster = useCluster(() => ({ off: !proxmoxRoom() }));
   const hasCluster = () => proxmoxRoom() && (cluster().nodes.length > 0 || cluster().guests.length > 0);
+  /* The server room in one card, where the house has two of the three: the
+     network, Proxmox and Uptime Kuma. Told from the registry rather than
+     from what has loaded — they come in a second or so apart, and the cards
+     it stands for would show first and go again. Taken off the board while
+     arranging, it gives way to the separate cards. */
+  const serverKinds = createMemo(() => {
+    const found = new Set<string>();
+    if (!serverRoom()) return 0;
+    for (const entry of Object.values(state.entityRegistry ?? {})) {
+      const { platform, disabled_by } = entry as { platform?: string; disabled_by?: string | null };
+      if (!disabled_by && (platform === "unifi" || platform === "proxmoxve" || platform === "uptime_kuma")) found.add(platform);
+    }
+    return found.size;
+  });
+  const serversInOne = () => serverKinds() > 1 && !removedCards().has("servers");
   /* Synology, the same way: where its entities are, or in the room whose
      name says it holds the servers or the NAS. */
   const synologyRoom = createMemo(
@@ -2911,13 +2931,27 @@ function RoomBoard(props: { config: Config }) {
                     /></Guard>
                   </Show>
 
-                  <Show when={hasNetwork()}>
+                  <Show when={serversInOne() && (hasNetwork() || hasCluster() || monitors().length)}>
+                    <Guard name="Servers">
+                      <ServersCard
+                        network={hasNetwork() ? network() : undefined}
+                        pings={unifiPings()}
+                        cluster={hasCluster() ? cluster() : undefined}
+                        monitors={monitors()}
+                        onNetwork={() => openPanel("unifi")}
+                        onCluster={() => openPanel("proxmox")}
+                        onMonitors={() => openUptime(null)}
+                      />
+                    </Guard>
+                  </Show>
+
+                  <Show when={hasNetwork() && !serversInOne()}>
                     <Guard name="Network">
                       <UnifiCard network={network()} pings={unifiPings()} onOpen={() => openPanel("unifi")} />
                     </Guard>
                   </Show>
 
-                  <Show when={hasCluster()}>
+                  <Show when={hasCluster() && !serversInOne()}>
                     <Guard name="Proxmox">
                       <ProxmoxCard cluster={cluster()} onOpen={() => openPanel("proxmox")} />
                     </Guard>

@@ -146,6 +146,11 @@ export function writeLayout(entries: string[], room: string, layout: RoomLayout)
   ];
 }
 
+/** The card that sums a room up (the servers in one): until somebody places
+    it, it comes first and big — in a room arranged before it existed too,
+    where a new card otherwise goes last and small. */
+const leads = (el: HTMLElement) => el.classList.contains("rb-card--servers");
+
 /** The board's cards, in the order they are shown. */
 export function orderedCards(grid: HTMLElement, order: string[]): HTMLElement[] {
   /* A card taken off the board (the X while arranging) is left out. */
@@ -156,13 +161,14 @@ export function orderedCards(grid: HTMLElement, order: string[]): HTMLElement[] 
   /* A card never placed — one that turned up after the room was arranged —
      keeps its place relative to the others and goes after the placed ones. */
   return cards
-    .map((el, index) => ({ el, rank: rank.get(cardKey(el)) ?? order.length + index }))
+    .map((el, index) => ({ el, rank: rank.get(cardKey(el)) ?? (leads(el) ? -1 : order.length + index) }))
     .sort((a, b) => a.rank - b.rank)
     .map((row) => row.el);
 }
 
 /** The size the board gives a card of its own accord. */
 const sizeByDefault = (el: HTMLElement): Size =>
+  leads(el) ||
   el.classList.contains("rb-card--hero") ||
   el.classList.contains("rb-card--media") ||
   el.classList.contains("rb-card--plex")
@@ -177,7 +183,10 @@ const sizeByDefault = (el: HTMLElement): Size =>
 const FROM_SHAPE: Record<string, Size> = { small: "compact", wide: "wide", portrait: "portrait", big: "big", half: "half" };
 
 export function sizeOf(el: HTMLElement, layout: RoomLayout, narrow = false): Size {
-  if (layout.sizes) return layout.sizes.get(cardKey(el)) ?? "compact";
+  if (layout.sizes) {
+    const key = cardKey(el);
+    return layout.sizes.get(key) ?? (leads(el) && !layout.order.includes(key) ? "big" : "compact");
+  }
   /* A phone not yet arranged: the shape the mosaic gave the card. */
   if (narrow) return FROM_SHAPE[el.dataset.shape ?? ""] ?? "compact";
   return sizeByDefault(el);

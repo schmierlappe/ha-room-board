@@ -27,22 +27,22 @@ import { Half } from "./half";
  */
 
 /* When a reading needs a look: amber, then red. */
-const CPU = { warn: 70, alarm: 88 };
-const MEM = { warn: 80, alarm: 92 };
+export const CPU = { warn: 70, alarm: 88 };
+export const MEM = { warn: 80, alarm: 92 };
 const DISK = { warn: 80, alarm: 92 };
 
-const level = (value: number | undefined, at: { warn: number; alarm: number }) =>
+export const level = (value: number | undefined, at: { warn: number; alarm: number }) =>
   value === undefined ? "" : value >= at.alarm ? "alarm" : value >= at.warn ? "warn" : "";
 
 /** The worst of a node's readings, for its tile's edge. */
-const nodeLevel = (node: ProxNode) => {
+export const nodeLevel = (node: ProxNode) => {
   if (node.online === false) return "off";
   const all = [level(node.cpu, CPU), level(node.memory, MEM), level(node.disk, DISK)];
   return all.includes("alarm") ? "alarm" : all.includes("warn") ? "warn" : "";
 };
 
 /** The cluster summed up: CPU averaged, memory weighted by each node's size. */
-function totals(cluster: Cluster) {
+export function totals(cluster: Cluster) {
   const up = cluster.nodes.filter((n) => n.online !== false);
   const cpu = up.filter((n) => n.cpu !== undefined);
   const sized = up.filter((n) => n.memory !== undefined);

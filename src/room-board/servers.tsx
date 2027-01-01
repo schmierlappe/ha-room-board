@@ -1,0 +1,208 @@
+import { For, Index, Show, createMemo } from "solid-js";
+import { Icon } from "@glasshome/widget-sdk";
+import { clusterTitle, type Cluster, type ProxNode } from "../proxmox/model";
+import { rateDigits, type Network, type Ping } from "../unifi/model";
+import { Pulse } from "../unifi/pulse";
+import { unifiVars } from "../unifi/styles";
+import { formatMs, summarise, type Monitor } from "../uptime/model";
+import { uptimeVars } from "../uptime/styles";
+import { Half } from "./half";
+import { CPU, MEM, level, nodeLevel, totals } from "./proxmox";
+
+/**
+ * The server room in one card: the network, the cluster and the monitors as
+ * three units in a rack, each with a light down its side, its one figure and
+ * a live picture of its own — the day's traffic, a blade per node, a tick per
+ * monitor. The head says whether anything needs a look. Each unit opens its
+ * own overlay; the head opens the one in most trouble.
+ */
+
+type Tone = "ok" | "warn" | "alarm";
+const RANK: Record<Tone, number> = { alarm: 0, warn: 1, ok: 2 };
+
+/** What a unit says about itself: how it is, and what is wrong in words. */
+type Verdict = { tone: Tone; trouble?: string };
+
+/** "a", "a, b", "a, b +2". */
+const names = (list: { name: string }[]) =>
+  list.slice(0, 2).map((one) => one.name).join(", ") + (list.length > 2 ? ` +${list.length - 2}` : "");
+
+function networkVerdict(network: Network, pings: Ping[]): Verdict {
+  if (network.gateway?.online === false) return { tone: "alarm", trouble: "Gateway offline" };
+  const off = network.devices.filter((device) => device.online === false);
+  if (off.length) return { tone: "warn", trouble: `${names(off)} offline` };
+  const silent = pings.filter((ping) => ping.online === false);
+  if (silent.length) return { tone: "warn", trouble: `${names(silent)} not answering` };
+  return { tone: "ok" };
+}
+
+function clusterVerdict(cluster: Cluster): Verdict {
+  const off = cluster.nodes.filter((node) => node.online === false);
+  if (off.length) return { tone: "alarm", trouble: `${names(off)} offline` };
+  const full = cluster.nodes.filter((node) => nodeLevel(node) === "alarm");
+  if (full.length) return { tone: "alarm", trouble: `${names(full)} near its limit` };
+  const busy = cluster.nodes.filter((node) => nodeLevel(node) === "warn");
+  if (busy.length) return { tone: "warn", trouble: `${names(busy)} busy` };
+  return { tone: "ok" };
+}
+
+function monitorVerdict(monitors: Monitor[]): Verdict {
+  const down = monitors.filter((monitor) => monitor.status === "down");
+  if (down.length) return { tone: "alarm", trouble: `${names(down)} down` };
+  const pending = monitors.filter((monitor) => monitor.status === "pending");
+  if (pending.length) return { tone: "warn", trouble: `${names(pending)} pending` };
+  return { tone: "ok" };
+}
+
+/** A node as a blade: its name and its CPU and memory as two bars. */
+function Blade(props: { node: ProxNode }) {
+  const bar = (value: number | undefined) => `${Math.max(0, Math.min(100, value ?? 0))}%`;
+  return (
+    <span class="svx-blade" data-level={nodeLevel(props.node)} title={props.node.name}>
+      <small>{props.node.name}</small>
+      <i data-hue="cpu" data-level={level(props.node.cpu, CPU)}>
+        <b style={{ width: bar(props.node.cpu) }} />
+      </i>
+      <i data-hue="mem" data-level={level(props.node.memory, MEM)}>
+        <b style={{ width: bar(props.node.memory) }} />
+      </i>
+    </span>
+  );
+}
+
+export function ServersCard(props: {
+  network?: Network;
+  pings: Ping[];
+  cluster?: Cluster;
+  monitors: Monitor[];
+  onNetwork: () => void;
+  onCluster: () => void;
+  onMonitors: () => void;
+}) {
+  const net = createMemo(() => (props.network ? networkVerdict(props.network, props.pings) : undefined));
+  const pve = createMemo(() => (props.cluster ? clusterVerdict(props.cluster) : undefined));
+  const kuma = createMemo(() => (props.monitors.length ? monitorVerdict(props.monitors) : undefined));
+  const sum = createMemo(() => (props.cluster ? totals(props.cluster) : undefined));
+  const up = createMemo(() => summarise(props.monitors));
+
+  const units = createMemo(() =>
+    [
+      { verdict: net(), open: props.onNetwork },
+      { verdict: pve(), open: props.onCluster },
+      { verdict: kuma(), open: props.onMonitors },
+    ].filter((unit): unit is { verdict: Verdict; open: () => void } => !!unit.verdict),
+  );
+  /* The one in most trouble, the first where they are all well. */
+  const worst = () => [...units()].sort((a, b) => RANK[a.verdict.tone] - RANK[b.verdict.tone])[0];
+  const tone = (): Tone => worst()?.verdict.tone ?? "ok";
+  const headline = () => {
+    const wrong = units().filter((unit) => unit.verdict.tone !== "ok");
+    if (!wrong.length) return "All systems good";
+    return wrong.length === 1 ? wrong[0]!.verdict.trouble! : `${wrong.length} need a look`;
+  };
+
+  const ping = () => props.pings.find((one) => one.ms !== undefined)?.ms;
+  const netNote = () =>
+    [
+      props.network?.clients === undefined ? "" : `${props.network.clients} clients`,
+      ping() === undefined ? "" : `${Math.round(ping()!)} ms`,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Online";
+
+  return (
+    <article class="rb-card rb-card--servers" data-tone={tone()} style={{ ...unifiVars(), ...uptimeVars() }}>
+      <div class="svx">
+        <button type="button" class="svx-head" onClick={() => worst()?.open()}>
+          <span class="svx-orb" aria-hidden="true">
+            <Icon icon={tone() === "ok" ? "mdi:check-bold" : "mdi:exclamation-thick"} width="16" />
+          </span>
+          <span class="svx-titles">
+            <small>Servers</small>
+            <b class="rb-truncate">{headline()}</b>
+          </span>
+        </button>
+
+        <div class="svx-units">
+          <Show when={props.network && net()}>
+            {(verdict) => (
+              <button type="button" class="svx-unit" data-unit="network" data-tone={verdict().tone} aria-label="Open the network" onClick={props.onNetwork}>
+                <span class="svx-icon"><Icon icon="mdi:router-wireless" width="18" /></span>
+                <span class="svx-text">
+                  <b class="rb-truncate">Network</b>
+                  <small class="rb-truncate">{verdict().trouble ?? netNote()}</small>
+                </span>
+                <span class="svx-figure svx-rates">
+                  <Show when={props.network!.throughput.down} fallback={<b>{props.network!.clients ?? props.network!.devices.length}</b>}>
+                    {(down) => (
+                      <>
+                        <b><i data-way="down">↓</i>{rateDigits(down().value)}</b>
+                        <Show when={props.network!.throughput.up}>
+                          {(rate) => <b class="svx-rate-up"><i data-way="up">↑</i>{rateDigits(rate().value)}</b>}
+                        </Show>
+                        <small>{down().unit}</small>
+                      </>
+                    )}
+                  </Show>
+                </span>
+                <span class="svx-view svx-wave" aria-hidden="true">
+                  <Pulse downId={props.network!.throughput.down?.id} upId={props.network!.throughput.up?.id} />
+                </span>
+              </button>
+            )}
+          </Show>
+
+          <Show when={props.cluster && pve()}>
+            {(verdict) => (
+              <button type="button" class="svx-unit" data-unit="proxmox" data-tone={verdict().tone} aria-label="Open Proxmox" onClick={props.onCluster}>
+                <span class="svx-icon"><Icon icon="mdi:server" width="18" /></span>
+                <span class="svx-text">
+                  <b class="rb-truncate">Proxmox</b>
+                  <small class="rb-truncate">{verdict().trouble ?? clusterTitle(props.cluster!.nodes)}</small>
+                </span>
+                <span class="svx-figure">
+                  <b>{sum()!.running}<i>/{sum()!.guests}</i></b>
+                  <small>running</small>
+                </span>
+                <span class="svx-view svx-blades" data-many={props.cluster!.nodes.length > 5 ? "" : undefined} aria-hidden="true">
+                  <For each={props.cluster!.nodes}>{(node) => <Blade node={node} />}</For>
+                </span>
+              </button>
+            )}
+          </Show>
+
+          <Show when={kuma()}>
+            {(verdict) => (
+              <button type="button" class="svx-unit" data-unit="uptime" data-tone={verdict().tone} aria-label="Open Uptime Kuma" onClick={props.onMonitors}>
+                <span class="svx-icon"><Icon icon="mdi:heart-pulse" width="18" /></span>
+                <span class="svx-text">
+                  <b class="rb-truncate">Uptime<span class="svx-more"> Kuma</span></b>
+                  <small class="rb-truncate">
+                    {verdict().trouble ?? (up().avgMs === undefined ? "Everything answers" : `${formatMs(up().avgMs)} on average`)}
+                  </small>
+                </span>
+                <span class="svx-figure">
+                  <b>{up().up}<i>/{up().total}</i></b>
+                  <small>up</small>
+                </span>
+                <span class="svx-view svx-ticks" aria-hidden="true">
+                  <Index each={props.monitors}>{(monitor) => <i data-status={monitor().status} />}</Index>
+                </span>
+              </button>
+            )}
+          </Show>
+        </div>
+      </div>
+      {/* Half a tile has one face and so one tap: the head's. */}
+      <button type="button" class="svx-half" aria-label="Servers" onClick={() => worst()?.open()} />
+      <Half
+        icon="mdi:server-network"
+        name="Servers"
+        status={headline()}
+        tone={{ ok: "#22c55e", warn: "#f59e0b", alarm: "#ef4444" }[tone()]}
+        lit={tone() !== "ok"}
+        value={props.monitors.length ? `${up().up}/${up().total}` : undefined}
+      />
+    </article>
+  );
+}
