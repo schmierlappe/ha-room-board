@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createResource, createSignal, mapA
 import { RouteMap, roadBetween, roadRefs, type Place, type Road, type Slow, type Spot } from "./route-map";
 import { Icon, getEntityView, useEntities, useEntity, type EntityView } from "@glasshome/widget-sdk";
 import { hass, state as haStore } from "../ha/store";
+import { Half } from "./half";
 import { Spark } from "./spark";
 import { openable, sinceLabel } from "./util";
 
@@ -511,12 +512,31 @@ export function RoutesSummary(props: {
   };
   let el!: HTMLElement;
   const [width, setWidth] = createSignal(0);
+  const [height, setHeight] = createSignal(0);
+  /* On the board a short card of two columns puts the places beside the trip. */
+  const low = () => width() >= 260 && height() > 0 && height() < 230;
   const wide = () => width() >= 480;
   onMount(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry?.contentRect.width ?? 0)));
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(Math.round(entry?.contentRect.width ?? 0));
+      setHeight(Math.round(entry?.contentRect.height ?? 0));
+    });
     observer.observe(el);
     onCleanup(() => observer.disconnect());
   });
+  /* Half a tile: how long, the place, and when you are there. Which way it is
+     the icon says, and the traffic its colour: there is no room for words. */
+  const halfTime = () => {
+    const m = focus()?.read().minutes;
+    if (m === undefined) return undefined;
+    const all = Math.round(m);
+    return all < 60 ? `${all} min` : `${Math.floor(all / 60)}:${String(all % 60).padStart(2, "0")} h`;
+  };
+  const halfName = () => {
+    const route = focus()?.route;
+    if (!route) return props.title ?? "Routes";
+    return route.here ? "Home" : route.name;
+  };
   const shape = () => (props.layout === "landscape" || props.layout === "portrait" ? props.layout : wide() ? "landscape" : "portrait");
 
   const pick = (route: Route) => {
@@ -538,6 +558,7 @@ export function RoutesSummary(props: {
       data-many={legs().length > 4}
       data-fit={width() && width() < 300 ? "tile" : undefined}
       data-slim={width() > 0 && width() < 240}
+      data-low={low() ? "true" : undefined}
       {...(props.onOpen ? openable(() => props.onOpen!(focus()?.route), props.title ?? "Routes") : {})}
     >
       <header class="rb-rsx-top">
@@ -612,6 +633,16 @@ export function RoutesSummary(props: {
           )}
         </For>
       </ul>
+      <Show when={!props.inPanel}>
+        <Half
+          icon={focus()?.route.back ? "mdi:home-variant-outline" : "mdi:car-outline"}
+          name={halfName()}
+          status={focus()?.read().arrive ?? focus()?.read().word ?? "No reading"}
+          value={halfTime()}
+          tone={{ clear: "#22c55e", slow: "#f59e0b", jam: "#ef4444" }[focus()?.read().level ?? "clear"] ?? "#22c55e"}
+          lit={!!focus() && focus()!.read().level !== "clear"}
+        />
+      </Show>
     </article>
   );
 }
