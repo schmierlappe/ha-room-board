@@ -66,7 +66,7 @@ The board fills the screen below whatever Home Assistant shows above it. For the
     kiosk: true
   ```
 
-  To keep them on the desktop and hide them only on the tablet, use `hide_sidebar` / `hide_header` in kiosk-mode's per-user or per-entity settings instead, or open the dashboard with `?kiosk` in its address on the tablet. Without the sidebar the board keeps a way back: open the board's menu (☰ on the photo), and **Home Assistant** at its top opens the sidebar — under kiosk-mode it reloads the page with `?disable_km`, which shows the header and sidebar until the next reload.
+  To keep them on the desktop and hide them only on the tablet, use `hide_sidebar` / `hide_header` in kiosk-mode's per-user or per-entity settings instead, or open the dashboard with `?kiosk` in its address on the tablet. To reach Home Assistant from there, swipe in from the left edge of the board: the sidebar slides in over it, and goes again with a tap beside it. On Android, start a finger's width in from the edge, as the edge itself is the phone's own "back". Without a touch screen, add `?disable_km` to the address.
 - **Android's status and navigation bars:** in the Home Assistant Companion app, Settings → Companion app → turn on **Full screen** (it may sit under *Other settings*, depending on the app's version).
 
 ### Portrait screens
@@ -99,7 +99,7 @@ Each is kept in Home Assistant under your user, and the screen is recognised by 
 
 ### Match bar on game day
 
-A team you follow with TeamTracker has a card in the room its sensor is in. At the small size it is a scoreboard: a row for each team with its crest, name and score (in tennis, the sets too), the minute or result in the corner, and before the match the day and kick-off. Half a tile on a phone is the same scoreboard, shorter. Tennis players go by surname, with their flag.
+A team you follow with TeamTracker has a card in the room its sensor is in. At the small size it is a scoreboard: a row for each team with its crest, short name (KSC) and score (in tennis, the sets too), the minute or result in the corner, and before the match the day and kick-off. Half a tile on a phone is the same scoreboard, shorter. Tennis players go by surname, with their flag.
 
 On a phone, on the day a team you follow with [TeamTracker](https://github.com/vasqued2/ha-teamtracker) plays, the match is in the navigation bar at the foot of the screen in every room. It shows the kick-off time before the match, the live score and minute during it (the score flashes when a goal goes in), and the result afterwards until midnight. Tap it for the matchday, table and news. If two teams play on the same day, a live match comes first. Set `matchBar: false` to leave it out.
 
@@ -136,7 +136,7 @@ The cog (on a phone, **Settings** in the bar at the foot) opens the board's sett
 - **Look:** dark, light or automatic; eight themes and your Home Assistant theme; and themes of your own. **Create a theme** starts from the one you have: pick an accent and the glows and backgrounds follow, or set each colour, the strength of the glow and how clear the glass is. Any theme works by day and by night, with colours kept readable in both. A look is saved for your Home Assistant user, or for **only this screen**.
 - **Room:** what this room shows.
 - **Board:** the clock and its style, how far back the charts reach, how many readings a room shows, and what appears on the board. These go over the card's YAML until you choose **Back to the YAML**.
-- **Screen:** simple graphics for a slow wall display, this screen's own layout, and the way back to Home Assistant from a kiosk.
+- **Screen:** simple graphics for a slow wall display, and this screen's own layout.
 
 ## Options
 

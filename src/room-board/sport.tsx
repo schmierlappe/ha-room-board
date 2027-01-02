@@ -53,6 +53,9 @@ const surnameOf = (name: string) => {
   return words.slice(from).join(" ");
 };
 
+/** A team by its short name, KSC for the Karlsruher SC; a player by surname. */
+const shortName = (entity: EntityView, who: Side) => (isTennis(entity) ? surnameOf(who.name) : who.abbr || who.name);
+
 /** The competition in few words: the tournament for tennis without its
  *  sponsor, a league without its country, the NBA as NBA. */
 const competition = (entity: EntityView) => {
@@ -169,7 +172,7 @@ function SmallMatch(props: {
   const hasMatch = () => pre() || state() === "IN" || state() === "POST";
   const own = () => props.rows.find((row) => row.us)!.side;
   /* A player by surname: "A. Zverev" beside three sets was "A. Z…". */
-  const rowName = (who: Side) => (isTennis(props.entity) ? surnameOf(who.name) : who.name) || who.abbr || "To be decided";
+  const rowName = (who: Side) => shortName(props.entity, who) || "To be decided";
   /* Players have no colours: the court's green and blue. */
   const tint = (who: Side, court: string) => (hasMatch() ? who : own()).colour ?? (isTennis(props.entity) ? court : "#64748b");
   /* Under a player's match, the round; under a club's, the ground. */
@@ -206,7 +209,7 @@ function SmallMatch(props: {
             {(row) => (
               <div class="rb-sport-row" data-us={row().us} data-lost={state() === "POST" && props.rows.some((other) => other.side.winner) && !row().side.winner}>
                 <Crest side={row().side} proxy={props.proxy} haBase={props.haBase} />
-                <span class="rb-sport-row-name rb-truncate">{rowName(row().side)}</span>
+                <span class="rb-sport-row-name rb-truncate" title={row().side.name}>{rowName(row().side)}</span>
                 <Show when={!pre()}>
                   {/* Tennis: the sets so far, each in its column. */}
                   <Index each={props.sets}>
@@ -269,7 +272,7 @@ export function SportCard(props: {
   const left = () => (weAreHome() ? us() : them());
   const right = () => (weAreHome() ? them() : us());
 
-  const shown = (who: Side) => (isTennis(props.entity) ? surnameOf(who.name) : who.name);
+  const shown = (who: Side) => shortName(props.entity, who);
   const league = () => competition(props.entity);
   const venue = () => attr<string>(props.entity, "venue", "");
   const when = () => kickoff(attr<string>(props.entity, "date", ""));

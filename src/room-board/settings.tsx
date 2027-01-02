@@ -1,6 +1,5 @@
 import { For, Index, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { Icon, useWidgetContext } from "@glasshome/widget-sdk";
-import { openHomeAssistant, sidebarShown } from "../ha/kiosk";
 import { chooseLite, lite, liteChoice } from "../lite";
 import {
   HA_THEME, PRESETS, chooseMode, chooseTheme, deleteTheme, draft, fromAccent, keepToScreen, mode, ownThemes, recipeOf,
@@ -381,20 +380,6 @@ function ScreenTab() {
   };
   return (
     <div class="rb-set-body">
-      {/* The way out of a kiosk: on a wall screen or a full-screen phone
-          there is no sidebar to reach settings by. Only while it is hidden —
-          where it is on screen, it is the way already. */}
-      <Show when={!sidebarShown()}>
-        <button class="rb-setup-ha" onClick={(event) => openHomeAssistant(event.currentTarget)}>
-          <span class="rb-setup-ha-icon"><Icon icon="mdi:home-assistant" width="20" /></span>
-          <span class="rb-setup-ha-text">
-            <b>Home Assistant</b>
-            <small>Open the sidebar and settings</small>
-          </span>
-          <Icon icon="mdi:chevron-right" width="18" />
-        </button>
-      </Show>
-
       <div class="rb-set-rows">
         <Toggle icon="mdi:speedometer-slow" title="Simple graphics" note={liteNote()} on={lite()} onSet={chooseLite} />
       </div>

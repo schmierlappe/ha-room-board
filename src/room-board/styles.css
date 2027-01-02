@@ -7019,7 +7019,7 @@
 .rb-sport-row:has(> i) { --rb-crest: 1.4rem; gap: 0.28rem; }
 .rb-sport-row:has(> i) > .rb-sport-row-name { font-size: 0.78rem; }
 .rb-sport-row .rb-sport-initials { font-size: 0.56rem; }
-.rb-sport-row-name { flex: 1; min-width: 0; font-size: 0.82rem; font-weight: 500; }
+.rb-sport-row-name { flex: 1; min-width: 0; font-size: 0.92rem; font-weight: 500; }
 .rb-sport-row[data-us="true"] > .rb-sport-row-name { font-weight: 680; }
 .rb-sport-row > i { flex: none; min-width: 0.6rem; font-style: normal; font-size: 0.78rem; text-align: center; font-variant-numeric: tabular-nums; color: var(--rb-dim); }
 .rb-sport-row > b { flex: none; min-width: 0.8rem; font-size: 1.3rem; font-weight: 620; line-height: 1; letter-spacing: -0.02em; text-align: right; font-variant-numeric: tabular-nums; }

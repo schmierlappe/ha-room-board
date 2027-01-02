@@ -11,6 +11,7 @@
  * is the card's YAML.
  */
 /* First: the base styles the widgets were drawn with (Tailwind's preflight). */
+import { sidebarSwipe } from "./ha/kiosk";
 import "./ha/preflight.css";
 import { createMemo, createRenderEffect, createSignal, ErrorBoundary, untrack, type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -237,13 +238,19 @@ class RoomBoardCard extends HTMLElement {
     clearTimeout(this.fitTimer);
   }
 
+  private stopSwipe?: () => void;
+
   connectedCallback(): void {
     this.startFitting();
+    this.stopSwipe?.();
+    this.stopSwipe = sidebarSwipe(this);
     if (hasHass()) this.mount();
   }
 
   disconnectedCallback(): void {
     this.stopFitting();
+    this.stopSwipe?.();
+    this.stopSwipe = undefined;
     this.dispose?.();
     this.dispose = undefined;
   }
