@@ -2007,6 +2007,8 @@ function RoomBoard(props: { config: Config }) {
      in (entrance.ts). Not held up for long: a slow answer finds the board
      there, and the cards glide to the layout it brings. */
   const entrance = createEntrance();
+  /* The energy page stands in a room's place, and back from it is a room anew. */
+  const onShow = () => (energyOn() ? "@energy" : roomKey());
   const [intro, setIntro] = createSignal<"wait" | "play" | undefined>("wait");
   const [waited, setWaited] = createSignal(false);
   const waitTimer = setTimeout(() => setWaited(true), 800);
@@ -2042,7 +2044,7 @@ function RoomBoard(props: { config: Config }) {
       if (arranging())
         attachControls(grid, current, narrow(), { move: moveCard, resize: resizeCard, remove: removeCard, place: placeCard });
       else detachControls(grid);
-      untrack(() => entrance.settle(grid, roomKey(), arranging()));
+      untrack(() => entrance.settle(grid, onShow(), arranging()));
     };
     lay();
     /* A 16:9 card's width follows the grid's column count, which changes
@@ -2089,11 +2091,26 @@ function RoomBoard(props: { config: Config }) {
     onCleanup(() => clearInterval(timer));
   });
 
+  /* Into the energy page and back: the cards stay and are only hidden, so
+     nothing lays the grid. Once whoever switched has scrolled it to the top,
+     and still before it is drawn. */
+  createEffect(
+    on(
+      energyOn,
+      () =>
+        queueMicrotask(() => {
+          const grid = gridEl();
+          if (grid?.isConnected) entrance.settle(grid, onShow(), arranging());
+        }),
+      { defer: true },
+    ),
+  );
+
   /* After the grid has been laid for the size (the effect above). */
   createEffect(() => {
     if (intro() !== "wait" || !(waited() || (size().w > 0 && (ctx.ready?.() ?? true)))) return;
     untrack(() => {
-      entrance.reveal(gridEl(), roomKey());
+      entrance.reveal(gridEl(), onShow());
       setIntro(still() ? undefined : "play");
       introTimer = setTimeout(() => setIntro(undefined), ENTRANCE_MS);
     });

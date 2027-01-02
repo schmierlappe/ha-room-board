@@ -1,7 +1,8 @@
 import { lite } from "../lite";
 
 /**
- * How the cards come onto the board when the page loads.
+ * How the cards come onto the board: when the page loads, in another room, and
+ * back from the energy page.
  *
  * The board waits, unseen, until it knows its size and this screen's saved
  * layout — drawn before, it showed the tablet's layout on a phone for a
@@ -25,6 +26,8 @@ const SPREAD_MS = 1200;
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 /** Quick at first and long in settling, without the jolt of a fast start. */
 const SOFT = "cubic-bezier(0.25, 0.6, 0.25, 1)";
+/** Going from room to room is done more often than loading: the same, brisker. */
+const BRISK = 0.7;
 /** All of it, with a little to spare. */
 export const ENTRANCE_MS = SPREAD_MS + ACROSS_MS + RISE_MS + 60;
 
@@ -39,6 +42,7 @@ export function createEntrance() {
   let width = 0;
   let spots = new Map<HTMLElement, Spot>();
   let began = 0;
+  let pace = 1;
   /* When each card that is coming in starts to show. */
   const starts = new WeakMap<HTMLElement, number>();
 
@@ -63,21 +67,28 @@ export function createEntrance() {
     spots = read(grid);
     room = inRoom;
     width = grid.clientWidth;
-    /* Another room, another width or arranging: the cards are simply there. */
-    if (quiet || (!first && (!sameRoom || !sameWidth))) return;
+    /* Another width or arranging: the cards are simply there. */
+    if (quiet || (sameRoom && !sameWidth)) return;
+    /* Every card comes in, also one that was in the room before. */
+    const anew = first || !sameRoom;
 
     const top = grid.scrollTop;
     const height = grid.clientHeight || innerHeight;
-    const seen = (spot: Spot, card: HTMLElement) => spot.y + card.offsetHeight > top && spot.y < top + height;
+    /* With a little below the edge: the heading over the cards may still be
+       folding, and brings those up. */
+    const seen = (spot: Spot, card: HTMLElement) => spot.y + card.offsetHeight > top && spot.y < top + height * 1.4;
     const now = performance.now();
-    if (first) began = now;
-    const coming = now < began + ENTRANCE_MS;
+    if (anew) {
+      began = now;
+      pace = first ? 1 : BRISK;
+    }
+    const coming = now < began + ENTRANCE_MS * pace;
     /* The rows in view, by where their cards begin. */
     const rows = [...new Set([...spots].filter(([card, spot]) => seen(spot, card)).map(([, spot]) => Math.round(spot.y / 12)))].sort((a, b) => a - b);
     const step = Math.min(ROW_MS, SPREAD_MS / Math.max(1, rows.length - 1));
-    const turn = (spot: Spot) => rows.indexOf(Math.round(spot.y / 12)) * step + (spot.x / (width || 1)) * ACROSS_MS;
+    const turn = (spot: Spot) => (rows.indexOf(Math.round(spot.y / 12)) * step + (spot.x / (width || 1)) * ACROSS_MS) * pace;
     for (const [card, spot] of spots) {
-      const old = was.get(card);
+      const old = anew ? undefined : was.get(card);
       if (!old) {
         if (!seen(spot, card)) continue;
         /* In its row's turn while the board is still coming in. */
@@ -88,7 +99,7 @@ export function createEntrance() {
             { opacity: 0, transform: "translateY(30px) scale(0.96)" },
             { opacity: 1, transform: "none" },
           ],
-          { duration: coming ? RISE_MS : LATE_MS, delay, easing: SOFT, fill: "backwards" },
+          { duration: coming ? RISE_MS * pace : LATE_MS, delay, easing: SOFT, fill: "backwards" },
         );
         continue;
       }
