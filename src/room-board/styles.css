@@ -6917,6 +6917,9 @@
 
 .rb-sport-crest {
   display: grid;
+  /* The box's height, not the picture's: a crest taller than it is wide
+     ran down over the name under it. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: var(--rb-crest, 2.6rem);
   height: var(--rb-crest, 2.6rem);
@@ -6991,9 +6994,9 @@
    A row for each team over a breath of both clubs' colours; the league and
    where the match is at the head, the day and the kick-off at the foot. */
 .rb-sport-small { display: none; }
-.rb-card--sport:is(:not([data-shape]), [data-shape="small"]) { position: relative; overflow: hidden; }
-.rb-card--sport:is(:not([data-shape]), [data-shape="small"]) > :not(.rb-sport-small, .rb-arrange) { display: none; }
-.rb-card--sport:is(:not([data-shape]), [data-shape="small"]) > .rb-sport-small {
+.rb-card--sport:is(:not([data-shape]), [data-shape="small"], [data-shape="half"]) { position: relative; overflow: hidden; }
+.rb-card--sport:is(:not([data-shape]), [data-shape="small"], [data-shape="half"]) > :not(.rb-sport-small, .rb-arrange) { display: none; }
+.rb-card--sport:is(:not([data-shape]), [data-shape="small"], [data-shape="half"]) > .rb-sport-small {
   --rb-crest: 1.75rem;
   position: absolute;
   inset: 0;
@@ -7027,6 +7030,27 @@
 .rb-sport-small-idle { --rb-crest: 2.9rem; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; min-width: 0; text-align: center; }
 .rb-sport-small-idle > b { max-width: 100%; margin-top: 0.35rem; font-size: 0.85rem; font-weight: 650; }
 .rb-sport-small-idle > small { font-size: 0.7rem; color: var(--rb-dim); }
+
+/* Half a tile: the same scoreboard without its foot. */
+.rb-sport-small-when { display: none; flex: none; font-size: 0.74rem; font-weight: 660; color: var(--rb-ink); font-variant-numeric: tabular-nums; }
+.rb-board[data-narrow="true"] .rb-grid > .rb-card.rb-card--sport[data-shape="half"] > .rb-sport-small { --rb-crest: 1.3rem; display: flex !important; gap: 0.2rem; padding: 0.5rem 0.75rem; }
+.rb-card--sport[data-shape="half"] .rb-sport-small-foot { display: none; }
+.rb-card--sport[data-shape="half"] [data-pre="true"] .rb-sport-small-when { display: inline; }
+.rb-card--sport[data-shape="half"] [data-pre="true"] .rb-sport-chip { display: none; }
+.rb-card--sport[data-shape="half"] .rb-sport-small-top { min-height: 1.1rem; }
+.rb-card--sport[data-shape="half"] .rb-sport-small-top > .rb-sport-chip { padding-block: 0.06rem; }
+.rb-card--sport[data-shape="half"] .rb-sport-small-rows { gap: 0.22rem; }
+.rb-card--sport[data-shape="half"] .rb-sport-row > .rb-sport-crest[data-flag="true"] { --rb-crest: 1.15rem; }
+.rb-card--sport[data-shape="half"] .rb-sport-row > b { font-size: 1.05rem; }
+.rb-card--sport[data-shape="half"] .rb-sport-initials { font-size: 0.46rem; }
+.rb-card--sport[data-shape="half"] .rb-sport-small-idle { --rb-crest: 1.9rem; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 0.55rem; text-align: left; }
+.rb-card--sport[data-shape="half"] .rb-sport-small-idle > .rb-sport-crest { grid-row: span 2; }
+.rb-card--sport[data-shape="half"] .rb-sport-small-idle > b { margin: 0; }
+
+/* A player's or a national team's flag, as a round badge: ESPN's picture is
+   the flag in the middle of an empty square. */
+.rb-sport-crest[data-flag="true"] { overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rb-ink) 16%, transparent); }
+.rb-sport-crest[data-flag="true"] > img { transform: scale(2.1); filter: none !important; }
 
 /* Wide and big: more room, larger crests and score. */
 .rb-card--sport[data-shape="wide"] { --rb-crest: 3.4rem; --rb-score: 2.2rem; }
@@ -7104,6 +7128,8 @@
 
 .rb-sport-bg-left { left: 0; transform: translate(-38%, -50%) rotate(-8deg); }
 .rb-sport-bg-right { right: 0; transform: translate(38%, -50%) rotate(8deg); }
+/* Basketball: three figures a side ran under the crests. */
+.rb-card--sport[data-shape="big"][data-long="true"] { --rb-score: 2.7rem; }
 .rb-card--sport[data-shape="big"] .rb-sport-name { font-size: 0.86rem; }
 .rb-card--sport[data-shape="big"] .rb-sport-time { font-size: 1.6rem; }
 
@@ -15398,7 +15424,6 @@
 .rb-card--vacuum .rb-half-art { --half-art-scale: 0.5; }
 .rb-card--wash .rb-half-art { --half-art-scale: 0.45; }
 .rb-card--weather .rb-half-art { --half-art-scale: 1; }
-.rb-card--sport .rb-half-art { --half-art-scale: 1; --rb-crest: 3rem; }
 .rb-half-art > .rb-spark { --half-art-scale: 1; position: absolute; inset: 18% 0 0 0; height: auto; margin: 0; min-height: 0; }
 .rb-half-art > .rb-spark .rb-spark-plot { min-height: 0; height: 100%; }
 .rb-half-bin {
@@ -15453,7 +15478,6 @@
 .rb-card--vacuum .rb-half-art { --half-art-scale: 0.85; }
 .rb-card--wash .rb-half-art { --half-art-scale: 0.66; }
 .rb-card--weather .rb-half-art { --half-art-scale: 1.35; }
-.rb-card--sport .rb-half-art { --half-art-scale: 1; --rb-crest: 4.2rem; }
 .rb-half-date { --half-art-scale: 1.25; }
 
 /* The bins: how many days off, large, in the bin's colour. */

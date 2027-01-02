@@ -19,7 +19,6 @@ import {
   type Match,
   type StandingRow,
 } from "../soccer/util";
-import { Half } from "./half";
 
 /**
  * A team's next, live or last match, from the TeamTracker integration
@@ -44,12 +43,35 @@ type Side = {
   winner: boolean;
 };
 
+/** "Adolfo Daniel Vallejo" is "Vallejo", "Alex de Minaur" is "de Minaur". A
+ *  doubles pair stays as it is. */
+const surnameOf = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  if (words.length < 2 || name.includes("/")) return name.trim();
+  let from = words.length - 1;
+  while (from > 1 && /^(de|del|der|den|di|da|dos|la|le|van|von)$/i.test(words[from - 1]!)) from -= 1;
+  return words.slice(from).join(" ");
+};
+
+/** The competition in few words: the tournament for tennis without its
+ *  sponsor, a league without its country, the NBA as NBA. */
+const competition = (entity: EntityView) => {
+  const name = attr<string>(entity, "league_name", "");
+  const code = attr<string>(entity, "league", "");
+  if (isTennis(entity)) return attr<string>(entity, "event_name", "").replace(/\s+(presented|powered) by\b.*$/i, "") || name || code;
+  if (name.length > 22 && code && code !== "XXX") return code;
+  return name.replace(/^(German|Spanish|English|Italian|French)\s+(?!Cup)/, "") || code;
+};
+
 const side = (entity: EntityView, who: "team" | "opponent"): Side => {
   const colours = attr<string[] | null>(entity, `${who}_colors`, null);
   const score = attr<string | number | null>(entity, `${who}_score`, null);
   return {
     name: attr<string>(entity, `${who}_name`, "") || attr<string>(entity, `${who}_abbr`, ""),
-    abbr: attr<string>(entity, `${who}_abbr`, ""),
+    /* A player's is the whole name again, in capitals. */
+    abbr: isTennis(entity)
+      ? surnameOf(attr<string>(entity, `${who}_name`, "")).replace(/^.*\s/, "").slice(0, 3).toUpperCase()
+      : attr<string>(entity, `${who}_abbr`, ""),
     logo: attr<string | undefined>(entity, `${who}_logo`, undefined) ?? undefined,
     colour: Array.isArray(colours) ? colours[0] : undefined,
     score: score === null || score === undefined || score === "" ? undefined : String(score),
@@ -95,9 +117,9 @@ const setsText = (sets: SetScore[], weAreLeft: boolean) =>
   sets.map((set) => (weAreLeft ? `${set.us}:${set.them}` : `${set.them}:${set.us}`)).join(" ");
 
 /** Kick-off as a person says it: today's time, a weekday this week, or the date. */
-function kickoff(raw: string): { day: string; time: string } {
+function kickoff(raw: string): { day: string; short: string; time: string } {
   const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) return { day: "", time: "" };
+  if (Number.isNaN(date.getTime())) return { day: "", short: "", time: "" };
   const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((start(date) - start(new Date())) / 86_400_000);
   const time = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -106,14 +128,18 @@ function kickoff(raw: string): { day: string; time: string } {
   else if (days === 1) day = "Tomorrow";
   else if (days === -1) day = "Yesterday";
   else if (days > 1 && days < 7) day = date.toLocaleDateString(undefined, { weekday: "long" });
-  return { day, time };
+  const short =
+    Math.abs(days) < 7
+      ? days === 0 ? "Today" : date.toLocaleDateString(undefined, { weekday: "short" })
+      : date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return { day, short, time };
 }
 
 function Crest(props: { side: Side; proxy: string; haBase: string }) {
   const [failed, setFailed] = createSignal(false);
   const url = () => artSrc(resolveArtwork(props.side.logo, props.proxy, props.haBase));
   return (
-    <span class="rb-sport-crest" style={{ "--rb-team": props.side.colour ?? "#64748b" }}>
+    <span class="rb-sport-crest" data-flag={/\/countries\//.test(props.side.logo ?? "") && !!url() && !failed()} style={{ "--rb-team": props.side.colour ?? "#64748b" }}>
       <Show
         when={url() && !failed()}
         fallback={<b class="rb-sport-initials">{props.side.abbr.slice(0, 3)}</b>}
@@ -134,25 +160,30 @@ function SmallMatch(props: {
   rows: { side: Side; us: boolean }[];
   sets: SetScore[];
   chip: string;
-  when: { day: string; time: string };
+  when: { day: string; short: string; time: string };
   proxy: string;
   haBase: string;
 }) {
   const state = () => String(props.entity.state ?? "").toUpperCase();
   const pre = () => state() === "PRE";
   const hasMatch = () => pre() || state() === "IN" || state() === "POST";
-  const league = () => attr<string>(props.entity, "league_name", "") || attr<string>(props.entity, "league", "");
   const own = () => props.rows.find((row) => row.us)!.side;
   /* A player by surname: "A. Zverev" beside three sets was "A. Z…". */
-  const rowName = (who: Side) => (isTennis(props.entity) ? who.name.trim().split(/\s+/).pop() : who.name) || who.abbr;
-  const tint = (who: Side) => (hasMatch() ? who : own()).colour ?? "#64748b";
+  const rowName = (who: Side) => (isTennis(props.entity) ? surnameOf(who.name) : who.name) || who.abbr || "To be decided";
+  /* Players have no colours: the court's green and blue. */
+  const tint = (who: Side, court: string) => (hasMatch() ? who : own()).colour ?? (isTennis(props.entity) ? court : "#64748b");
+  /* Under a player's match, the round; under a club's, the ground. */
+  const place = () => (isTennis(props.entity) && attr<string>(props.entity, "down_distance_text", "")) || attr<string>(props.entity, "venue", "");
   return (
     <div
       class="rb-sport-small"
-      style={{ "--rb-side-a": tint(props.rows[0]!.side), "--rb-side-b": tint(props.rows[1]!.side) }}
+      data-pre={pre()}
+      style={{ "--rb-side-a": tint(props.rows[0]!.side, "#3f9b5f"), "--rb-side-b": tint(props.rows[1]!.side, "#2f7dc4") }}
     >
       <div class="rb-sport-small-top">
-        <span class="rb-truncate">{league()}</span>
+        <span class="rb-truncate">{competition(props.entity)}</span>
+        {/* Half a tile has no foot: the kick-off is up here. */}
+        <b class="rb-sport-small-when">{props.when.short} {props.when.time}</b>
         <span class="rb-sport-chip">
           <Show when={state() === "IN"}>
             <i class="rb-sport-live" />
@@ -165,7 +196,7 @@ function SmallMatch(props: {
         fallback={
           <div class="rb-sport-small-idle">
             <Crest side={own()} proxy={props.proxy} haBase={props.haBase} />
-            <b class="rb-truncate">{own().name || props.entity.friendlyName}</b>
+            <b class="rb-truncate">{attr<string>(props.entity, "team_name", "") || (props.entity.friendlyName ?? "").replace(/ National Team$/i, "")}</b>
             <small>{state() === "BYE" ? "Free this round" : "No match planned"}</small>
           </div>
         }
@@ -188,7 +219,7 @@ function SmallMatch(props: {
           </Index>
         </div>
         <div class="rb-sport-small-foot">
-          <Show when={pre()} fallback={<span class="rb-truncate">{state() === "POST" ? props.when.day : attr<string>(props.entity, "venue", "")}</span>}>
+          <Show when={pre()} fallback={<span class="rb-truncate">{state() === "POST" ? props.when.day : place()}</span>}>
             <span class="rb-truncate">{props.when.day}</span>
             <b>{props.when.time}</b>
           </Show>
@@ -238,7 +269,8 @@ export function SportCard(props: {
   const left = () => (weAreHome() ? us() : them());
   const right = () => (weAreHome() ? them() : us());
 
-  const league = () => attr<string>(props.entity, "league_name", "");
+  const shown = (who: Side) => (isTennis(props.entity) ? surnameOf(who.name) : who.name);
+  const league = () => competition(props.entity);
   const venue = () => attr<string>(props.entity, "venue", "");
   const when = () => kickoff(attr<string>(props.entity, "date", ""));
   const clock = () => attr<string>(props.entity, "clock", "");
@@ -276,6 +308,7 @@ export function SportCard(props: {
       data-state={state().toLowerCase()}
       data-result={result()}
       data-open={!!props.onOpen}
+      data-long={`${us().score ?? ""}${them().score ?? ""}`.length > 4}
       {...(props.onOpen ? openable(props.onOpen, "Match") : {})}
     >
       <SmallMatch
@@ -330,7 +363,7 @@ export function SportCard(props: {
           <div class="rb-sport-side">
             <Crest side={left()} proxy={props.proxy} haBase={props.haBase} />
             <span class="rb-sport-name rb-truncate" data-us={weAreHome()}>
-              {left().name}
+              {shown(left())}
             </span>
           </div>
 
@@ -364,7 +397,7 @@ export function SportCard(props: {
           <div class="rb-sport-side">
             <Crest side={right()} proxy={props.proxy} haBase={props.haBase} />
             <span class="rb-sport-name rb-truncate" data-us={!weAreHome()}>
-              {right().name}
+              {shown(right())}
             </span>
           </div>
         </div>
@@ -376,7 +409,6 @@ export function SportCard(props: {
           </span>
         </Show>
       </Show>
-      <Half art={<Crest side={them()} proxy={props.proxy} haBase={props.haBase} />} icon={sportIcon(props.entity)} name={us().name || props.entity.friendlyName} status={live() ? `Live · ${clock()}${sets().length ? ` · ${setsText(sets(), weAreHome())}` : ""}` : pre() ? `${when().day} ${when().time}` : done() ? finalWord(props.entity) : chip()} tone={live() ? "#ef4444" : "#22c55e"} lit={live()} value={pre() ? undefined : `${left().score ?? 0}:${right().score ?? 0}`} />
     </article>
   );
 }
@@ -524,7 +556,7 @@ export function MatchBar(props: { entity: EntityView; proxy: string; haBase: str
 
   const sets = () => finishedSets(props.entity);
   const status = () => {
-    if (live()) return `${clock() || "Live"}${sets().length ? ` · ${setsText(sets(), weAreHome())}` : ""}`;
+    if (live()) return setsText(sets(), weAreHome()) || clock() || "Live";
     if (done()) return result() === "won" ? "Won" : result() === "lost" ? "Lost" : finalWord(props.entity);
     return when().time;
   };
