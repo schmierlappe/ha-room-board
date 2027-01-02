@@ -12,10 +12,11 @@
  */
 /* First: the base styles the widgets were drawn with (Tailwind's preflight). */
 import "./ha/preflight.css";
-import { createSignal, ErrorBoundary, type JSX } from "solid-js";
+import { createMemo, createRenderEffect, createSignal, ErrorBoundary, untrack, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import widget from "./room-board/index";
-import { applyHass, hass, hasHass, type Hass } from "./ha/store";
+import { applyHass, hass, hasHass, state as haState, type Hass } from "./ha/store";
+import { connectLook, paint, setYamlTheme, settings } from "./look";
 import { WidgetContext } from "./ha/sdk";
 import { cardCss } from "./ha/css";
 import { setThemeHost } from "./theme";
@@ -124,6 +125,8 @@ class RoomBoardCard extends HTMLElement {
   private readonly overridesSignal = createSignal<Record<string, unknown>>({});
   private dispose?: () => void;
   private overridesLoaded = false;
+  /** Home Assistant's dark mode, as last heard. */
+  private homeDark?: boolean;
   /** Whether this screen has saved a layout of its own. */
   private readonly ownLayoutSignal = createSignal(false);
   private readonly device = deviceId();
@@ -148,12 +151,9 @@ class RoomBoardCard extends HTMLElement {
     this.configSignal[1]({ ...config });
     if (typeof config.height === "string") this.style.setProperty("--room-board-height", config.height);
     else this.style.removeProperty("--room-board-height");
-    /* Aurora unless Home Assistant's own theme is asked for. */
-    const theme = config.theme === "home_assistant" || config.theme === "home-assistant" ? "home_assistant" : "aurora";
-    this.setAttribute("data-theme", theme);
-    /* Forest is Aurora's glass and glow in greens, on a deep blue-green
-       night: the same theme, another palette. */
-    this.toggleAttribute("data-forest", config.theme === "forest" || config.theme === "green");
+    /* The theme to start from; the board's settings can choose another
+       (src/look.ts). */
+    setYamlTheme(config.theme);
     /* Light mode on a Shelly Wall Display and screens like it (src/lite.ts). */
     applyPerformance(config.performance, this);
   }
@@ -161,7 +161,11 @@ class RoomBoardCard extends HTMLElement {
   set hass(next: Hass) {
     /* Before the state: the board reads the theme's colours when the mode
        changes, and they must be the new mode's by then. */
-    this.setAttribute("data-mode", next.themes?.darkMode === false ? "light" : "dark");
+    const dark = next.themes?.darkMode !== false;
+    if (dark !== this.homeDark) {
+      this.homeDark = dark;
+      if (this.dispose) untrack(() => paint(this, dark));
+    }
     applyHass(next);
     if (!this.overridesLoaded) {
       this.overridesLoaded = true;
@@ -320,11 +324,17 @@ class RoomBoardCard extends HTMLElement {
     holder.style.height = "100%";
     root.append(style, holder);
     setThemeHost(this);
+    const lookKey = `${this.storageKey}-look`;
+    connectLook({
+      key: lookKey,
+      read: () => this.readUserData(lookKey),
+      write: (value) => hass().connection.sendMessagePromise({ type: "frontend/set_user_data", key: lookKey, value }),
+    });
 
     const [config] = this.configSignal;
     const [overrides] = this.overridesSignal;
-    const parsed = () => {
-      const merged = { ...config(), ...overrides() };
+    const parse = () => {
+      const merged = { ...config(), ...settings(), ...overrides() };
       const result = widget.configSchema.safeParse(merged);
       if (!result.success) console.warn("room-board-card: config", result.error);
       return (result.success ? result.data : merged) as never;
@@ -344,16 +354,19 @@ class RoomBoardCard extends HTMLElement {
     };
     const storageKey = () => this.storageKey;
 
-    this.dispose = render(
-      (): JSX.Element => (
+    this.dispose = render((): JSX.Element => {
+      /* The theme before the board, which reads its colours as it is made. */
+      createRenderEffect(() => paint(this, haState.dark));
+      /* Once per change: every read of a setting parsed them all again. */
+      const parsed = createMemo(parse);
+      return (
         <WidgetContext.Provider value={context}>
           <ErrorBoundary fallback={(error) => <div class="ha-rb-error">Room Board: {String(error)}</div>}>
             <Board config={parsed()} />
           </ErrorBoundary>
         </WidgetContext.Provider>
-      ),
-      holder,
-    );
+      );
+    }, holder);
   }
 }
 

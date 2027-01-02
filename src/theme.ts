@@ -1,5 +1,5 @@
 import { state as haState } from "./ha/store";
-import { createRenderEffect, type JSX } from "solid-js";
+import { createRenderEffect, createSignal, type JSX } from "solid-js";
 
 /**
  * Where the dashboard's theme lives, and which way round it is.
@@ -27,6 +27,14 @@ export function setThemeHost(el: Element): void {
   cardHost = el;
 }
 
+/* Chosen on the board itself (src/look.ts): dark or light against Home
+   Assistant's setting, and a count that moves on whenever the theme does, so
+   whoever has read the colours reads them again. */
+const [darkOverride, setDarkOverride] = createSignal<boolean | undefined>();
+const [themeCount, setThemeCount] = createSignal(0);
+export { setDarkOverride };
+export const themeChanged = () => void setThemeCount((n) => n + 1);
+
 export function themeRoot(): Element {
   if (typeof document === "undefined") return undefined as unknown as Element;
   if (cardHost) return cardHost;
@@ -37,7 +45,10 @@ export function themeRoot(): Element {
 export function isDarkTheme(): boolean {
   if (typeof document === "undefined") return true;
   /* Home Assistant's own setting, reactive: the board recolours on a switch. */
-  if (cardHost) return haState.dark;
+  if (cardHost) {
+    themeCount();
+    return darkOverride() ?? haState.dark;
+  }
   const html = document.documentElement;
   if (html.classList.contains("dark")) return true;
   if (html.classList.contains("light") || htmlHasTokens()) return false;

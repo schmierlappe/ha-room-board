@@ -73,6 +73,7 @@ import { PeoplePanel, PersonHead, PersonRow, usePeople, useZones } from "./peopl
 /* The vacuum widget's own guesser rather than a second table that would drift
    from it: both are answering "what does a room called this look like". */
 import { roomIcon } from "../vacuum/util";
+import { SettingsPanel } from "./settings";
 import { SetupPanel } from "./setup";
 import { SwitchCard, SwitchPanel } from "./switches";
 import { WasteCard, WastePanel, looksLikeWaste } from "./waste";
@@ -1292,7 +1293,7 @@ function RoomBoard(props: { config: Config }) {
     basketball: "Basketball",
     tennis: "Tennis",
     updates: "Updates",
-    setup: "Shown in this room",
+    setup: "Settings",
   };
 
   /* The house's own room — one named Home — on a phone: its player is a
@@ -2342,7 +2343,7 @@ function RoomBoard(props: { config: Config }) {
         </Show>
         <NavItem
           icon="mdi:tune-variant"
-          label="Edit"
+          label="Settings"
           active={panel() === "setup"}
           onClick={() => openPanel("setup")}
         />
@@ -2546,8 +2547,8 @@ function RoomBoard(props: { config: Config }) {
                 >
                   <button
                     class="rb-scene-menu"
-                    aria-label="Choose what this room shows"
-                    title="Choose what this room shows"
+                    aria-label="Settings"
+                    title="Settings"
                     onPointerDown={swallow}
                     onClick={() => openPanel("setup")}
                   >
@@ -2694,8 +2695,8 @@ function RoomBoard(props: { config: Config }) {
                       <button
                         type="button"
                         class="rb-top-round"
-                        aria-label="Choose what this room shows"
-                        title="Choose what this room shows"
+                        aria-label="Settings"
+                        title="Settings"
                         onPointerDown={swallow}
                         onClick={() => openPanel("setup")}
                       >
@@ -3225,12 +3226,14 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "setup"}>
-                        <SetupPanel
-                          entities={setupEntities()}
-                          onCards={new Set([...applianceSensors(), ...routeIds()])}
-                          hidden={hidden()}
-                          onSet={setHidden}
-                        />
+                        <SettingsPanel config={props.config as unknown as Record<string, unknown>} room={current()?.label || area()?.name || "this room"}>
+                          <SetupPanel
+                            entities={setupEntities()}
+                            onCards={new Set([...applianceSensors(), ...routeIds()])}
+                            hidden={hidden()}
+                            onSet={setHidden}
+                          />
+                        </SettingsPanel>
                       </Show>
 
                       <Show when={panel() === "climate" && climates().length}>

@@ -1,6 +1,5 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { openHomeAssistant, sidebarShown } from "../ha/kiosk";
-import { Icon, useWidgetContext } from "@glasshome/widget-sdk";
+import { Icon } from "@glasshome/widget-sdk";
 import type { EntityView } from "@glasshome/widget-sdk";
 import { kindOf } from "./openings";
 import { isPollenSensor, isWarningSensor } from "./dwd";
@@ -31,7 +30,6 @@ function skipReason(entity: EntityView, onCards: ReadonlySet<string>): string {
   return "";
 }
 import { Keyed } from "./keyed";
-import { chooseLite, lite, liteChoice } from "../lite";
 
 /** What each domain is called and what it looks like in the list. */
 const DOMAINS: Record<string, { label: string; icon: string }> = {
@@ -108,8 +106,8 @@ function groupOf(entity: EntityView): { id: string; label: string; icon: string 
  * What this room shows.
  *
  * An area can hold eighty entities and a board has space for a dozen, so the
- * choice has to be somewhere — and settings is the wrong somewhere: it is a
- * form about the widget, while this is a question about the room. The list is
+ * choice has to be somewhere: a tab of its own in the settings, as it is a
+ * question about the room, not about the board. The list is
  * everything the area holds, grouped the way Home Assistant groups it, with
  * one switch each.
  *
@@ -179,114 +177,8 @@ export function SetupPanel(props: {
 
   const shownCount = () => props.entities.filter((entity) => isShown(entity.id)).length;
 
-  /* Where the layout lives. Each screen keeps its own; this row says which
-     one is showing, and offers the way back to the shared one or the way to
-     make this one what new screens start from. Both ask twice — a layout
-     tuned for a wall display is easy to lose and tedious to redo. */
-  const layout = useWidgetContext().layout;
-  const [asking, setAsking] = createSignal<"reset" | "share">();
-  const [done, setDone] = createSignal("");
-  let askTimer: ReturnType<typeof setTimeout> | undefined;
-  const ask = (what: "reset" | "share") => {
-    clearTimeout(askTimer);
-    if (asking() !== what) {
-      setAsking(what);
-      askTimer = setTimeout(() => setAsking(undefined), 3000);
-      return;
-    }
-    setAsking(undefined);
-    if (what === "reset") {
-      layout?.reset();
-      setDone("Back to the shared layout");
-    } else {
-      layout?.share();
-      setDone("New screens start from this layout");
-    }
-    askTimer = setTimeout(() => setDone(""), 3000);
-  };
-
   return (
     <div class="rb-setup">
-      {/* The way out of a kiosk: on a wall screen or a full-screen phone
-          there is no sidebar to reach settings by. Only while it is hidden —
-          where it is on screen, it is the way already. */}
-      <Show when={!sidebarShown()}>
-        <button class="rb-setup-ha" onClick={(event) => openHomeAssistant(event.currentTarget)}>
-          <span class="rb-setup-ha-icon"><Icon icon="mdi:home-assistant" width="20" /></span>
-          <span class="rb-setup-ha-text">
-            <b>Home Assistant</b>
-            <small>Open the sidebar and settings</small>
-          </span>
-          <Icon icon="mdi:chevron-right" width="18" />
-        </button>
-      </Show>
-
-      {/* Light mode, for this screen only: a wall display that stutters gets
-          the same board with less to draw (src/lite.ts). */}
-      <button
-        type="button"
-        class="rb-setup-ha rb-setup-lite"
-        role="switch"
-        aria-checked={lite()}
-        onClick={() => chooseLite(!lite())}
-      >
-        <span class="rb-setup-ha-icon" data-on={lite()}>
-          <Icon icon="mdi:speedometer-slow" width="20" />
-        </span>
-        <span class="rb-setup-ha-text">
-          <b>Light mode on this screen</b>
-          <small>
-            {liteChoice() === undefined
-              ? lite()
-                ? "On by itself: this screen looks like a slow one"
-                : "No blur, nothing moving, the header standing still"
-              : lite()
-                ? "On here: no blur, nothing moving, the header standing still"
-                : "Off here: the full board"}
-          </small>
-        </span>
-        <span class="rb-switch-track" data-on={lite()} aria-hidden="true">
-          <i />
-        </span>
-      </button>
-
-      <Show when={layout?.perDevice()}>
-        <div class="rb-setup-device">
-          <span class="rb-setup-ha-icon" data-own={layout!.own()}>
-            <Icon icon="mdi:monitor-cellphone" width="20" />
-          </span>
-          <span class="rb-setup-ha-text">
-            <b>{layout!.own() ? "This screen's own layout" : "Shared layout"}</b>
-            <small>
-              {done() ||
-                (layout!.own()
-                  ? "Arranging and hiding here change only this screen"
-                  : "Arrange or hide something to give this screen its own")}
-            </small>
-          </span>
-          <Show when={layout!.own()}>
-            <span class="rb-setup-device-actions">
-              <button
-                class="rb-setup-device-btn"
-                data-asking={asking() === "share"}
-                title="Start new screens from this layout"
-                onClick={() => ask("share")}
-              >
-                {asking() === "share" ? "Sure?" : "Use for new"}
-              </button>
-              <button
-                class="rb-setup-device-btn"
-                data-asking={asking() === "reset"}
-                title="Forget this screen's layout and use the shared one"
-                onClick={() => ask("reset")}
-              >
-                {asking() === "reset" ? "Sure?" : "Reset"}
-              </button>
-            </span>
-          </Show>
-        </div>
-      </Show>
-
       <header class="rb-setup-head">
         <span class="rb-setup-count">
           {shownCount()} of {props.entities.length} shown

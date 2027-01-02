@@ -127,6 +127,15 @@ Otherwise four cards appear by themselves where they belong:
 
 They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/integrations/unifi/), [Proxmox VE](https://www.home-assistant.io/integrations/proxmoxve/), [Uptime Kuma](https://www.home-assistant.io/integrations/uptime_kuma/) and [Synology DSM](https://www.home-assistant.io/integrations/synology_dsm/) integrations; nothing to configure on the card.
 
+### Settings on the board
+
+The cog (on a phone, **Settings** in the bar at the foot) opens the board's settings. Everything takes effect as you touch it:
+
+- **Look:** dark, light or automatic; eight themes and your Home Assistant theme; and themes of your own. **Create a theme** starts from the one you have: pick an accent and the glows and backgrounds follow, or set each colour, the strength of the glow and how clear the glass is. Any theme works by day and by night, with colours kept readable in both. A look is saved for your Home Assistant user, or for **only this screen**.
+- **Room:** what this room shows.
+- **Board:** the clock and its style, how far back the charts reach, how many readings a room shows, and what appears on the board. These go over the card's YAML until you choose **Back to the YAML**.
+- **Screen:** simple graphics for a slow wall display, this screen's own layout, and the way back to Home Assistant from a kiosk.
+
 ## Options
 
 | Option | Default | What it does |
@@ -159,7 +168,7 @@ They use Home Assistant's own [UniFi Network](https://www.home-assistant.io/inte
 | `vacuumMapImage` / `vacuumMapCamera` | | The vacuum's map, where it is not found by itself. |
 | `vacuumRooms` | `[]` | The vacuum's rooms, for cleaning one. |
 | `vacuumSensors` | `[]` | Consumable sensors (filter, brushes) for the vacuum card. |
-| `theme` | `aurora` | `aurora`: the board's own look — soft glows of colour drifting behind frosted glass, in dark and light following Home Assistant's dark-mode setting. `forest`: the same look with a green touch — a deep blue-green night (#0C1D28) with emerald, teal and lime glows, and pale mint by day. `home_assistant`: the colours of your Home Assistant theme. |
+| `theme` | `aurora` | `aurora`: the board's own look — soft glows of colour drifting behind frosted glass, in dark and light following Home Assistant's dark-mode setting. `forest`: the same look with a green touch — a deep blue-green night (#0C1D28) with emerald, teal and lime glows, and pale mint by day. `home_assistant`: the colours of your Home Assistant theme. Also `ocean`, `sunset`, `rose`, `ember`, `graphite` and `midnight`. A theme chosen in the board's settings goes over this one. |
 | `height` | full screen | The board's height, e.g. `800px`. On a panel view it fills the screen. |
 | `performance` | `auto` | `auto` switches to a light mode on a Shelly Wall Display and other weak Android screens: no blur behind the glass, the glows and the sky standing still, nothing animating, otherwise the same board. `lite` always uses it, `full` never. Adding `?rb_lite=1` (or `0`) to the dashboard's address overrides it, for a test. |
 | `wifiQr` | auto | The image entity with the Wi-Fi QR code; empty finds UniFi's guest QR code. |
