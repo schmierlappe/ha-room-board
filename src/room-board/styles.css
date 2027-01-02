@@ -13070,6 +13070,10 @@
   min-height: 0;
   overflow: hidden;
 }
+/* As tall as its chips: the board's rows shared the room between them, and
+   one row of chips stood in a box made for three. */
+.rb-board:not([data-narrow="true"]) .rb-panel-body:has(> .rb-removed) { grid-template-rows: auto minmax(0, 1fr); }
+.rb-board[data-narrow="true"] .rb-panel-body:has(> .rb-removed) { grid-template-rows: auto 1fr; }
 .rb-removed-list {
   min-height: 0;
   max-height: 100%;

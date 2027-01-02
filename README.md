@@ -81,7 +81,7 @@ A room whose area has a `weather` entity (usually Home) shows the weather where 
 
 ### Arranging cards
 
-**Arrange** in the Overview line lets you move cards, remove them, and pick a size for each. Drag a card onto another to put it there: with a mouse just drag it, on a touch screen hold it for a moment and then drag (a quick swipe still scrolls). The arrows move a card one place at a time. Sizes:
+**Arrange** in the Overview line lets you move cards, remove them, and pick a size for each. A card you remove is the same as switching off what it shows under **Settings → Room**, and the other way round: a card with everything on it switched off there waits in Arrange's "Off the board" row, and either place brings it back. Cards made of the whole house (Servers, Network, Proxmox, Synology, Routes) have a switch of their own there. Drag a card onto another to put it there: with a mouse just drag it, on a touch screen hold it for a moment and then drag (a quick swipe still scrolls). The arrows move a card one place at a time. Sizes:
 
 - **Small** (1×1), **Wide** (2×1), **Tall** (1×2), **Big** (2×2).
 - **16:9** (3×2): bigger than the big square, in a picture's shape. Good for the player, a camera, the weather or the reading that matters most.

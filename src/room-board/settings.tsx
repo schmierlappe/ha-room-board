@@ -40,7 +40,7 @@ export function SettingsPanel(props: { config: Record<string, unknown>; room: st
         <Switch>
           <Match when={tab() === "look"}><LookTab /></Match>
           <Match when={tab() === "room"}>
-            <p class="rb-set-intro">What {props.room} shows. Switch off what you don't want on its cards.</p>
+            <p class="rb-set-intro">What {props.room} shows. Switch off what you don't want on its cards. A card taken off in Arrange is off here too, and the other way round.</p>
             {props.children}
           </Match>
           <Match when={tab() === "board"}><BoardTab config={props.config} /></Match>

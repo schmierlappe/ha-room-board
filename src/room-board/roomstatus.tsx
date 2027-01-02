@@ -1,5 +1,6 @@
 import { Index, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { Icon, useArea, type EntityView } from "@glasshome/widget-sdk";
+import { state as haStore } from "../ha/store";
 import { appliancesOf, isRunning as machineRunning, kindOf as machineKind, timeLeft } from "./appliance";
 import { actionOf, currentOf, isRunning as climateRunning } from "./climate";
 import { StateGlyph } from "./thermostat";
@@ -7,6 +8,7 @@ import { isLit } from "./lights";
 import { stateOf as lockState } from "./locks";
 import { isPlaying } from "./media";
 import { openingsOf } from "./openings";
+import { offEntities, removedIn, roomCards } from "./shown";
 import { numeric } from "./util";
 import { isCleaning } from "./vacuum";
 
@@ -249,11 +251,16 @@ function useRoomStatus(props: { area: string; entities?: EntityView[]; hidden: s
   });
 
   const area = useArea(() => (props.entities || !live() ? "" : props.area));
+  /* A card taken off there has its entities off too (shown.ts). */
+  const off = createMemo(() => {
+    const all = removedIn(props.hidden, props.area).size ? (area()?.entities ?? []) : [];
+    return offEntities(props.hidden, props.area, roomCards(all, (id) => haStore.entityRegistry[id]?.platform));
+  });
   const status = createMemo(() => {
     if (!props.entities && !area()) return lastStatus.get(props.area) ?? EMPTY;
     const now = roomStatus(
       props.entities ??
-        (area()?.entities ?? []).filter((entity) => !props.hidden.includes(entity.id)),
+        (area()?.entities ?? []).filter((entity) => !off().has(entity.id)),
     );
     lastStatus.set(props.area, now);
     return now;

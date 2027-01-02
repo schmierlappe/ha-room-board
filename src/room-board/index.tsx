@@ -41,6 +41,7 @@ import {
 } from "../media-player/remote-config";
 import { ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, LaundryButton, MachineGlyph, appliancesOf, isBusy, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
+import { HOUSE_CARDS, offCards, offEntities, removedIn, roomCards, switchCards, switchEntities } from "./shown";
 import { RouteDetail, RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
 import { z } from "zod";
@@ -482,6 +483,13 @@ const CARD_ICONS: Record<string, string> = {
   vacuum: "mdi:robot-vacuum",
   camera: "mdi:cctv",
   routes: "mdi:map-marker-path",
+  servers: "mdi:server-network",
+  unifi: "mdi:access-point-network",
+  proxmox: "mdi:server",
+  synology: "mdi:nas",
+  uptime: "mdi:heart-pulse",
+  calendar: "mdi:calendar",
+  waste: "mdi:trash-can-outline",
 };
 
 const METRIC_ICONS: Record<string, string> = {
@@ -514,6 +522,9 @@ const CARD_LABELS: Record<string, string> = {
   unifi: "Network",
   proxmox: "Proxmox",
   uptime: "Uptime Kuma",
+  synology: "Synology",
+  calendar: "Calendar",
+  waste: "Waste collection",
 };
 
 /* The same entities in the same order: a card's list is unchanged, so the
@@ -629,12 +640,19 @@ function RoomBoard(props: { config: Config }) {
      * a whole session of tidying rather than one per tap. */
   const [draft, setDraft] = createSignal<string[] | undefined>();
   const hidden = () => draft() ?? props.config.hidden ?? [];
-  /* Kept the same list while the same entities are in it: a card taken off
-     by name while arranging changes the hidden list but hides no entity, and
-     a new list then made every card on the board work out its content again. */
+  /* The cards the room can make, and what of them is off. The settings'
+     Room tab switches entities and Arrange takes off cards, and both are the
+     same answer (shown.ts). */
+  const roomKey = () => current()?.area || current()?.label || "room";
+  const platformOf = (id: string) =>
+    (state.entityRegistry?.[id] as { platform?: string } | undefined)?.platform;
+  const made = createMemo(() => roomCards(allEntities(), platformOf));
+  const offIds = createMemo(() => offEntities(hidden(), roomKey(), made()));
+  /* Kept the same list while the same entities are in it, so the cards that
+     stay do not work out their content again when another goes. */
   const entities = createMemo(
     () => {
-      const hide = new Set(hidden());
+      const hide = offIds();
       return allEntities().filter((entity) => !hide.has(entity.id));
     },
     NONE,
@@ -672,7 +690,7 @@ function RoomBoard(props: { config: Config }) {
   const todoAll = useEntities(() => domains().todo ?? []);
   const todoIds = createMemo(
     () => {
-      const hide = new Set(hidden());
+      const hide = offIds();
       return todoAll()
         .map((entity) => entity.id)
         .filter((id) => !hide.has(id));
@@ -1310,6 +1328,8 @@ function RoomBoard(props: { config: Config }) {
       const shown = activePlayer();
       setHeldPlayer(playingThrough(shown)?.id ?? shown?.id ?? "");
     }
+    /* What was taken off so far counts there too. */
+    if (which === "setup" && arranging()) finishArranging();
     setPanel(which);
   };
 
@@ -1425,12 +1445,6 @@ function RoomBoard(props: { config: Config }) {
   });
   const [routeFocus, setRouteFocus] = createSignal<string>();
 
-  const machineIds = createMemo(() => {
-    const ids = new Set<string>();
-    for (const machine of machines()) for (const entity of machine.all) ids.add(entity.id);
-    return ids;
-  });
-
   /* Uptime Kuma's monitors in this room's area: their status sensors, and
      with them every sensor on the same devices — the response time, the
      certificate, the URL — which belong to the Uptime card rather than each
@@ -1451,18 +1465,6 @@ function RoomBoard(props: { config: Config }) {
   /* Grouped by their Uptime Kuma tags, as the Uptime widget groups them. */
   const uptimeGroups = createMemo(() => groupMonitors(monitors(), tagGroups(monitors())));
   const [uptimeOpen, setUptimeOpen] = createSignal<{ group: number | null }>({ group: null });
-  const uptimeIds = createMemo(() => {
-    const ids = new Set(monitorIds());
-    const devices = new Set(
-      entities()
-        .filter((entity) => ids.has(entity.id) && entity.deviceId)
-        .map((entity) => entity.deviceId!),
-    );
-    for (const entity of entities()) if (entity.deviceId && devices.has(entity.deviceId)) ids.add(entity.id);
-    return ids;
-  });
-  const platformOf = (id: string) =>
-    (state.entityRegistry?.[id] as { platform?: string } | undefined)?.platform;
   const isUnifi = (id: string) => platformOf(id) === "unifi";
   const isProxmox = (id: string) => platformOf(id) === "proxmoxve";
   const isSynology = (id: string) => platformOf(id) === "synology_dsm";
@@ -1523,9 +1525,8 @@ function RoomBoard(props: { config: Config }) {
     metricsOf(
       entities().filter(
         (entity) =>
-          !machineIds().has(entity.id) &&
+          !made().owned.has(entity.id) &&
           !routeIds().has(entity.id) &&
-          !uptimeIds().has(entity.id) &&
           !rateIds().has(entity.id) &&
           !isUnifi(entity.id) &&
           !isProxmox(entity.id) &&
@@ -1536,8 +1537,7 @@ function RoomBoard(props: { config: Config }) {
 
   /* The agenda takes the big tile when there is one, and the reading that
      would have led drops back into the grid rather than disappearing. */
-  const shownMetrics = () => metrics().filter((entity) => !removedCards().has(`metric:${entity.id}`));
-  const hero = () => (calendarIds().length ? undefined : shownMetrics()[0]);
+  const hero = () => (calendarIds().length ? undefined : metrics()[0]);
 
   /* The cap is a default, not a rule. It exists so an untouched board of
      eighty sensors is not eighty cards; once the menu has been used, the
@@ -1546,8 +1546,8 @@ function RoomBoard(props: { config: Config }) {
   const rest = () => {
     const from = hero() ? 1 : 0;
     return hidden().some((id) => id.startsWith("sensor."))
-      ? shownMetrics().slice(from)
-      : shownMetrics().slice(from, from + Math.max(1, props.config.maxCards ?? 5));
+      ? metrics().slice(from)
+      : metrics().slice(from, from + Math.max(1, props.config.maxCards ?? 5));
   };
 
   const name = () => (energyOn() ? "Energy" : current()?.label || area()?.name || props.config.title || "Room");
@@ -1761,7 +1761,6 @@ function RoomBoard(props: { config: Config }) {
   /* The room's arrangement (arrange.ts): what was saved, or the draft while
      arranging — written to the config only when Done is pressed, since a
      config write rebuilds the widget and would end the arranging. */
-  const roomKey = () => current()?.area || current()?.label || "room";
   const [arranging, setArranging] = createSignal(false);
   const [layoutDraft, setLayoutDraft] = createSignal<string[] | undefined>();
   const layoutEntries = () => layoutDraft() ?? props.config.layout ?? [];
@@ -1832,16 +1831,10 @@ function RoomBoard(props: { config: Config }) {
     change({ order: shownKeys(), sizes });
   };
 
-  /* The X while arranging takes a card off by name, and it comes back from
-     the row the arranging shows above the cards. It used to switch the card's
-     entities off as "Shown in this room" would; that changed the room's
-     entities, so the whole board worked out its content again in one step —
-     more than the sealed engine of Dash 1.5 allows for one, and the widget
-     stopped. By name, only the card goes. */
-  const removedPrefix = () => `@card:${roomKey()}:`;
-  const removedCards = createMemo(
-    () => new Set(hidden().filter((id) => id.startsWith(removedPrefix())).map((id) => id.slice(removedPrefix().length))),
-  );
+  /* The X while arranging takes a card off, and with it what the card shows:
+     the same switches are off in the settings' Room tab, and either place
+     brings it back. */
+  const removedCards = createMemo(() => removedIn(hidden(), roomKey()));
   /* Cards taken off while arranging, applied when arranging ends.
      *
      * The X only hides the card where it stands, and leaves its place empty.
@@ -1875,7 +1868,7 @@ function RoomBoard(props: { config: Config }) {
       showCard(key, false);
       return;
     }
-    setHidden([...new Set([...hidden(), `${removedPrefix()}${key}`])]);
+    setHidden(switchCards(hidden(), roomKey(), made(), [key], false));
   };
   const restoreCard = (key: string) => {
     /* Taken off in this round of arranging: it comes straight back. */
@@ -1886,18 +1879,32 @@ function RoomBoard(props: { config: Config }) {
       showCard(key, true);
       return;
     }
-    setHidden(hidden().filter((id) => id !== `${removedPrefix()}${key}`));
+    setHidden(switchCards(hidden(), roomKey(), made(), [key], true));
   };
-  /* Everything off the board while arranging: what was taken off before, and
-     what was taken off just now. */
-  const offBoard = () => [...new Set([...removedCards(), ...pendingOff()])];
+  /* Everything off the board while arranging: what was taken off before,
+     here or in the settings, and what was taken off just now. Not a route's
+     or a speed test's sensor, which never was a card of its own. */
+  const offBoard = createMemo(() => [
+    ...new Set([
+      ...offCards(hidden(), roomKey(), made()).filter((key) => {
+        const id = key.startsWith("metric:") ? key.slice("metric:".length) : "";
+        return !id || (!routeIds().has(id) && !rateIds().has(id));
+      }),
+      ...pendingOff(),
+    ]),
+  ]);
+  /* A room with many readings switched off names the first of them. */
+  const OFF_SHOWN = 12;
+  const [allOff, setAllOff] = createSignal(false);
+  const offListed = () => (allOff() || offBoard().length <= OFF_SHOWN + 1 ? offBoard() : offBoard().slice(0, OFF_SHOWN));
+
   /* What the row of removed cards calls each one. A reading is named
      without the room — the row is in the room already — and without a
      leading "Sensor": "Sensor Living Room Humidity" is "Humidity". */
   const entityOfCard = (key: string) =>
     key.includes(":") ? allEntities().find((item) => item.id === key.slice(key.indexOf(":") + 1)) : undefined;
   const cardName = (key: string) => {
-    if (key.startsWith("wash:")) return machines().find((m) => `wash:${m.key}` === key)?.name ?? "Appliance";
+    if (key.startsWith("wash:")) return appliancesOf(allEntities()).find((m) => `wash:${m.key}` === key)?.name ?? "Appliance";
     if (key.startsWith("route:")) {
       const route = routes().find((r) => `route:${r.key}` === key);
       return route ? `${route.name}${route.back ? " (back)" : ""}` : "Route";
@@ -1917,18 +1924,51 @@ function RoomBoard(props: { config: Config }) {
   };
   const cardIcon = (key: string) => {
     if (key.startsWith("wash:")) return "mdi:washing-machine";
+    if (key.startsWith("sport:")) return "mdi:soccer";
     if (key.includes(":")) return METRIC_ICONS[classOf(entityOfCard(key) ?? ({} as EntityView))] ?? "mdi:chart-line";
     return CARD_ICONS[key] ?? "mdi:card-outline";
   };
 
+  /* The cards that are the house's own, for the Room tab: those this room
+     has now, and those taken off. */
+  const houseCards = createMemo(() => {
+    const off = removedCards();
+    const servers = serverKinds() > 1 && (hasNetwork() || hasCluster() || monitors().length > 0);
+    const has: Record<string, boolean> = {
+      servers,
+      unifi: hasNetwork() && !(servers && serversInOne()),
+      proxmox: hasCluster() && !(servers && serversInOne()),
+      synology: hasNas(),
+      routes: routes().length > 0,
+    };
+    return HOUSE_CARDS.filter((key) => has[key] || off.has(key)).map((key) => ({
+      key,
+      name: cardName(key),
+      icon: cardIcon(key),
+      on: !off.has(key),
+      note: key === "servers" && !off.has(key) ? "One card for all of them. Off, each has its own" : "",
+    }));
+  });
+  /* The Room tab's switches. Everything at once takes the cards the Servers
+     card stands for off with it, or they would come up in its place. */
+  const switchShown = (ids: string[], cards: string[], on: boolean) => {
+    const all =
+      ids.length && cards.includes("servers")
+        ? [...new Set([...cards, ...(hasNetwork() ? ["unifi"] : []), ...(hasCluster() ? ["proxmox"] : [])])]
+        : cards;
+    const next = switchEntities(hidden(), roomKey(), made(), ids, on);
+    setHidden(all.length ? switchCards(next, roomKey(), made(), all, on) : next);
+  };
+
   const finishArranging = () => {
     setArranging(false);
+    setAllOff(false);
     const pending = layoutDraft();
     setLayoutDraft(undefined);
     const base = draft() ?? props.config.hidden ?? [];
-    const off = [...pendingOff()].map((key) => `${removedPrefix()}${key}`);
+    const off = [...pendingOff()];
     setPendingOff(new Set<string>());
-    const hiddenNow = off.length ? [...new Set([...base, ...off])] : draft();
+    const hiddenNow = off.length ? switchCards(base, roomKey(), made(), off, false) : draft();
     /* Kept as the draft until the written config comes back, so the cards
        stay off in between rather than coming back for a moment. */
     setDraft(hiddenNow);
@@ -2730,14 +2770,18 @@ function RoomBoard(props: { config: Config }) {
                   hasNetwork() ||
                   hasCluster() ||
                   hasNas() ||
-                  monitors().length > 0
+                  monitors().length > 0 ||
+                  routes().length > 0 ||
+                  (arranging() && offBoard().length > 0)
                 }
                 fallback={
                   <>
                     <div class="rb-empty">
                       <Icon icon="mdi:gauge-empty" width="30" />
                       <span>
-                        {current()?.area
+                        {offBoard().length
+                          ? "Everything here is switched off. Arrange and the settings bring it back."
+                          : current()?.area
                           ? "This area has no sensors the board can chart yet."
                           : "Pick an area for this room in settings."}
                       </span>
@@ -2769,7 +2813,7 @@ function RoomBoard(props: { config: Config }) {
                       <small>Tap one to put it back</small>
                     </div>
                     <div class="rb-removed-list">
-                      <For each={offBoard()}>
+                      <For each={offListed()}>
                         {(key) => (
                           <button type="button" class="rb-restore" title={`Put ${cardName(key)} back`} onClick={() => restoreCard(key)}>
                             <Icon icon={cardIcon(key)} width="16" />
@@ -2778,6 +2822,12 @@ function RoomBoard(props: { config: Config }) {
                           </button>
                         )}
                       </For>
+                      <Show when={offBoard().length > offListed().length}>
+                        <button type="button" class="rb-restore" onClick={() => setAllOff(true)}>
+                          <span>{offBoard().length - offListed().length} more</span>
+                          <Icon icon="mdi:chevron-down" width="15" class="rb-restore-add" />
+                        </button>
+                      </Show>
                     </div>
                   </div>
                 </Show>
@@ -3228,10 +3278,13 @@ function RoomBoard(props: { config: Config }) {
                       <Show when={panel() === "setup"}>
                         <SettingsPanel config={props.config as unknown as Record<string, unknown>} room={current()?.label || area()?.name || "this room"}>
                           <SetupPanel
-                            entities={setupEntities()}
-                            onCards={new Set([...applianceSensors(), ...routeIds()])}
-                            hidden={hidden()}
-                            onSet={setHidden}
+                            /* A route's sensors are on the Routes card, which
+                               has a switch of its own. */
+                            entities={setupEntities().filter((entity) => !routeIds().has(entity.id))}
+                            onCards={applianceSensors()}
+                            off={offIds()}
+                            cards={houseCards()}
+                            onSwitch={switchShown}
                           />
                         </SettingsPanel>
                       </Show>

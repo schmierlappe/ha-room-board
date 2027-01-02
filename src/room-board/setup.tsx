@@ -118,18 +118,16 @@ export function SetupPanel(props: {
   entities: EntityView[];
   /** Sensors the board draws on cards of their own (a washer's state). */
   onCards?: ReadonlySet<string>;
-  hidden: string[];
-  onSet: (hidden: string[]) => void;
+  /** What is off here, by itself or with its card (shown.ts). */
+  off: ReadonlySet<string>;
+  /** Cards not made of the room's entities, a switch each. */
+  cards: { key: string; name: string; icon: string; on: boolean; note: string }[];
+  onSwitch: (entities: string[], cards: string[], on: boolean) => void;
 }) {
   const [filter, setFilter] = createSignal("");
   const onCards = () => props.onCards ?? new Set<string>();
 
-  const isShown = (id: string) => !props.hidden.includes(id);
-
-  const toggle = (id: string) =>
-    props.onSet(
-      isShown(id) ? [...props.hidden, id] : props.hidden.filter((value) => value !== id),
-    );
+  const isShown = (id: string) => !props.off.has(id);
 
   const matching = createMemo(() => {
     const needle = filter().trim().toLowerCase();
@@ -138,6 +136,20 @@ export function SetupPanel(props: {
       `${entity.friendlyName ?? ""} ${entity.id}`.toLowerCase().includes(needle),
     );
   });
+
+  const matchingCards = createMemo(() => {
+    const needle = filter().trim().toLowerCase();
+    return needle ? props.cards.filter((card) => card.name.toLowerCase().includes(needle)) : props.cards;
+  });
+  /* What either button would change: with a filter, only what it finds. */
+  const anyOn = () => matching().some((entity) => isShown(entity.id)) || matchingCards().some((card) => card.on);
+  const anyOff = () => matching().some((entity) => !isShown(entity.id)) || matchingCards().some((card) => !card.on);
+  const switchAll = (on: boolean) =>
+    props.onSwitch(
+      matching().map((entity) => entity.id),
+      matchingCards().map((card) => card.key),
+      on,
+    );
 
   /* Grouped by what a thing is, in the order the groups are worth reading —
      the ones the board can actually draw a card for first. */
@@ -175,13 +187,14 @@ export function SetupPanel(props: {
       });
   });
 
-  const shownCount = () => props.entities.filter((entity) => isShown(entity.id)).length;
+  const shownCount = () =>
+    props.entities.filter((entity) => isShown(entity.id)).length + props.cards.filter((card) => card.on).length;
 
   return (
     <div class="rb-setup">
       <header class="rb-setup-head">
         <span class="rb-setup-count">
-          {shownCount()} of {props.entities.length} shown
+          {shownCount()} of {props.entities.length + props.cards.length} shown
         </span>
 
         {/* Both ways, because a room with eighty entities is quicker to build
@@ -189,35 +202,20 @@ export function SetupPanel(props: {
             filter narrows what either button acts on, so "hide all" on a
             search for "battery" hides exactly those. */}
         <div class="rb-setup-actions">
-          <Show when={shownCount() > 0}>
+          <Show when={anyOn()}>
             <button
               class="rb-setup-reset"
-              onClick={() =>
-                props.onSet([
-                  ...props.hidden,
-                  ...matching()
-                    .map((entity) => entity.id)
-                    .filter((id) => !props.hidden.includes(id)),
-                ])
-              }
+              onClick={() => switchAll(false)}
             >
               <Icon icon="mdi:eye-off-outline" width="14" />
               <span>{filter().trim() ? "Hide these" : "Hide all"}</span>
             </button>
           </Show>
 
-          <Show when={props.hidden.length}>
+          <Show when={anyOff()}>
             <button
               class="rb-setup-reset"
-              onClick={() =>
-                props.onSet(
-                  filter().trim()
-                    ? props.hidden.filter(
-                        (id) => !matching().some((entity) => entity.id === id),
-                      )
-                    : [],
-                )
-              }
+              onClick={() => switchAll(true)}
             >
               <Icon icon="mdi:eye-outline" width="14" />
               <span>{filter().trim() ? "Show these" : "Show all"}</span>
@@ -237,6 +235,39 @@ export function SetupPanel(props: {
       </label>
 
       <div class="rb-setup-groups">
+        <Show when={matchingCards().length}>
+          <section class="rb-setup-group">
+            <h3 class="rb-setup-group-name">
+              <Icon icon="mdi:view-dashboard-outline" width="15" />
+              <span>Cards</span>
+              <b>{matchingCards().length}</b>
+            </h3>
+            <div class="rb-setup-rows">
+              <Keyed each={matchingCards()} by={(card) => card.key}>
+                {(card) => (
+                  <button
+                    class="rb-setup-row"
+                    role="switch"
+                    aria-checked={card.on}
+                    data-on={card.on}
+                    onClick={() => props.onSwitch([], [card.key], !card.on)}
+                  >
+                    <Icon icon={card.icon} width="17" />
+                    <span class="rb-setup-meta">
+                      <span class="rb-setup-name rb-truncate">{card.name}</span>
+                      <Show when={card.note}>
+                        <span class="rb-setup-id rb-truncate">{card.note}</span>
+                      </Show>
+                    </span>
+                    <span class="rb-switch-track" aria-hidden="true">
+                      <i />
+                    </span>
+                  </button>
+                )}
+              </Keyed>
+            </div>
+          </section>
+        </Show>
         {/* Keyed on the group and the entity: both are worked out afresh on
             every update from anything in the room, and lists keyed on those
             new objects rebuilt every row, icons and all — the flicker. */}
@@ -257,7 +288,7 @@ export function SetupPanel(props: {
                       role="switch"
                       aria-checked={isShown(entity.id)}
                       data-on={isShown(entity.id)}
-                      onClick={() => toggle(entity.id)}
+                      onClick={() => props.onSwitch([entity.id], [], !isShown(entity.id))}
                     >
                       {/* Drawn straight away: the icon otherwise waits until
                           it scrolls into view, and a long list filled in its
@@ -290,7 +321,7 @@ export function SetupPanel(props: {
           )}
         </Keyed>
 
-        <Show when={!groups().length}>
+        <Show when={!groups().length && !matchingCards().length}>
           <p class="rb-setup-none">Nothing in this area matches that.</p>
         </Show>
       </div>
