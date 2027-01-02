@@ -23,8 +23,9 @@ import { clearData, clearStyle, setData, setStyle } from "./dom";
  * pulled forward to the next slot that fits it, and the figures still close.
  */
 
-/** The servers' dashboard on a phone, in its half-tile rows. */
-export const PHONE_DASH_ROWS = 9;
+/** The servers' dashboard on a phone, in its half-tile rows: taller with a
+    NAS in it. */
+export const phoneDashRows = (card: HTMLElement) => (card.dataset.nas === undefined ? 9 : 10);
 
 /** What a card will accept. */
 export type Fit = "portrait" | "small" | "any";
@@ -231,7 +232,7 @@ export function applyMosaic(grid: HTMLElement, on: boolean, ordered?: HTMLElemen
   big.forEach((card, position) => {
     setStyle(card, "order", String(position));
     setStyle(card, "grid-column", "1 / -1");
-    setStyle(card, "grid-row", `span ${PHONE_DASH_ROWS}`);
+    setStyle(card, "grid-row", `span ${phoneDashRows(card)}`);
     setData(card, "shape", "big");
   });
 

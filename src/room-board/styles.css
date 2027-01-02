@@ -20961,6 +20961,11 @@
 .svx-ticks > i[data-status="maintenance"] { background: var(--up-maint); }
 .svx-ticks > i[data-status="unknown"] { background: var(--rb-dim); opacity: 0.4; }
 
+.svx-unit[data-unit="nas"] { --svx-hue: #2f7cf6; }
+.rb-card--servers { --syn-ok: var(--up-ok); --syn-warn: var(--up-wait); --syn-alarm: var(--up-bad); }
+.svx-nas { display: flex; align-items: center; gap: 0.5rem; overflow: hidden; }
+.svx-nas > .syn-bays { margin-left: 0; }
+
 /* Narrow: the unit's words over its figure, one rate. */
 @container svx (max-width: 15rem) {
   .svx-titles > b { font-size: 0.95rem; white-space: normal; line-height: 1.15; }
@@ -21000,6 +21005,22 @@
   .svx-wave { margin: 0 -0.5rem -0.5rem -0.75rem; }
   .svx-blades { gap: 0.3rem; }
   .svx-blade > small { display: none; }
+}
+/* Four units in little height: no room for a picture under each, and a
+   little more has none for the nodes' names. */
+@container svx (max-height: 27rem) {
+  .svx-units[data-count="4"] .svx-blade > small { display: none; }
+}
+@container svx (min-height: 14.5rem) and (max-height: 21.5rem) {
+  .svx-units[data-count="4"] > .svx-unit { grid-template-rows: minmax(0, 1fr); padding-block: 0.2rem; }
+  .svx-units[data-count="4"] .svx-view { display: none; }
+}
+/* Four of them there: two by two, until four fit side by side. */
+@container svx (max-height: 14.5rem) and (min-width: 19rem) and (max-width: 34rem) {
+  .svx-units[data-count="4"] { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 0.35rem; }
+  .svx-units[data-count="4"] > .svx-unit { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto; align-content: stretch; padding-block: 0.2rem; }
+  .svx-units[data-count="4"] .svx-figure { grid-column: auto; }
+  .svx-units[data-count="4"] .svx-figure > small, .svx-units[data-count="4"] .svx-view { display: none; }
 }
 /* Half a tile: one face, one tap. */
 .svx-half { display: none; }
@@ -21071,7 +21092,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: minmax(6rem, 1fr) repeat(3, max-content);
 }
-.svd-panels:not([data-net]) { grid-template-rows: max-content minmax(0, 1fr) max-content; }
+.svd-panels[data-nas] { grid-template-rows: minmax(6rem, 1fr) repeat(4, max-content); }
+.svd-panels:not([data-net]) { grid-template-rows: max-content minmax(0, 1fr) repeat(2, max-content); }
 .svd-panel { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; min-height: 0; padding: 0.5rem 0.65rem 0.55rem; overflow: hidden; }
 .svd-panel:is(.svd-panel--net, .svd-panel--pve, .svd-panel--kuma) { grid-column: 1 / -1; }
 .svd-title { display: flex; flex: none; align-items: center; gap: 0.35rem; min-width: 0; color: var(--rb-dim); }
@@ -21141,6 +21163,23 @@
 .svd-store b { font-weight: 640; font-variant-numeric: tabular-nums; }
 .svd-store:is([data-level="warn"], [data-level="alarm"]) b { color: var(--svd-level); }
 
+/* The NAS, side by side where there is the width. */
+.svd-panel--nas { grid-column: 1 / -1; }
+.svd-nases { display: grid; flex: 1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); align-content: space-evenly; gap: 0.6rem 1rem; min-height: 0; }
+.svd-nas { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.svd-nas-top { display: flex; align-items: center; gap: 0.35rem; min-width: 0; font-size: 0.72rem; }
+.svd-nas-top > b { flex: 1; min-width: 0; font-weight: 600; }
+:is(.svd-nas, .svx-nas) .syn-bays { gap: 0.14rem; padding: 0.16rem 0.2rem; border-radius: 0.35rem; }
+:is(.svd-nas, .svx-nas) .syn-bay { width: 0.42rem; height: 0.95rem; }
+:is(.svd-nas, .svx-nas) .syn-bay > i { bottom: 0.12rem; width: 0.18rem; height: 0.18rem; }
+:is(.svd-nas, .svx-nas) .syn-m2s { gap: 0.1rem; margin-left: 0.1rem; }
+:is(.svd-nas, .svx-nas) .syn-m2 { width: 0.6rem; height: 0.28rem; }
+.svd-nas-load { display: flex; flex-wrap: wrap; gap: 0.1rem 0.55rem; min-width: 0; font-size: 0.64rem; white-space: nowrap; overflow: hidden; color: var(--rb-dim); font-variant-numeric: tabular-nums; }
+.svd-nas-load b { font-weight: 640; color: var(--rb-ink); }
+.svd-nas-load > :is([data-level="warn"], [data-level="alarm"]) > b { color: var(--svd-level); }
+.svd-nas-net > i[data-way="down"] { color: var(--uf-blue); }
+.svd-nas-net > i[data-way="up"] { color: var(--uf-up); }
+
 /* What is worth knowing. */
 .svd-notes { display: flex; flex-direction: column; gap: 0.15rem; min-height: 0; overflow: hidden; }
 .svd .svd-note { display: flex; flex: none; align-items: center; gap: 0.45rem; min-width: 0; padding: 0.16rem 0; background: none; }
@@ -21153,6 +21192,18 @@
 
 .svd-panels:not([data-disk]) > .svd-panel--notes { grid-column: 1 / -1; }
 
+/* A narrow tablet: a row more of the board (data-slim, servers.tsx), or the last
+   panels would not fit. With a NAS, also the figures in one row and the NAS beside the monitors. */
+.rb-board:not([data-narrow="true"]) .rb-grid > .rb-card--servers[data-dash][data-slim] { grid-row: span 5 !important; }
+@container svd (min-width: 26rem) and (max-width: 33.99rem) {
+  .rb-board:not([data-narrow="true"]) .rb-card--servers[data-nas] .svd-figures { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+  .rb-board:not([data-narrow="true"]) .svd-panels[data-nas][data-kuma] { grid-template-rows: minmax(6rem, 1fr) repeat(3, max-content); }
+  .rb-board:not([data-narrow="true"]) .svd-panels[data-nas][data-kuma] > :is(.svd-panel--kuma, .svd-panel--nas) { grid-column: auto; }
+  .rb-board:not([data-narrow="true"]) .rb-card--servers[data-nas] .svd-figure { padding-inline: 0.5rem; }
+  .rb-board:not([data-narrow="true"]) .rb-card--servers[data-nas] .svd-figure > b { font-size: 1.02rem; }
+  .rb-board:not([data-narrow="true"]) .svd-nas-net { display: none; }
+  .rb-board:not([data-narrow="true"]) .svd-panels[data-nas] .svd-slow > :nth-child(n + 3) { display: none; }
+}
 /* Wide: the figures beside the headline, the panels in two bands. */
 @container svd (min-width: 34rem) {
   .svd-figures { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
@@ -21166,8 +21217,25 @@
   .svd-panels:not([data-net]) > .svd-panel--kuma, .svd-panels:not([data-kuma]) > .svd-panel--net { grid-column: 1 / -1; }
   .svd-panels:not([data-disk]) > .svd-panel--notes { grid-column: span 6; }
   .svd-panels:not([data-pve]) > .svd-panel--notes { grid-column: 1 / -1; }
+  /* With a NAS: a third panel in the upper band. */
+  .svd-panels[data-nas] { grid-template-rows: minmax(0, 1fr) minmax(0, 1.05fr); }
+  .svd-panel.svd-panel--nas { grid-column: span 3; order: 1; }
+  .svd-panels[data-nas] > .svd-panel--net { grid-column: span 5; }
+  .svd-panels[data-nas] > .svd-panel--kuma { grid-column: span 4; }
+  .svd-panels[data-nas]:not([data-net]) > .svd-panel--kuma, .svd-panels[data-nas]:not([data-kuma]) > .svd-panel--net { grid-column: span 8; }
+  .svd-panels[data-nas]:not([data-net], [data-kuma]) > .svd-panel--nas { grid-column: 1 / -1; }
+  .svd-panels[data-nas]:is([data-net], [data-kuma]):not([data-net][data-kuma]) > .svd-panel--nas { grid-column: span 4; }
   .svd-slow { flex-direction: column; gap: 0.12rem; }
   .svd-slow > span { justify-content: space-between; width: 100%; }
+}
+/* A panel three columns wide is narrow there: names get a line of their own. */
+@container svd (min-width: 34rem) and (max-width: 51.99rem) {
+  .svd-nas-top { flex-wrap: wrap; }
+  .svd-nas-top > b { flex: 1 0 calc(100% - 1rem); }
+  .svd-nas .syn-bays { margin-left: 0; }
+  .svd-nas-net { display: none; }
+  .svd-panels[data-nas] > .svd-panel--net > .svd-title { flex-wrap: wrap; }
+  .svd-panels[data-nas] > .svd-panel--net .svd-legend { flex: 1 0 100%; justify-content: flex-start; gap: 0.35rem; font-size: 0.6rem; letter-spacing: -0.01em; }
 }
 @container svd (min-width: 52rem) {
   .svd-top { flex-direction: row; align-items: center; }

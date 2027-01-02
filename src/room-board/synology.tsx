@@ -23,7 +23,7 @@ const worst = (list: Nas[]) => {
   return all.find((h) => h.tone === "alarm") ?? all.find((h) => h.tone === "warn") ?? { tone: "ok" as const, text: "Healthy" };
 };
 
-function Bays(props: { drives: Drive[] }) {
+export function Bays(props: { drives: Drive[] }) {
   const bays = () => props.drives.filter((d) => !d.m2);
   const slots = () => props.drives.filter((d) => d.m2);
   return (

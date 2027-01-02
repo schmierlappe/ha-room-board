@@ -1511,21 +1511,21 @@ function RoomBoard(props: { config: Config }) {
   );
   const cluster = useCluster(() => ({ off: !proxmoxRoom() }));
   const hasCluster = () => proxmoxRoom() && (cluster().nodes.length > 0 || cluster().guests.length > 0);
-  /* The server room in one card, where the house has two of the three: the
-     network, Proxmox and Uptime Kuma. Told from the registry rather than
+  /* The server room in one card, where the house has two of the four: the
+     network, Proxmox, Uptime Kuma and Synology. Told from the registry rather than
      from what has loaded — they come in a second or so apart, and the cards
      it stands for would show first and go again. Taken off the board while
      arranging, it gives way to the separate cards. */
   const serverKinds = createMemo(() => {
     const found = new Set<string>();
-    if (!serverRoom()) return 0;
+    if (!serverRoom()) return found;
     for (const entry of Object.values(state.entityRegistry ?? {})) {
       const { platform, disabled_by } = entry as { platform?: string; disabled_by?: string | null };
-      if (!disabled_by && (platform === "unifi" || platform === "proxmoxve" || platform === "uptime_kuma")) found.add(platform);
+      if (!disabled_by && (platform === "unifi" || platform === "proxmoxve" || platform === "uptime_kuma" || platform === "synology_dsm")) found.add(platform);
     }
-    return found.size;
+    return found;
   });
-  const serversInOne = () => serverKinds() > 1 && !removedCards().has("servers");
+  const serversInOne = () => serverKinds().size > 1 && !removedCards().has("servers");
   /* Synology, the same way: where its entities are, or in the room whose
      name says it holds the servers or the NAS. */
   const synologyRoom = createMemo(
@@ -1950,12 +1950,12 @@ function RoomBoard(props: { config: Config }) {
      has now, and those taken off. */
   const houseCards = createMemo(() => {
     const off = removedCards();
-    const servers = serverKinds() > 1 && (hasNetwork() || hasCluster() || monitors().length > 0);
+    const servers = serverKinds().size > 1 && (hasNetwork() || hasCluster() || hasNas() || monitors().length > 0);
     const has: Record<string, boolean> = {
       servers,
       unifi: hasNetwork() && !(servers && serversInOne()),
       proxmox: hasCluster() && !(servers && serversInOne()),
-      synology: hasNas(),
+      synology: hasNas() && !(servers && serversInOne()),
       routes: routes().length > 0,
       todo: showTodo(),
     };
@@ -1972,7 +1972,7 @@ function RoomBoard(props: { config: Config }) {
   const switchShown = (ids: string[], cards: string[], on: boolean) => {
     const all =
       ids.length && cards.includes("servers")
-        ? [...new Set([...cards, ...(hasNetwork() ? ["unifi"] : []), ...(hasCluster() ? ["proxmox"] : [])])]
+        ? [...new Set([...cards, ...(hasNetwork() ? ["unifi"] : []), ...(hasCluster() ? ["proxmox"] : []), ...(hasNas() ? ["synology"] : [])])]
         : cards;
     const next = switchEntities(hidden(), roomKey(), made(), ids, on);
     setHidden(all.length ? switchCards(next, roomKey(), made(), all, on) : next);
@@ -3034,16 +3034,19 @@ function RoomBoard(props: { config: Config }) {
                     /></Guard>
                   </Show>
 
-                  <Show when={serversInOne() && (hasNetwork() || hasCluster() || monitors().length)}>
+                  <Show when={serversInOne() && (hasNetwork() || hasCluster() || hasNas() || monitors().length)}>
                     <Guard name="Servers">
                       <ServersCard
                         network={hasNetwork() ? network() : undefined}
                         pings={unifiPings()}
                         cluster={hasCluster() ? cluster() : undefined}
                         monitors={monitors()}
+                        nas={hasNas() ? nasList() : []}
+                        nasDue={serverKinds().has("synology_dsm")}
                         onNetwork={() => openPanel("unifi")}
                         onCluster={() => openPanel("proxmox")}
                         onMonitors={() => openUptime(null)}
+                        onNas={() => openPanel("synology")}
                       />
                     </Guard>
                   </Show>
@@ -3060,7 +3063,7 @@ function RoomBoard(props: { config: Config }) {
                     </Guard>
                   </Show>
 
-                  <Show when={hasNas()}>
+                  <Show when={hasNas() && !serversInOne()}>
                     <Guard name="Synology">
                       <SynologyCard list={nasList()} onOpen={() => openPanel("synology")} />
                     </Guard>

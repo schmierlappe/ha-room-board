@@ -323,6 +323,22 @@ export function healthOf(nas: Nas): { tone: "ok" | "warn" | "alarm"; text: strin
   return { tone: "ok", text: "Healthy" };
 }
 
+/** What is wrong with it, in words, and which part: "Backup Volume 1: Attention". */
+export function troubleOf(nas: Nas): string | undefined {
+  const { tone, text } = healthOf(nas);
+  if (tone === "ok") return undefined;
+  const part =
+    [...nas.volumes, ...nas.drives].find((one) => one.status === "crashed") ??
+    nas.drives.find((drive) => drive.status === "warning" || drive.badSectors || drive.lowLife) ??
+    nas.volumes.find((volume) => volume.status === "warning") ??
+    nas.volumes.find((volume) => (volume.used ?? 0) >= 90);
+  return `${nas.name}${part ? ` ${part.name}` : ""}: ${text}`;
+}
+
+/** Its fullest volume, the one that will need somebody first. */
+export const fullest = (nas: Nas): Volume | undefined =>
+  nas.volumes.reduce<Volume | undefined>((a, b) => (a && (a.used ?? 0) >= (b.used ?? 0) ? a : b), undefined);
+
 export function upFor(since: Date | undefined): string {
   if (!since) return "";
   const minutes = Math.max(0, Math.round((Date.now() - since.getTime()) / 60000));

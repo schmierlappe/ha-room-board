@@ -25,7 +25,7 @@
 export const layoutRoom = (room: string, narrow: boolean) => (narrow ? `${room}#phone` : room);
 
 import { clearData, clearStyle, setData, setDisabled, setStyle } from "./dom";
-import { PHONE_DASH_ROWS, applyMosaic } from "./mosaic";
+import { applyMosaic, phoneDashRows } from "./mosaic";
 
 /* The three icons the arranging controls draw. They are built by hand, outside
    Solid, so the SDK's Icon component is out of reach here; the paths are the
@@ -240,7 +240,7 @@ export function applyLayout(grid: HTMLElement, narrow: boolean, layout: RoomLayo
          takes twice its rows there — and a half tile one: two of them stack
          in the space of one small tile. */
       let rows = narrow && size !== "half" ? down * 2 : down;
-      if (narrow && size === "dash") rows = PHONE_DASH_ROWS;
+      if (narrow && size === "dash") rows = phoneDashRows(card);
       const columns = size === "dash" ? "1 / -1" : `span ${across}`;
       setStyle(card, "grid-column", size === "cinema" ? cinemaColumns(grid) : columns);
       setStyle(card, "grid-row", `span ${rows}`);

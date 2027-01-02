@@ -5,11 +5,13 @@ import { rateDigits, type Network, type Ping } from "../unifi/model";
 import { curve, useSeries } from "../unifi/pulse";
 import { formatMs, summarise, type Monitor } from "../uptime/model";
 import { CPU, MEM, level, nodeLevel, totals } from "./proxmox";
+import { Bays } from "./synology";
+import { fullest, healthOf, rate, size, troubleOf, type Nas } from "./synology-model";
 
 /**
  * The servers as a monitoring dashboard: the figures along the top, then a
  * panel each for the network's graph, the nodes as a table, every monitor as
- * a cell, the storages by how full they are, and what is worth knowing.
+ * a cell, every NAS with its drives, the storages by how full they are, and what is worth knowing.
  * Every panel opens the overlay it belongs to.
  *
  * Drawn for a real rack: seven nodes, a few dozen guests and close to two
@@ -155,6 +157,43 @@ function NodeRow(props: { node: ProxNode; name: string }) {
   );
 }
 
+/** A NAS: its name and its drives' lights, its fullest volume, its load. */
+function NasUnit(props: { nas: Nas }) {
+  const health = () => healthOf(props.nas).tone;
+  const volume = () => fullest(props.nas);
+  const filled = () => {
+    const one = volume();
+    if (one?.status === "crashed") return "alarm";
+    return level(one?.used, { warn: 80, alarm: 90 }) || (one?.status === "warning" ? "warn" : "");
+  };
+  return (
+    <span class="svd-nas">
+      <span class="svd-nas-top">
+        <i class="svd-dot" data-level={health()} />
+        <b class="rb-truncate">{props.nas.name}</b>
+        <Bays drives={props.nas.drives} />
+      </span>
+      <Show when={volume()}>
+        {(one) => (
+          <span class="svd-store" data-level={filled()}>
+            <span>
+              <i class="rb-truncate">{one().name}<Show when={one().totalBytes}><small> {size(one().totalBytes)}</small></Show></i>
+              <b>{percent(one().used)}%</b>
+            </span>
+            <span class="svd-share"><i style={{ width: `${clamp(one().used)}%` }} /></span>
+          </span>
+        )}
+      </Show>
+      <span class="svd-nas-load">
+        <span data-level={level(props.nas.cpu, CPU)}>CPU <b>{percent(props.nas.cpu)}%</b></span>
+        <span data-level={level(props.nas.memory, MEM)}>RAM <b>{percent(props.nas.memory)}%</b></span>
+        <Show when={props.nas.temp !== undefined}><span><b>{Math.round(props.nas.temp!)}°</b></span></Show>
+        <span class="svd-nas-net"><i data-way="down">↓</i><b>{rate(props.nas.down)}</b> <i data-way="up">↑</i><b>{rate(props.nas.up)}</b></span>
+      </span>
+    </span>
+  );
+}
+
 type Store = { name: string; where?: string; used: number };
 
 /**
@@ -194,12 +233,14 @@ export function ServerDash(props: {
   pings: Ping[];
   cluster?: Cluster;
   monitors: Monitor[];
+  nas: Nas[];
   tone: string;
   headline: string;
   onHead: () => void;
   onNetwork: () => void;
   onCluster: () => void;
   onMonitors: () => void;
+  onNas: () => void;
 }) {
   const sum = createMemo(() => (props.cluster ? totals(props.cluster) : undefined));
   const up = createMemo(() => summarise(props.monitors));
@@ -266,9 +307,14 @@ export function ServerDash(props: {
     add("warn", "mdi:lan-disconnect", net?.devices.filter((device) => device.online === false) ?? [], "offline", props.onNetwork);
     add("warn", "mdi:fire", pve?.nodes.filter((node) => ["warn", "alarm"].includes(nodeLevel(node))) ?? [], "under load", props.onCluster);
     add("warn", "mdi:harddisk", stores().filter((store) => store.used >= STORAGE.warn), "filling up", props.onCluster);
+    for (const nas of props.nas) {
+      const tone = healthOf(nas).tone;
+      if (tone !== "ok") out.push({ level: tone, icon: "mdi:nas", text: "Synology", detail: troubleOf(nas)!, open: props.onNas });
+    }
     add("warn", "mdi:certificate", props.monitors.filter((one) => one.certDays !== undefined && one.certDays <= 14), "certificate running out", props.onMonitors);
     add("info", "mdi:pause-circle-outline", pve?.guests.filter((guest) => guest.status === "stopped") ?? [], "stopped", props.onCluster);
     add("info", "mdi:package-up", [...(pve?.nodes ?? []), ...(net?.devices ?? [])].filter((one) => one.update), "to update", props.onCluster);
+    add("info", "mdi:package-up", props.nas.filter((nas) => nas.update), "DSM to update", props.onNas);
     return out.sort((a, b) => NOTE_RANK[a.level] - NOTE_RANK[b.level]);
   });
 
@@ -309,7 +355,7 @@ export function ServerDash(props: {
         </div>
       </div>
 
-      <div class="svd-panels" data-net={props.network ? "" : undefined} data-pve={props.cluster ? "" : undefined} data-kuma={props.monitors.length ? "" : undefined} data-disk={stores().length ? "" : undefined}>
+      <div class="svd-panels" data-net={props.network ? "" : undefined} data-pve={props.cluster ? "" : undefined} data-kuma={props.monitors.length ? "" : undefined} data-nas={props.nas.length ? "" : undefined} data-disk={stores().length ? "" : undefined}>
         <Show when={props.network}>
           {(network) => (
             <button type="button" class="svd-panel svd-panel--net" aria-label="Open the network" onClick={() => props.onNetwork()}>
@@ -375,6 +421,19 @@ export function ServerDash(props: {
                 <For each={slowest()}>{(monitor) => <span><i class="rb-truncate">{monitor.name}</i><b>{formatMs(monitor.responseMs)}</b></span>}</For>
               </span>
             </Show>
+          </button>
+        </Show>
+
+        <Show when={props.nas.length}>
+          <button type="button" class="svd-panel svd-panel--nas" aria-label="Open Synology" onClick={() => props.onNas()}>
+            <span class="svd-title">
+              <Icon icon="mdi:nas" width="15" />
+              <b>Synology</b>
+              <small><Show when={props.nas.length > 3}>+{props.nas.length - 3}</Show></small>
+            </span>
+            <span class="svd-nases">
+              <For each={props.nas.slice(0, 3)}>{(nas) => <NasUnit nas={nas} />}</For>
+            </span>
           </button>
         </Show>
 

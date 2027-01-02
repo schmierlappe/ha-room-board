@@ -9,12 +9,14 @@ import { uptimeVars } from "../uptime/styles";
 import { Half } from "./half";
 import { ServerDash } from "./server-dash";
 import { CPU, MEM, level, nodeLevel, totals } from "./proxmox";
+import { Bays } from "./synology";
+import { fullest, healthOf, troubleOf, type Nas } from "./synology-model";
 
 /**
- * The server room in one card: the network, the cluster and the monitors as
- * three units in a rack, each with a light down its side, its one figure and
+ * The server room in one card: the network, the cluster, the monitors and
+ * the NAS as units in a rack, each with a light down its side, its one figure and
  * a live picture of its own — the day's traffic, a blade per node, a tick per
- * monitor. The head says whether anything needs a look. Each unit opens its
+ * monitor, a light per drive. The head says whether anything needs a look. Each unit opens its
  * own overlay; the head opens the one in most trouble.
  *
  * Given the room, it is a whole monitoring dashboard instead (server-dash.tsx).
@@ -57,6 +59,12 @@ function monitorVerdict(monitors: Monitor[]): Verdict {
   return { tone: "ok" };
 }
 
+function nasVerdict(list: Nas[]): Verdict {
+  const wrong = list.filter((nas) => healthOf(nas).tone !== "ok").sort((a, b) => RANK[healthOf(a).tone] - RANK[healthOf(b).tone]);
+  if (!wrong.length) return { tone: "ok" };
+  return { tone: healthOf(wrong[0]!).tone, trouble: wrong.length > 1 ? `${names(wrong)} need a look` : troubleOf(wrong[0]!) };
+}
+
 /** A node as a blade: its name and its CPU and memory as two bars. */
 function Blade(props: { node: ProxNode }) {
   const bar = (value: number | undefined) => `${Math.max(0, Math.min(100, value ?? 0))}%`;
@@ -78,13 +86,23 @@ export function ServersCard(props: {
   pings: Ping[];
   cluster?: Cluster;
   monitors: Monitor[];
+  nas: Nas[];
+  /** A NAS is known, if not read yet: the card takes its room from the start. */
+  nasDue: boolean;
   onNetwork: () => void;
   onCluster: () => void;
   onMonitors: () => void;
+  onNas: () => void;
 }) {
   const net = createMemo(() => (props.network ? networkVerdict(props.network, props.pings) : undefined));
   const pve = createMemo(() => (props.cluster ? clusterVerdict(props.cluster) : undefined));
   const kuma = createMemo(() => (props.monitors.length ? monitorVerdict(props.monitors) : undefined));
+  const syn = createMemo(() => (props.nas.length ? nasVerdict(props.nas) : undefined));
+  const fill = () => props.nas.map(fullest).reduce((max, volume) => Math.max(max, volume?.used ?? 0), 0);
+  const nasNote = () => {
+    const only = props.nas.length === 1 ? props.nas[0]! : undefined;
+    return only ? only.name : `${props.nas.length} DiskStations`;
+  };
   const sum = createMemo(() => (props.cluster ? totals(props.cluster) : undefined));
   const up = createMemo(() => summarise(props.monitors));
 
@@ -93,6 +111,7 @@ export function ServersCard(props: {
       { verdict: net(), open: props.onNetwork },
       { verdict: pve(), open: props.onCluster },
       { verdict: kuma(), open: props.onMonitors },
+      { verdict: syn(), open: props.onNas },
     ].filter((unit): unit is { verdict: Verdict; open: () => void } => !!unit.verdict),
   );
   /* The one in most trouble, the first where they are all well. */
@@ -117,10 +136,13 @@ export function ServersCard(props: {
      size on every screen. */
   let card: HTMLElement | undefined;
   const [roomy, setRoomy] = createSignal(false);
+  const [slim, setSlim] = createSignal(false);
   onMount(() => {
     const measure = () => {
       const { clientWidth: width, clientHeight: height } = card!;
-      if (width && height) setRoomy((width >= 320 && height >= 560) || (width >= 560 && height >= 420));
+      if (!width || !height) return;
+      setRoomy((width >= 320 && height >= 560) || (width >= 560 && height >= 420));
+      setSlim(width < 544);
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -129,19 +151,21 @@ export function ServersCard(props: {
   });
 
   return (
-    <article ref={card} class="rb-card rb-card--servers" data-tone={tone()} data-dash={roomy() ? "" : undefined} style={{ ...unifiVars(), ...uptimeVars() }}>
+    <article ref={card} class="rb-card rb-card--servers" data-tone={tone()} data-nas={props.nasDue ? "" : undefined} data-dash={roomy() ? "" : undefined} data-slim={slim() ? "" : undefined} style={{ ...unifiVars(), ...uptimeVars() }}>
       <Show when={roomy()}>
         <ServerDash
           network={props.network}
           pings={props.pings}
           cluster={props.cluster}
           monitors={props.monitors}
+          nas={props.nas}
           tone={tone()}
           headline={headline()}
           onHead={() => worst()?.open()}
           onNetwork={props.onNetwork}
           onCluster={props.onCluster}
           onMonitors={props.onMonitors}
+          onNas={props.onNas}
         />
       </Show>
       <Show when={!roomy()}>
@@ -156,7 +180,7 @@ export function ServersCard(props: {
           </span>
         </button>
 
-        <div class="svx-units">
+        <div class="svx-units" data-count={units().length}>
           <Show when={props.network && net()}>
             {(verdict) => (
               <button type="button" class="svx-unit" data-unit="network" data-tone={verdict().tone} aria-label="Open the network" onClick={props.onNetwork}>
@@ -220,6 +244,25 @@ export function ServersCard(props: {
                 </span>
                 <span class="svx-view svx-ticks" data-many={props.monitors.length > 60 ? "" : undefined} aria-hidden="true">
                   <Index each={props.monitors}>{(monitor) => <i data-status={monitor().status} />}</Index>
+                </span>
+              </button>
+            )}
+          </Show>
+
+          <Show when={syn()}>
+            {(verdict) => (
+              <button type="button" class="svx-unit" data-unit="nas" data-tone={verdict().tone} aria-label="Open Synology" onClick={props.onNas}>
+                <span class="svx-icon"><Icon icon="mdi:nas" width="18" /></span>
+                <span class="svx-text">
+                  <b class="rb-truncate">Synology</b>
+                  <small class="rb-truncate">{verdict().trouble ?? nasNote()}</small>
+                </span>
+                <span class="svx-figure">
+                  <b>{Math.round(fill())}<i>%</i></b>
+                  <small>full</small>
+                </span>
+                <span class="svx-view svx-nas" aria-hidden="true">
+                  <For each={props.nas.slice(0, 3)}>{(nas) => <Bays drives={nas.drives} />}</For>
                 </span>
               </button>
             )}
