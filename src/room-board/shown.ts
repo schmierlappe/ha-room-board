@@ -21,7 +21,7 @@ import { looksLikeWaste } from "./waste";
 
 /** Cards that are the house's rather than made of the room's entities: one
  *  switch each in the Room tab. */
-export const HOUSE_CARDS = ["servers", "unifi", "proxmox", "synology", "routes"];
+export const HOUSE_CARDS = ["servers", "unifi", "proxmox", "synology", "routes", "todo"];
 
 /** The integrations with a card of their own, whose sensors are no readings. */
 const SERVER_PLATFORMS = new Set(["unifi", "proxmoxve", "synology_dsm"]);

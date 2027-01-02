@@ -4,7 +4,6 @@ import { Icon } from "@glasshome/widget-sdk";
    and tagged so a colour can still say where an entry came from. */
 import { calendarColour, createCalendarAgenda } from "../room/calendars";
 import type { AgendaEntry } from "../room/util";
-import { TodoChips, TodoLists } from "./todo";
 import { openable } from "./util";
 import { Half } from "./half";
 
@@ -71,7 +70,7 @@ function useMinute() {
   return now;
 }
 
-export function CalendarCard(props: { ids: string[]; todoIds?: string[]; onOpen: () => void }) {
+export function CalendarCard(props: { ids: string[]; onOpen: () => void }) {
   const { Feeds, agenda: everything } = createCalendarAgenda(() => props.ids, 30);
   const now = useMinute();
   /* What has ended drops off as the day goes, not only when the calendars
@@ -102,9 +101,6 @@ export function CalendarCard(props: { ids: string[]; todoIds?: string[]; onOpen:
           </span>
         </div>
 
-        {/* The shopping list's count beside the day's, a chip each. */}
-        <span class="rb-cal-chips">
-        <TodoChips ids={props.todoIds ?? []} />
         <span class="rb-cal-count" data-busy={todayCount() > 0}>
           <Icon icon="mdi:calendar-blank-outline" width="15" />
           <i class="rb-cal-count-dot" />
@@ -115,7 +111,6 @@ export function CalendarCard(props: { ids: string[]; todoIds?: string[]; onOpen:
             {countLine()}
           </span>
           <span class="rb-cal-count-short">{todayCount() ? `${todayCount()} today` : "Free"}</span>
-        </span>
         </span>
       </header>
 
@@ -133,7 +128,7 @@ export function CalendarCard(props: { ids: string[]; todoIds?: string[]; onOpen:
 
         <Show when={!agenda().length}>
           <p class="rb-act-none">
-            {props.ids.length || props.todoIds?.length
+            {props.ids.length
               ? "Nothing in the next month."
               : "Pick the calendars to show in settings."}
           </p>
@@ -145,23 +140,13 @@ export function CalendarCard(props: { ids: string[]; todoIds?: string[]; onOpen:
 }
 
 /** The overlay: the month ahead, a day at a time. */
-export function CalendarPanel(props: { ids: string[]; todoIds?: string[] }) {
+export function CalendarPanel(props: { ids: string[] }) {
   const { Feeds, agenda } = createCalendarAgenda(() => props.ids, 60);
   const groups = createMemo(() => byDay(agenda()));
 
   return (
-    <div class="rb-cal-panel" data-lists={!!props.todoIds?.length}>
+    <div class="rb-cal-panel">
       <Feeds />
-
-      {/* The lists: above the agenda on a phone, a column to its right on a
-          wider board. */}
-      <Show when={props.todoIds?.length}>
-        <aside class="rb-cal-lists">
-          <TodoLists ids={props.todoIds ?? []} />
-        </aside>
-      </Show>
-
-      <div class="rb-cal-agenda">
 
       <Show
         when={groups().length}
@@ -204,7 +189,6 @@ export function CalendarPanel(props: { ids: string[]; todoIds?: string[] }) {
           )}
         </For>
       </Show>
-      </div>
     </div>
   );
 }

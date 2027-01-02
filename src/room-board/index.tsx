@@ -50,6 +50,7 @@ import { setActivityIcons } from "../media-player/app-icons";
 import { BasketballPanel, isBasketball } from "./basketball";
 import { TennisPanel, isTennisPlayer } from "./tennis";
 import { CalendarCard, CalendarPanel } from "./calendar";
+import { TodoCard, TodoPanel } from "./todo";
 import { CameraCard, CameraPanel } from "./camera";
 /* Shutters, blinds, curtains, awnings and the garage — one domain, drawn by
    what each one actually is. */
@@ -490,6 +491,7 @@ const CARD_ICONS: Record<string, string> = {
   synology: "mdi:nas",
   uptime: "mdi:heart-pulse",
   calendar: "mdi:calendar",
+  todo: "mdi:format-list-checks",
   waste: "mdi:trash-can-outline",
 };
 
@@ -525,6 +527,7 @@ const CARD_LABELS: Record<string, string> = {
   uptime: "Uptime Kuma",
   synology: "Synology",
   calendar: "Calendar",
+  todo: "To-do",
   waste: "Waste collection",
 };
 
@@ -684,10 +687,13 @@ function RoomBoard(props: { config: Config }) {
   const restartFor = useRestartNeeded(() => (props.config.updates === false ? 0 : updates().map((u) => `${u.id}:${u.state}:${u.attributes.in_progress}`).join()));
   const restartNeeded = () => props.config.updates !== false && restartFor().length > 0;
 
+  /* The house's own room, the one named Home. */
+  const homeRoom = () => /^home$/i.test((current()?.label || area()?.name || current()?.area || "").trim());
   /* Shopping and to-do lists are the household's, not a room's — Bring's
      list sits in no area — so they are offered in every room's list of what
-     it shows, under a group of their own, and shown on the agenda while
-     they are switched on. */
+     it shows, under a group of their own. Their card is on Home, with the
+     agenda, and in a room that holds a list itself; taking it off a room
+     leaves the lists on everywhere else (shown.ts). */
   const todoAll = useEntities(() => domains().todo ?? []);
   const todoIds = createMemo(
     () => {
@@ -698,6 +704,11 @@ function RoomBoard(props: { config: Config }) {
     },
     [],
     { equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]) },
+  );
+  const showTodo = createMemo(
+    () =>
+      todoIds().length > 0 &&
+      (homeRoom() || allEntities().some((entity) => entity.domain === "calendar" || entity.domain === "todo")),
   );
   const setupEntities = createMemo(() => {
     const own = new Set(allEntities().map((entity) => entity.id));
@@ -751,11 +762,10 @@ function RoomBoard(props: { config: Config }) {
   /* Every player in the house but Plex's own (the Plex pairing below reads
      them as the TVs), and what of them is on, for the Home dock. */
   const tvPlayers = useEntities(() => (domains().media_player ?? []).filter((id) => !/plex/i.test(id)));
-  /* The house's own room, the one named Home: its dock at a phone's foot is
+  /* Home's dock at a phone's foot is
      the house's player, so it shows what plays in another room (the Loft's
      speakers) when nothing of its own is on. One per name: a speaker that
      Music Assistant also offers is the same speaker twice. */
-  const homeRoom = () => /^home$/i.test((current()?.label || area()?.name || current()?.area || "").trim());
   const isOn = (player: EntityView) =>
     isPlaying(player) || (player.state === "paused" && !!attr<string>(player, "media_title", ""));
   /* For the dock: playing, or paused within the last minute and a half — so
@@ -1266,6 +1276,7 @@ function RoomBoard(props: { config: Config }) {
     | "climate"
     | "camera"
     | "calendar"
+    | "todo"
     | "weather"
     | "waste"
     | "covers"
@@ -1281,6 +1292,8 @@ function RoomBoard(props: { config: Config }) {
     | "updates"
     | "setup";
   const [panel, setPanel] = createSignal<Panel | undefined>();
+  /* The to-do overlay opened by its card's plus: straight into the field. */
+  const [todoAdding, setTodoAdding] = createSignal(false);
   /* The house's energy as a page of the board, in a room's place: the house
      in the picture's place, the day and the devices in the tiles'. */
   const [energyOn, setEnergyOn] = createSignal(false);
@@ -1299,6 +1312,7 @@ function RoomBoard(props: { config: Config }) {
     climate: "Air temperature",
     camera: "Cameras",
     calendar: "Agenda",
+    todo: "To-do lists",
     weather: "Weather",
     waste: "Waste collection",
     covers: "Shutters & blinds",
@@ -1943,6 +1957,7 @@ function RoomBoard(props: { config: Config }) {
       proxmox: hasCluster() && !(servers && serversInOne()),
       synology: hasNas(),
       routes: routes().length > 0,
+      todo: showTodo(),
     };
     return HOUSE_CARDS.filter((key) => has[key] || off.has(key)).map((key) => ({
       key,
@@ -2783,6 +2798,7 @@ function RoomBoard(props: { config: Config }) {
                   (energyOn() && !!energy.plan()) ||
                   metrics().length ||
                   calendarIds().length ||
+                  showTodo() ||
                   players().length ||
                   lights().length ||
                   switches().length ||
@@ -2887,8 +2903,16 @@ function RoomBoard(props: { config: Config }) {
                   <Show when={calendarIds().length}>
                     <Guard name="Agenda"><CalendarCard
                       ids={calendarIds()}
-                      todoIds={todoIds()}
                       onOpen={() => openPanel("calendar")}
+                    /></Guard>
+                  </Show>
+                  <Show when={showTodo()}>
+                    <Guard name="To-do"><TodoCard
+                      ids={todoIds()}
+                      onOpen={(adding) => {
+                        setTodoAdding(adding === true);
+                        openPanel("todo");
+                      }}
                     /></Guard>
                   </Show>
 
@@ -3184,7 +3208,11 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "calendar" && calendarIds().length}>
-                        <CalendarPanel ids={calendarIds()} todoIds={todoIds()} />
+                        <CalendarPanel ids={calendarIds()} />
+                      </Show>
+
+                      <Show when={panel() === "todo" && todoIds().length}>
+                        <TodoPanel ids={todoIds()} adding={todoAdding()} />
                       </Show>
 
                       <Show when={panel() === "weather" && weathers().length}>

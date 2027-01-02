@@ -1,6 +1,6 @@
 # Room Board
 
-A Home Assistant card for a room at a glance: its photo and a clock on one side, and on the other everything the room measures and controls — climate with its history, lights, blinds, switches, media, the vacuum, locks, cameras, the calendar, the weather and what changed last. Made for a wall tablet, and just as much at home on a desktop browser and a phone.
+A Home Assistant card for a room at a glance: its photo and a clock on one side, and on the other everything the room measures and controls — climate with its history, lights, blinds, switches, media, the vacuum, locks, cameras, the calendar, to-do lists, the weather and what changed last. Made for a wall tablet, and just as much at home on a desktop browser and a phone.
 
 > **Status: early.** Room Board started as a widget for the GlassHome dashboard and now runs as a Home Assistant card. The board itself is the same; the card around it is new. Expect rough edges, and please open an issue when something looks or behaves wrong.
 
@@ -83,7 +83,7 @@ A room whose area has a `weather` entity (usually Home) shows the weather where 
 
 ### Arranging cards
 
-**Arrange** in the Overview line lets you move cards, remove them, and pick a size for each. A card you remove is the same as switching off what it shows under **Settings → Room**, and the other way round: a card with everything on it switched off there waits in Arrange's "Off the board" row, and either place brings it back. Cards made of the whole house (Servers, Network, Proxmox, Synology, Routes) have a switch of their own there. Drag a card onto another to put it there: with a mouse just drag it, on a touch screen hold it for a moment and then drag (a quick swipe still scrolls). The arrows move a card one place at a time. Sizes:
+**Arrange** in the Overview line lets you move cards, remove them, and pick a size for each. A card you remove is the same as switching off what it shows under **Settings → Room**, and the other way round: a card with everything on it switched off there waits in Arrange's "Off the board" row, and either place brings it back. Cards made of the whole house (Servers, Network, Proxmox, Synology, Routes, To-do) have a switch of their own there. Drag a card onto another to put it there: with a mouse just drag it, on a touch screen hold it for a moment and then drag (a quick swipe still scrolls). The arrows move a card one place at a time. Sizes:
 
 - **Small** (1×1), **Wide** (2×1), **Tall** (1×2), **Big** (2×2).
 - **16:9** (3×2): bigger than the big square, in a picture's shape. Good for the player, a camera, the weather or the reading that matters most.
@@ -112,6 +112,12 @@ A receiver's channels (a Vu+ or any Enigma2 box) show their logos in the favouri
 ### Guest Wi-Fi on a tablet or desktop
 
 On a tablet or a desktop (the picture beside the cards), the guest Wi-Fi's QR code sits at the foot of the picture, under the weather's figures on Home, with the network's name. Guests scan it with their phone to join; a tap makes it bigger. It uses UniFi's guest QR code image (`image.…_guest_qr_code`) by itself; pick another image with `wifiQr`, or turn it off with `wifiQrShow: false`. Phones and desktops don't show it.
+
+### To-do lists
+
+Every `todo` list in Home Assistant (its own lists, Bring!, Mealie, Todoist and so on) shares one **To-do** card. It shows one list at a time with its open items: tap a circle to tick one off (the arrow that appears takes it back), **+** to add one, and a chip to change list on a tile tall enough for them. Lists with nothing on them wait in the overlay, which has every list in full. Where an integration starts every list with the same words, such as an account name, the card leaves them out.
+
+The card is on Home, in rooms with a calendar, and in a room whose area holds a list. Which lists it shows is under **Settings → Room → Lists**, for the whole board.
 
 ### Updates
 
