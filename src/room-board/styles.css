@@ -21184,3 +21184,16 @@
 /* The editor's own foot is the sheet's: nothing of it shows below the keys. */
 .rb-sheet-body:has(.rb-maker-foot) { padding-bottom: 0; }
 .rb-set .rb-nav button { padding-inline: 0.45rem; }
+
+/* ---------- the page loading ----------
+ *
+ * Unseen until the board knows its size and layout; then the picture, the
+ * heading and the bar at the foot come in with the cards, which
+ * entrance.ts moves. */
+.rb-board[data-intro="wait"] { opacity: 0; }
+.rb-board[data-intro="play"] > .rb-scene { animation: rb-intro-fade 0.6s ease-out backwards; }
+.rb-board[data-intro="play"] .rb-panel-head { animation: rb-intro-fade 0.5s ease-out backwards; }
+.rb-board[data-intro="play"] .rb-navdock { animation: rb-intro-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s backwards; }
+.rb-board[data-intro="play"] .rb-card--activity { animation: rb-intro-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards; }
+@keyframes rb-intro-fade { from { opacity: 0; } }
+@keyframes rb-intro-up { from { opacity: 0; transform: translateY(18px); } }

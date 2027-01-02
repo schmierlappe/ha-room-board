@@ -594,6 +594,8 @@ export type WidgetContextValue = {
   updateConfig: (config: Record<string, unknown>) => void;
   /** Where the card keeps small things of its own (useWidgetState). */
   storageKey: string;
+  /** The saved layout has been read, or could not be. */
+  ready?: () => boolean;
   /** Where the layout is kept: per screen, or shared by every screen. */
   layout?: {
     perDevice: () => boolean;

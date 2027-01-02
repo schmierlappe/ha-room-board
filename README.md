@@ -69,6 +69,8 @@ The board fills the screen below whatever Home Assistant shows above it. For the
   To keep them on the desktop and hide them only on the tablet, use `hide_sidebar` / `hide_header` in kiosk-mode's per-user or per-entity settings instead, or open the dashboard with `?kiosk` in its address on the tablet. To reach Home Assistant from there, swipe in from the left edge of the board: the sidebar slides in over it, and goes again with a tap beside it. On Android, start a finger's width in from the edge, as the edge itself is the phone's own "back". Without a touch screen, add `?disable_km` to the address.
 - **Android's status and navigation bars:** in the Home Assistant Companion app, Settings → Companion app → turn on **Full screen** (it may sit under *Other settings*, depending on the app's version).
 
+When the page loads, the board comes in once it knows the screen's size and its saved layout: the photo fades in and the cards rise into place from the top. A card that takes longer to load fades in later, and the others glide aside for it. With simple graphics, or the device set to reduce motion, everything is simply there.
+
 ### Portrait screens
 
 On a screen taller than it is wide — a wall display such as the Shelly Wall Display, or a tablet stood upright — the board lays itself out as on a phone: the room's photo across the top, the cards below it, as many columns as keep each tile about a phone's size (three or four), and the activity at the foot. Landscape screens keep the side-by-side layout.

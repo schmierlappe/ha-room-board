@@ -126,6 +126,7 @@ class RoomBoardCard extends HTMLElement {
   private readonly overridesSignal = createSignal<Record<string, unknown>>({});
   private dispose?: () => void;
   private overridesLoaded = false;
+  private readonly readySignal = createSignal(false);
   /** Home Assistant's dark mode, as last heard. */
   private homeDark?: boolean;
   /** Whether this screen has saved a layout of its own. */
@@ -292,6 +293,8 @@ class RoomBoardCard extends HTMLElement {
       this.overridesSignal[1](value ?? {});
     } catch (error) {
       console.warn("room-board-card: could not read the saved layout", error);
+    } finally {
+      this.readySignal[1](true);
     }
   }
 
@@ -349,6 +352,7 @@ class RoomBoardCard extends HTMLElement {
     const Board = widget.component;
     const context = {
       updateConfig: (next: Record<string, unknown>) => this.saveOverrides(next),
+      ready: () => this.readySignal[0](),
       layout: {
         perDevice: () => this.perDevice,
         own: () => this.ownLayoutSignal[0](),

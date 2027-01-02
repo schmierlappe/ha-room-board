@@ -41,6 +41,7 @@ import {
 } from "../media-player/remote-config";
 import { ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, LaundryButton, MachineGlyph, appliancesOf, isBusy, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
+import { createEntrance, still } from "./entrance";
 import { HOUSE_CARDS, offCards, offEntities, removedIn, roomCards, switchCards, switchEntities } from "./shown";
 import { RouteDetail, RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
@@ -1987,6 +1988,19 @@ function RoomBoard(props: { config: Config }) {
       });
   };
 
+  /* Seen once its size and the saved layout are known, then the cards come
+     in (entrance.ts). Not held up for long: a slow answer finds the board
+     there, and the cards glide to the layout it brings. */
+  const entrance = createEntrance();
+  const [intro, setIntro] = createSignal<"wait" | "play" | undefined>("wait");
+  const [waited, setWaited] = createSignal(false);
+  const waitTimer = setTimeout(() => setWaited(true), 800);
+  let introTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => {
+    clearTimeout(waitTimer);
+    clearTimeout(introTimer);
+  });
+
   /* The layout, laid again whenever a card comes or goes, the arrangement
      changes, or arranging starts or ends. The grid sits inside a Show, so it
      is held as a signal rather than a plain ref: the observer has to follow
@@ -2013,6 +2027,7 @@ function RoomBoard(props: { config: Config }) {
       if (arranging())
         attachControls(grid, current, narrow(), { move: moveCard, resize: resizeCard, remove: removeCard, place: placeCard });
       else detachControls(grid);
+      untrack(() => entrance.settle(grid, roomKey(), arranging()));
     };
     lay();
     /* A 16:9 card's width follows the grid's column count, which changes
@@ -2057,6 +2072,16 @@ function RoomBoard(props: { config: Config }) {
       untrack(lay);
     }, 500);
     onCleanup(() => clearInterval(timer));
+  });
+
+  /* After the grid has been laid for the size (the effect above). */
+  createEffect(() => {
+    if (intro() !== "wait" || !(waited() || (size().w > 0 && (ctx.ready?.() ?? true)))) return;
+    untrack(() => {
+      entrance.reveal(gridEl(), roomKey());
+      setIntro(still() ? undefined : "play");
+      introTimer = setTimeout(() => setIntro(undefined), 1000);
+    });
   });
 
   /* The hero reading, when the hero is the room's temperature — the tile the
@@ -2426,6 +2451,7 @@ function RoomBoard(props: { config: Config }) {
             data-cols={columns()}
             style={{ "--rb-cols": String(columns()) }}
             data-overlay={panel() !== undefined}
+            data-intro={intro()}
             data-scheme={themeVars()["color-scheme"]}
           >
             {/* The areas on a phone: a sheet up from the foot, every area a
