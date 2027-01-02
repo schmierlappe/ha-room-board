@@ -498,6 +498,23 @@ export function RoutesSummary(props: {
     const how = r.delay >= 1 && r.level !== "clear" ? `${r.word} +${Math.round(r.delay)} min` : r.word;
     return [how, km].filter(Boolean).join(" · ");
   };
+  const far = () => {
+    const km = focus()?.read().km;
+    return km === undefined ? "" : `${Math.round(km)} km`;
+  };
+  /* How it goes, and by how much. */
+  const flow = () => {
+    const r = focus()?.read();
+    if (!r) return "TomTom has no reading";
+    return r.delay >= 1 && r.level !== "clear" ? `${r.word} +${Math.round(r.delay)} min` : r.word;
+  };
+  /* The signs a small tile has the width for. */
+  const signs = () => {
+    const f = focus();
+    const roads = f?.route.here ? (shortVia(f.read().via)?.split(" · ") ?? []) : [];
+    let room = 9;
+    return roads.filter((road) => (room -= road.length + 1) >= 0);
+  };
   const focusTitle = () => {
     const f = focus();
     if (!f) return "No route right now";
@@ -580,6 +597,21 @@ export function RoutesSummary(props: {
           </span>
           <strong class="rb-truncate">{focusTitle()}</strong>
         </div>
+        {/* A small tile's way from end to end: its motorways as their signs,
+            or how far it is, on a line in the traffic's colour. */}
+        <Show when={focus()}>
+          {(leg) => (
+            <span class="rb-rsx-track" aria-hidden="true">
+              <Icon icon={leg().route.back && !leg().route.here ? "mdi:map-marker" : leg().route.here ? "mdi:navigation-variant" : "mdi:home-variant"} width="15" />
+              <i />
+              <For each={signs()} fallback={<Show when={far()}>{(km) => <small>{km()}</small>}</Show>}>
+                {(road) => <span class="rb-tdx-road">{road}</span>}
+              </For>
+              <i />
+              <Icon icon={leg().route.back ? "mdi:home-variant" : "mdi:map-marker"} width="15" />
+            </span>
+          )}
+        </Show>
         <div class="rb-rsx-figures">
           <div class="rb-rsx-big">
             <Duration minutes={focus()?.read().minutes} />
@@ -594,6 +626,10 @@ export function RoutesSummary(props: {
         <span class="rb-rsx-line rb-truncate">
           <i />
           {heroLine()}
+        </span>
+        <span class="rb-rsx-line rb-rsx-line--small rb-truncate">
+          <i />
+          {signs().length ? [flow(), far()].filter(Boolean).join(" · ") : flow()}
         </span>
         {/* The way home: its motorways as their signs. */}
         <Show when={focus()?.route.here && shortVia(focus()!.read().via)}>

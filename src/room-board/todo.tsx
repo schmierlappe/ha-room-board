@@ -106,10 +106,12 @@ const choose = (id: string) => {
   }
 };
 
-function useLists(ids: () => string[]) {
+/* Named among all the house's lists, switched off ones too: with a single
+   one of an account left on, it would have nothing to share its name with. */
+function useLists(ids: () => string[], house: () => EntityView[]) {
   const all = useEntities(ids);
   const lists = createMemo(() => all().filter(usable));
-  const names = createMemo(() => shortNames(lists()));
+  const names = createMemo(() => shortNames(house()));
   const name = (list: EntityView) => names().get(list.id) ?? list.friendlyName ?? list.id;
   return { lists, name };
 }
@@ -266,8 +268,8 @@ function Chips(props: { lists: EntityView[]; name: (list: EntityView) => string;
  * height; the rest are in the overlay. What does not fit is left out a whole
  * row at a time, and the count in the head says how many there are.
  */
-export function TodoCard(props: { ids: string[]; onOpen: (adding?: boolean) => void }) {
-  const { lists, name } = useLists(() => props.ids);
+export function TodoCard(props: { ids: string[]; house: EntityView[]; onOpen: (adding?: boolean) => void }) {
+  const { lists, name } = useLists(() => props.ids, () => props.house);
   const busy = createMemo(() => lists().filter((list) => openCount(list) > 0));
   const total = () => busy().reduce((sum, list) => sum + openCount(list), 0);
   /* The one chosen, while there is something on it; else the first that has. */
@@ -389,8 +391,8 @@ export function TodoCard(props: { ids: string[]; onOpen: (adding?: boolean) => v
 }
 
 /** The overlay: every list, and the chosen one in full. */
-export function TodoPanel(props: { ids: string[]; adding?: boolean }) {
-  const { lists, name } = useLists(() => props.ids);
+export function TodoPanel(props: { ids: string[]; house: EntityView[]; adding?: boolean }) {
+  const { lists, name } = useLists(() => props.ids, () => props.house);
   const active = createMemo(
     () => lists().find((list) => list.id === chosen()) ?? lists().find((list) => openCount(list) > 0) ?? lists()[0],
   );

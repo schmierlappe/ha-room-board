@@ -2909,6 +2909,7 @@ function RoomBoard(props: { config: Config }) {
                   <Show when={showTodo()}>
                     <Guard name="To-do"><TodoCard
                       ids={todoIds()}
+                      house={todoAll()}
                       onOpen={(adding) => {
                         setTodoAdding(adding === true);
                         openPanel("todo");
@@ -3215,7 +3216,7 @@ function RoomBoard(props: { config: Config }) {
                       </Show>
 
                       <Show when={panel() === "todo" && todoIds().length}>
-                        <TodoPanel ids={todoIds()} adding={todoAdding()} />
+                        <TodoPanel ids={todoIds()} house={todoAll()} adding={todoAdding()} />
                       </Show>
 
                       <Show when={panel() === "weather" && weathers().length}>
