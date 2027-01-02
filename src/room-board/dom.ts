@@ -23,8 +23,8 @@ function changes(el: Element, key: string, value: string | undefined): boolean {
   return true;
 }
 
-export function setStyle(el: HTMLElement, property: string, value: string): void {
-  if (changes(el, `style:${property}`, value)) el.style.setProperty(property, value);
+export function setStyle(el: HTMLElement, property: string, value: string, priority = ""): void {
+  if (changes(el, `style:${property}`, value)) el.style.setProperty(property, value, priority);
 }
 
 export function clearStyle(el: HTMLElement, property: string): void {

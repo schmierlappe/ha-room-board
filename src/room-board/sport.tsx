@@ -1,5 +1,5 @@
 import { artSrc } from "../artwork";
-import { Show, createEffect, createSignal, on, onCleanup } from "solid-js";
+import { Index, Show, createEffect, createSignal, on, onCleanup } from "solid-js";
 import { Icon, useService } from "@glasshome/widget-sdk";
 import type { EntityView } from "@glasshome/widget-sdk";
 import { resolveArtwork } from "../media-player/cover";
@@ -104,6 +104,7 @@ function kickoff(raw: string): { day: string; time: string } {
   let day = date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   if (days === 0) day = "Today";
   else if (days === 1) day = "Tomorrow";
+  else if (days === -1) day = "Yesterday";
   else if (days > 1 && days < 7) day = date.toLocaleDateString(undefined, { weekday: "long" });
   return { day, time };
 }
@@ -120,6 +121,80 @@ function Crest(props: { side: Side; proxy: string; haBase: string }) {
         <img src={url()} alt="" decoding="async" draggable={false} onError={() => setFailed(true)} />
       </Show>
     </span>
+  );
+}
+
+/**
+ * The match in one small tile: a scoreboard, a row for each team with its
+ * crest, its name and its score at the right. Side by side, as the larger
+ * sizes have it, the crests covered the time and the names were two letters.
+ */
+function SmallMatch(props: {
+  entity: EntityView;
+  rows: { side: Side; us: boolean }[];
+  sets: SetScore[];
+  chip: string;
+  when: { day: string; time: string };
+  proxy: string;
+  haBase: string;
+}) {
+  const state = () => String(props.entity.state ?? "").toUpperCase();
+  const pre = () => state() === "PRE";
+  const hasMatch = () => pre() || state() === "IN" || state() === "POST";
+  const league = () => attr<string>(props.entity, "league_name", "") || attr<string>(props.entity, "league", "");
+  const own = () => props.rows.find((row) => row.us)!.side;
+  /* A player by surname: "A. Zverev" beside three sets was "A. Z…". */
+  const rowName = (who: Side) => (isTennis(props.entity) ? who.name.trim().split(/\s+/).pop() : who.name) || who.abbr;
+  const tint = (who: Side) => (hasMatch() ? who : own()).colour ?? "#64748b";
+  return (
+    <div
+      class="rb-sport-small"
+      style={{ "--rb-side-a": tint(props.rows[0]!.side), "--rb-side-b": tint(props.rows[1]!.side) }}
+    >
+      <div class="rb-sport-small-top">
+        <span class="rb-truncate">{league()}</span>
+        <span class="rb-sport-chip">
+          <Show when={state() === "IN"}>
+            <i class="rb-sport-live" />
+          </Show>
+          {props.chip}
+        </span>
+      </div>
+      <Show
+        when={hasMatch()}
+        fallback={
+          <div class="rb-sport-small-idle">
+            <Crest side={own()} proxy={props.proxy} haBase={props.haBase} />
+            <b class="rb-truncate">{own().name || props.entity.friendlyName}</b>
+            <small>{state() === "BYE" ? "Free this round" : "No match planned"}</small>
+          </div>
+        }
+      >
+        <div class="rb-sport-small-rows">
+          <Index each={props.rows}>
+            {(row) => (
+              <div class="rb-sport-row" data-us={row().us} data-lost={state() === "POST" && props.rows.some((other) => other.side.winner) && !row().side.winner}>
+                <Crest side={row().side} proxy={props.proxy} haBase={props.haBase} />
+                <span class="rb-sport-row-name rb-truncate">{rowName(row().side)}</span>
+                <Show when={!pre()}>
+                  {/* Tennis: the sets so far, each in its column. */}
+                  <Index each={props.sets}>
+                    {(set) => <i>{(row().us ? set().us : set().them).replace(/\(.*/, "")}</i>}
+                  </Index>
+                  <b>{row().side.score ?? "0"}</b>
+                </Show>
+              </div>
+            )}
+          </Index>
+        </div>
+        <div class="rb-sport-small-foot">
+          <Show when={pre()} fallback={<span class="rb-truncate">{state() === "POST" ? props.when.day : attr<string>(props.entity, "venue", "")}</span>}>
+            <span class="rb-truncate">{props.when.day}</span>
+            <b>{props.when.time}</b>
+          </Show>
+        </div>
+      </Show>
+    </div>
   );
 }
 
@@ -203,6 +278,19 @@ export function SportCard(props: {
       data-open={!!props.onOpen}
       {...(props.onOpen ? openable(props.onOpen, "Match") : {})}
     >
+      <SmallMatch
+        entity={props.entity}
+        rows={[
+          { side: left(), us: weAreHome() },
+          { side: right(), us: !weAreHome() },
+        ]}
+        /* Once it is over the last set can be the score itself. */
+        sets={sets().filter((set, i, all) => !(done() && i === all.length - 1 && set.us === us().score && set.them === them().score))}
+        chip={chip()}
+        when={when()}
+        proxy={props.proxy}
+        haBase={props.haBase}
+      />
       {/* Big only: both clubs' crests, large and faded, behind the fixture —
           each on its own side, reaching past the card's edge. */}
       <Show when={hasMatch()}>

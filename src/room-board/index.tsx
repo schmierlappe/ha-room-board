@@ -1857,7 +1857,9 @@ function RoomBoard(props: { config: Config }) {
           clearStyle(card, "display");
         } else {
           setData(card, "removed", "");
-          setStyle(card, "display", "none");
+          /* Important: the player's card, and every half tile on a phone,
+             set a display of their own that way and stayed where they were. */
+          setStyle(card, "display", "none", "important");
         }
       }
   };
@@ -2003,7 +2005,7 @@ function RoomBoard(props: { config: Config }) {
         const off = removed.has(cardKey(card)) || untrack(pendingOff).has(cardKey(card));
         if (off) setData(card, "removed", "");
         else clearData(card, "removed");
-        if (off) setStyle(card, "display", "none");
+        if (off) setStyle(card, "display", "none", "important");
         else clearStyle(card, "display");
       }
       const current = layout();

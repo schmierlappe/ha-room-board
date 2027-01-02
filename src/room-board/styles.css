@@ -6987,6 +6987,47 @@
   color: var(--rb-dim);
 }
 
+/* ---- small: a scoreboard ----
+   A row for each team over a breath of both clubs' colours; the league and
+   where the match is at the head, the day and the kick-off at the foot. */
+.rb-sport-small { display: none; }
+.rb-card--sport:is(:not([data-shape]), [data-shape="small"]) { position: relative; overflow: hidden; }
+.rb-card--sport:is(:not([data-shape]), [data-shape="small"]) > :not(.rb-sport-small, .rb-arrange) { display: none; }
+.rb-card--sport:is(:not([data-shape]), [data-shape="small"]) > .rb-sport-small {
+  --rb-crest: 1.75rem;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: inherit;
+  background:
+    radial-gradient(90% 70% at 0% 30%, color-mix(in srgb, var(--rb-side-a) 30%, transparent), transparent),
+    radial-gradient(90% 70% at 100% 80%, color-mix(in srgb, var(--rb-side-b) 24%, transparent), transparent);
+}
+.rb-sport-small-top { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; font-size: 0.7rem; color: var(--rb-dim); }
+.rb-sport-small-top > :first-child { min-width: 0; }
+.rb-sport-small-top > .rb-sport-chip { padding: 0.16rem 0.45rem; font-size: 0.66rem; color: var(--rb-ink); }
+.rb-sport-small-rows { display: flex; flex-direction: column; justify-content: center; gap: 0.45rem; flex: 1; min-height: 0; }
+.rb-sport-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+.rb-sport-row > .rb-sport-crest { flex: none; }
+/* Tennis, with its sets: closer together, so a surname fits beside them. */
+.rb-sport-row:has(> i) { --rb-crest: 1.4rem; gap: 0.28rem; }
+.rb-sport-row:has(> i) > .rb-sport-row-name { font-size: 0.78rem; }
+.rb-sport-row .rb-sport-initials { font-size: 0.56rem; }
+.rb-sport-row-name { flex: 1; min-width: 0; font-size: 0.82rem; font-weight: 500; }
+.rb-sport-row[data-us="true"] > .rb-sport-row-name { font-weight: 680; }
+.rb-sport-row > i { flex: none; min-width: 0.6rem; font-style: normal; font-size: 0.78rem; text-align: center; font-variant-numeric: tabular-nums; color: var(--rb-dim); }
+.rb-sport-row > b { flex: none; min-width: 0.8rem; font-size: 1.3rem; font-weight: 620; line-height: 1; letter-spacing: -0.02em; text-align: right; font-variant-numeric: tabular-nums; }
+.rb-sport-row[data-lost="true"] > :is(.rb-sport-row-name, b) { color: var(--rb-dim); }
+.rb-sport-small-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 0.4rem; min-height: 1.1rem; font-size: 0.72rem; color: var(--rb-dim); }
+.rb-sport-small-foot > span { min-width: 0; }
+.rb-sport-small-foot > b { flex: none; font-size: 0.98rem; font-weight: 640; line-height: 1.1; color: var(--rb-ink); font-variant-numeric: tabular-nums; }
+.rb-sport-small-idle { --rb-crest: 2.9rem; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; min-width: 0; text-align: center; }
+.rb-sport-small-idle > b { max-width: 100%; margin-top: 0.35rem; font-size: 0.85rem; font-weight: 650; }
+.rb-sport-small-idle > small { font-size: 0.7rem; color: var(--rb-dim); }
+
 /* Wide and big: more room, larger crests and score. */
 .rb-card--sport[data-shape="wide"] { --rb-crest: 3.4rem; --rb-score: 2.2rem; }
 

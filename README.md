@@ -99,6 +99,8 @@ Each is kept in Home Assistant under your user, and the screen is recognised by 
 
 ### Match bar on game day
 
+A team you follow with TeamTracker has a card in the room its sensor is in. At the small size it is a scoreboard: a row for each team with its crest, name and score (in tennis, the sets too), the minute or result in the corner, and before the match the day and kick-off.
+
 On a phone, on the day a team you follow with [TeamTracker](https://github.com/vasqued2/ha-teamtracker) plays, the match is in the navigation bar at the foot of the screen in every room. It shows the kick-off time before the match, the live score and minute during it (the score flashes when a goal goes in), and the result afterwards until midnight. Tap it for the matchday, table and news. If two teams play on the same day, a live match comes first. Set `matchBar: false` to leave it out.
 
 ### TV channel logos
