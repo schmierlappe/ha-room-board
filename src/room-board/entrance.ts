@@ -5,18 +5,28 @@ import { lite } from "../lite";
  *
  * The board waits, unseen, until it knows its size and this screen's saved
  * layout — drawn before, it showed the tablet's layout on a phone for a
- * moment and then jumped. Then the cards rise into place one after another,
- * from the top left. One that turns up later (the servers take a second or
+ * moment and then jumped. Then the cards come in slowly from the top of the
+ * board to its foot, a row after the other and the left of a row just before
+ * its right. One that turns up later (the servers take a second or
  * two to be read) fades in, and the ones it pushes along glide to their new
  * place. Only transform and opacity move, which the browser does off the
  * main thread; nothing moves in the light mode or with reduced motion.
  */
 
-const RISE_MS = 460;
+const RISE_MS = 850;
+/** One that turns up once the board is there. */
+const LATE_MS = 520;
 const GLIDE_MS = 420;
-/** The last card starts this long after the first. */
-const SPREAD_MS = 340;
+/** From one row to the next, and from a row's left edge to its right. */
+const ROW_MS = 240;
+const ACROSS_MS = 90;
+/** The last row starts no later than this, however many there are. */
+const SPREAD_MS = 1200;
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** Quick at first and long in settling, without the jolt of a fast start. */
+const SOFT = "cubic-bezier(0.25, 0.6, 0.25, 1)";
+/** All of it, with a little to spare. */
+export const ENTRANCE_MS = SPREAD_MS + ACROSS_MS + RISE_MS + 60;
 
 type Spot = { x: number; y: number };
 
@@ -28,6 +38,9 @@ export function createEntrance() {
   let room: string | undefined;
   let width = 0;
   let spots = new Map<HTMLElement, Spot>();
+  let began = 0;
+  /* When each card that is coming in starts to show. */
+  const starts = new WeakMap<HTMLElement, number>();
 
   const read = (grid: HTMLElement) => {
     const now = new Map<HTMLElement, Spot>();
@@ -56,24 +69,36 @@ export function createEntrance() {
     const top = grid.scrollTop;
     const height = grid.clientHeight || innerHeight;
     const seen = (spot: Spot, card: HTMLElement) => spot.y + card.offsetHeight > top && spot.y < top + height;
+    const now = performance.now();
+    if (first) began = now;
+    const coming = now < began + ENTRANCE_MS;
+    /* The rows in view, by where their cards begin. */
+    const rows = [...new Set([...spots].filter(([card, spot]) => seen(spot, card)).map(([, spot]) => Math.round(spot.y / 12)))].sort((a, b) => a - b);
+    const step = Math.min(ROW_MS, SPREAD_MS / Math.max(1, rows.length - 1));
+    const turn = (spot: Spot) => rows.indexOf(Math.round(spot.y / 12)) * step + (spot.x / (width || 1)) * ACROSS_MS;
     for (const [card, spot] of spots) {
       const old = was.get(card);
       if (!old) {
         if (!seen(spot, card)) continue;
-        const along = Math.min(1, ((spot.y - top) / height) * 0.75 + (spot.x / (width || 1)) * 0.25);
+        /* In its row's turn while the board is still coming in. */
+        const delay = coming ? Math.max(0, began + turn(spot) - now) : GLIDE_MS / 3;
+        starts.set(card, now + delay);
         card.animate(
           [
-            { opacity: 0, transform: "translateY(18px) scale(0.975)" },
+            { opacity: 0, transform: "translateY(30px) scale(0.96)" },
             { opacity: 1, transform: "none" },
           ],
-          { duration: RISE_MS, delay: first ? Math.max(0, along) * SPREAD_MS : GLIDE_MS / 3, easing: EASE, fill: "backwards" },
+          { duration: coming ? RISE_MS : LATE_MS, delay, easing: SOFT, fill: "backwards" },
         );
         continue;
       }
       const dx = old.x - spot.x;
       const dy = old.y - spot.y;
       if (Math.abs(dx) + Math.abs(dy) < 3 || (!seen(spot, card) && !seen(old, card))) continue;
-      card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: GLIDE_MS, easing: EASE });
+      /* Not to be seen yet: it comes in where it now belongs. */
+      if ((starts.get(card) ?? 0) > now) continue;
+      /* Added to the rise it may still be in, not in its place. */
+      card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: GLIDE_MS, easing: EASE, composite: "add" });
     }
   };
 

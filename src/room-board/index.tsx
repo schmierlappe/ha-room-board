@@ -41,7 +41,7 @@ import {
 } from "../media-player/remote-config";
 import { ActivityCard, ActivityPanel } from "./activity";
 import { ApplianceCard, AppliancePanel, LaundryButton, MachineGlyph, appliancesOf, isBusy, isRunning, kindOf, progressOf, timeLeft } from "./appliance";
-import { createEntrance, still } from "./entrance";
+import { ENTRANCE_MS, createEntrance, still } from "./entrance";
 import { HOUSE_CARDS, offCards, offEntities, removedIn, roomCards, switchCards, switchEntities } from "./shown";
 import { RouteDetail, RoutesPanel, RoutesSummary, routesFor } from "./route";
 import { LovelaceCard, hasCustomCard } from "./lovelace";
@@ -2095,7 +2095,7 @@ function RoomBoard(props: { config: Config }) {
     untrack(() => {
       entrance.reveal(gridEl(), roomKey());
       setIntro(still() ? undefined : "play");
-      introTimer = setTimeout(() => setIntro(undefined), 1000);
+      introTimer = setTimeout(() => setIntro(undefined), ENTRANCE_MS);
     });
   });
 
